@@ -209,11 +209,14 @@ function HubCard({ L, flows, name, ticker, fy, selected, dim, onSelect }: {
     ["Measured debt", flows.totalDebt],
   ];
   const cfo = flows.cfo.value;
+  // all-caps names (common in SEC records) are ~20% wider than mixed case at the same size
+  const caps = name.replace(/[^A-Za-z]/g, "").length > 0 && name === name.toUpperCase();
+  const tag = compact ? ticker : `${ticker} · ${fy.replace("FY20", "FY")}`;
   return (
     <g {...cardProps(onSelect, `${name} ${fy}: cash from operations ${fmtUsd(cfo)}`, "company")} opacity={dim ? 0.55 : 1}>
       <Frame x0={x0} y0={y0} w={n.w} h={n.h} accent="#A78BFA" selected={selected} />
-      <text x={x0 + pad} y={y0 + 22} fill="#F1F5F9" fontSize={compact ? 13 : 14.5} fontWeight="600">{clip(name, compact ? 20 : Math.max(12, Math.floor((n.w - 2 * pad - `${ticker} · ${fy}`.length * 6.4 - 12) / 8.4)))}</text>
-      <text x={x0 + n.w - pad} y={y0 + 22} textAnchor="end" fill="#A78BFA" fontSize="10.5" fontFamily="var(--font-mono)" letterSpacing="0.06em">{compact ? ticker : `${ticker} · ${fy}`}</text>
+      <text x={x0 + pad} y={y0 + 22} fill="#F1F5F9" fontSize={compact ? 13 : 14.5} fontWeight="600">{clip(name, compact ? (caps ? 17 : 20) : Math.max(10, Math.floor((n.w - 2 * pad - tag.length * 6.9 - 14) / (caps ? 10.2 : 8.4))))}</text>
+      <text x={x0 + n.w - pad} y={y0 + 22} textAnchor="end" fill="#A78BFA" fontSize="10.5" fontFamily="var(--font-mono)" letterSpacing="0.06em">{tag}</text>
       <text x={x0 + pad} y={y0 + 44} fill="#94A3B8" fontSize="10" fontFamily="var(--font-mono)" letterSpacing="0.04em">CASH FROM OPERATIONS</text>
       <text x={x0 + pad} y={y0 + 70} fill={cfo === null ? "#64748B" : cfo < 0 ? "#FB7185" : "#E2E8F0"} fontSize={compact ? 20 : 23} fontWeight="600" fontFamily="var(--font-mono)">
         {fmtUsd(cfo)}

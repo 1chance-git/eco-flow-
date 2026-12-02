@@ -139,7 +139,7 @@ function annualSeries(p: CompanyFactsPayload, tag: string, kind: Kind): Map<stri
 
 /** One reporting period: a fiscal year (10-K) or a fiscal quarter (10-Q; Q4 derived from the 10-K). */
 export interface FiscalYear {
-  kind: "FY" | "Q";
+  kind: "FY" | "Q" | "TTM";
   start?: string;
   end: string; // period end date
   label: string; // "FY2025" or "Q3 FY2025"
@@ -151,6 +151,7 @@ export interface CompanyModel {
   ticker: string;
   years: FiscalYear[]; // fiscal years, oldest -> newest
   quarters: FiscalYear[]; // fiscal quarters, oldest -> newest (may be empty)
+  ttm: FiscalYear[]; // trailing twelve months ending at each quarter, oldest -> newest (may be empty)
   unsupported: string | null; // e.g. IFRS-only (20-F) filers
 }
 
@@ -186,6 +187,7 @@ export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 
     return { kind: "FY" as const, start, end, label: `FY${fiscalYearLabel(end)}`, m };
   });
   const quarters = buildQuarters(p, years.slice(-5));
+  const ttm = buildTtm(quarters, years);
   const hasUsGaap = !!p.facts["us-gaap"];
   return {
     cik: p.cik,
@@ -193,6 +195,7 @@ export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 
     ticker,
     years,
     quarters,
+    ttm,
     unsupported: !hasUsGaap
       ? p.facts["ifrs-full"]
         ? "This company files under IFRS (Form 20-F); the radar reads US-GAAP 10-K filings only."
@@ -220,6 +223,53 @@ const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * DAY).toIS
 const near = (a: string, b: string, tol = 4) => Math.abs(days(a, b)) <= tol;
 
 interface DurFact extends Value { start: string }
+
+/**
+ * Trailing twelve months ending at each quarter: the sum of four consecutive quarters for flows, the
+ * closing quarter's balance for stocks. When the window is exactly a fiscal year the 10-K value is used
+ * as reported. A missing quarter makes that TTM value Not reported (never annualised from 3 quarters).
+ */
+const uniqueSources = (vs: Value[]) => {
+  const seen = new Set<string>();
+  return vs.filter((x) => {
+    const k = `${x.tag}|${x.accn}|${x.start ?? ""}|${x.end}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+};
+
+export function buildTtm(quarters: FiscalYear[], years: FiscalYear[]): FiscalYear[] {
+  const fyByEnd = new Map(years.map((y) => [y.end, y]));
+  const out: FiscalYear[] = [];
+  for (let i = 3; i < quarters.length; i++) {
+    const win = quarters.slice(i - 3, i + 1);
+    const first = win[0];
+    const last = win[3];
+    const span = days(first.start ?? first.end, last.end);
+    if (span < 330 || span > 380) continue; // not four consecutive quarters
+    const fy = fyByEnd.get(last.end);
+    const range = `${first.label} – ${last.label}`;
+    const m = {} as Record<ConceptId, Measure>;
+    for (const [id, def] of Object.entries(CONCEPTS) as [ConceptId, ConceptDef][]) {
+      if (def.kind === "instant") {
+        m[id] = last.m[id];
+        continue;
+      }
+      if (fy && fy.m[id].basis === "reported") {
+        m[id] = { ...fy.m[id], note: `Trailing twelve months = fiscal year ${fy.label}, as reported in the 10-K.` };
+        continue;
+      }
+      const missing = win.filter((q) => !num(q.m[id].value));
+      m[id] = missing.length
+        ? notReported(def.label, `Needs all four quarters ${range}; not reported for ${missing.map((q) => q.label).join(", ")}.`)
+        : {
+            value: win.reduce((a, q) => a + q.m[id].value!, 0), basis: "derived", label: def.label,
+            note: `Sum of four quarters ${range}.`, sources: uniqueSources(win.flatMap((q) => q.m[id].sources)),
+          };
+    }
+    out.push({ kind: "TTM", start: first.start, end: last.end, label: `TTM ${last.label}`, m });
+  }
+  return out;
+}
 
 export function buildQuarters(p: CompanyFactsPayload, fys: FiscalYear[]): FiscalYear[] {
   const gaap = p.facts["us-gaap"] ?? {};
