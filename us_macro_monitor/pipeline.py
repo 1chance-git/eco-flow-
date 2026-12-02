@@ -318,8 +318,10 @@ def gauges(run: Run) -> None:
     ian = ff.interest_annualized_quarterly(intr) if intr else None
     gdp = fred_series(store, "GDP")
     household_debt, economy_wide_debt = fred_series(store, "CMDEBT"), fred_series(store, "TCMDO")
-    g += rg.debt_service_burden(fib, ian, gdp, economy_wide_debt, fred_series(store, "BCNSDODNS"),
-                                fred_series(store, "TDSP"), household_debt=household_debt)
+    nonfinancial_debt = fred_series(store, "TCMDODNS")
+    g += rg.debt_service_burden(fib, ian, gdp, nonfinancial_debt, fred_series(store, "BCNSDODNS"),
+                                fred_series(store, "TDSP"), household_debt=household_debt,
+                                all_sector_debt=economy_wide_debt)
     tga = load_series(store, TGA_CLOSE, SeriesKind.STOCK, Frequency.DAILY)
     g += rg.yield_liquidity_stress(fred_series(store, "DGS10"), fred_series(store, "DGS2"),
                                    fred_series(store, "WALCL"), tga, fred_series(store, "TOTBKCR"),
@@ -330,7 +332,8 @@ def gauges(run: Run) -> None:
                                       bea_series(store, "intellectual_property"), gdp,
                                       bea_series(store, "corporate_profits_aftertax"),
                                       bea_series(store, "undistributed_profits"),
-                                      household_debt=household_debt, economy_wide_debt=economy_wide_debt)
+                                      household_debt=household_debt, economy_wide_debt=economy_wide_debt,
+                                      nonfinancial_debt=nonfinancial_debt)
     store.upsert_gauges(g)
     latest: dict[str, Any] = {}
     for gid in dict.fromkeys(x.gauge_id for x in g):
@@ -391,6 +394,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     run.report["json_exports"] = run.store.export_json(out_dir / "exports")
     path = out_dir / "block01_report.json"
     path.write_text(json.dumps(run.report, indent=1, default=str))
+    run.store.log_run(run.report)
     print(json.dumps({k: run.report[k] for k in ("mode", "sources", "errors", "table_counts")}, indent=1,
                      default=str))
     print(f"report: {path}")

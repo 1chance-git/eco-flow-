@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: #09090b;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Animated directional flow pipes (dash travels from source to destination). */
+.flow-dash {
+  stroke-dasharray: 10 8;
+  animation: flow-dash 1.4s linear infinite;
+}
+.flow-dash-stock {
+  stroke-dasharray: 3 7;
+  animation-duration: 2.2s;
+}
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-dash {
+    animation: none;
+  }
+}

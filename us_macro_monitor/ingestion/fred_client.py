@@ -47,6 +47,10 @@ FRED_CATALOG: dict[str, FredSeriesSpec] = {s.series_id: s for s in [
     FredSeriesSpec("CMDEBT", "household_debt: Households & Nonprofit Organizations; debt securities and loans",
                    "quarterly", "millions_usd", SeriesKind.STOCK, "SA",
                    note="HOUSEHOLD & nonprofit debt only (Z.1 LA154104005) -- NOT total credit market debt"),
+    FredSeriesSpec("TCMDODNS", "nonfinancial_debt: Domestic Nonfinancial Sectors; debt securities and loans",
+                   "quarterly", "millions_usd", SeriesKind.STOCK, "NSA",
+                   note="Households+business+government; EXCLUDES financial-sector debt, so intermediated "
+                        "credit is not double-counted. Primary leverage input of debt_service_burden"),
     FredSeriesSpec("TCMDO", "economy_wide_debt: All Sectors; debt securities and loans (total credit market "
                    "debt owed)", "quarterly", "millions_usd", SeriesKind.STOCK, "NSA",
                    note="All sectors incl. financial (intermediation is double-counted) and foreign borrowers "

@@ -31,7 +31,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 26.6,
+   "seconds": 27.3,
    "units_from_metadata": {
     "transaction_today_amt": "millions_usd",
     "transaction_mtd_amt": "millions_usd",
@@ -46,7 +46,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "units_from_metadata": {
     "transaction_today_amt": "millions_usd",
     "transaction_mtd_amt": "millions_usd",
@@ -126,7 +126,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.8,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "M2",
@@ -140,7 +140,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Velocity of M2 Money Stock",
@@ -182,7 +182,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.6,
+   "seconds": 0.7,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity, Quoted on an Investment Basis",
@@ -210,7 +210,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 1.0,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Bank Credit, All Commercial Banks",
@@ -231,6 +231,20 @@
    "units_label": "Millions of U.S. Dollars",
    "native_unit": "millions_usd"
   },
+  "FRED:TCMDODNS": {
+   "observations": 146,
+   "inserted": 146,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.5,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "Domestic Nonfinancial Sectors; Debt Securities and Loans; Liability, Level",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
+  },
   "FRED:TCMDO": {
    "observations": 146,
    "inserted": 146,
@@ -238,7 +252,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.7,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "All Sectors; Debt Securities and Loans; Liability, Level",
@@ -266,7 +280,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Consumer Price Index for All Urban Consumers: All Items in U.S. City Average",
@@ -308,7 +322,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.6,
+   "seconds": 1.4,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Overnight Reverse Repurchase Agreements: Treasury Securities Sold by the Federal Reserve in the Temporary Open Market Operations",
@@ -392,7 +406,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Producer Price Index by Commodity: All Commodities",
@@ -406,7 +420,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 1.8,
+   "seconds": 2.2,
    "units_from_metadata": null,
    "parse_issues": []
   }
@@ -1900,8 +1914,8 @@
   "debt_service_burden": {
    "gauge_id": "debt_service_burden",
    "observation_date": "2026-04-01",
-   "score": 1.4562845991416762,
-   "historical_percentile": 82.6923076923077,
+   "score": 1.4516022819756869,
+   "historical_percentile": 78.84615384615384,
    "classification": "high",
    "direction": "rising",
    "components": {
@@ -1917,11 +1931,11 @@
      "sign": "as_is",
      "value": 5.292980760606956
     },
-    "EconomyWideDebtToGDP": {
-     "z": -0.2815056491213987,
+    "NonfinancialDebtToGDP": {
+     "z": -0.30491723495134615,
      "weight": 0.2,
      "sign": "as_is",
-     "value": 365.115571247516
+     "value": 257.41929728283884
     }
    },
    "method": "rolling_weighted_zscore",
@@ -1935,7 +1949,7 @@
     "missing_inputs": [
      "FederalInterestBurden",
      "InterestToGDP",
-     "EconomyWideDebtToGDP"
+     "NonfinancialDebtToGDP"
     ]
    },
    "live_component_FederalInterestBurden_last4q": [
@@ -2054,7 +2068,11 @@
       "date": "2026-04-01",
       "value": 15.698562
      },
-     "economy_wide_debt (TCMDO)": {
+     "domestic_nonfinancial_debt (TCMDODNS)": {
+      "date": "2026-04-01",
+      "value": 83.823523
+     },
+     "all_sector_debt (TCMDO)": {
       "date": "2026-04-01",
       "value": 118.892693
      }
@@ -2430,13 +2448,13 @@
   }
  },
  "table_counts": {
-  "raw_observations": 194685,
+  "raw_observations": 194831,
   "normalized_observations": 2071,
   "sector_transactions": 132764,
   "sector_positions": 44,
   "calculated_metrics": 1841,
   "reconciliation_residuals": 12570,
-  "data_provenance": 28,
+  "data_provenance": 29,
   "ingestion_conflicts": 0
  },
  "json_exports": {

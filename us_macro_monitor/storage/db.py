@@ -106,6 +106,17 @@ CREATE TABLE IF NOT EXISTS data_provenance (
     data_origin TEXT NOT NULL
 );
 
+-- One row per pipeline run: source health, errors, snapshot metadata (BLOCK 02 API reads it).
+CREATE TABLE IF NOT EXISTS pipeline_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mode TEXT NOT NULL,
+    run_date TEXT NOT NULL,
+    finished_at TEXT NOT NULL,
+    sources TEXT NOT NULL,
+    errors TEXT NOT NULL,
+    summary TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ingestion_conflicts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source TEXT NOT NULL,
@@ -288,6 +299,16 @@ class Store:
                           " metadata, data_origin) VALUES (?,?,?,?,?,?,?)",
                           (source, endpoint, json.dumps(safe, default=str), _now(), record_count,
                            json.dumps(metadata, default=str), data_origin))
+        self.conn.commit()
+
+    def log_run(self, report: dict) -> None:
+        """Persist the run's source health, errors and summary (never credentials)."""
+        summary = {k: v for k, v in report.items() if k not in ("sources", "errors")}
+        self.conn.execute("INSERT INTO pipeline_runs (mode, run_date, finished_at, sources, errors, summary)"
+                          " VALUES (?,?,?,?,?,?)",
+                          (report.get("mode", ""), report.get("run_date", ""), _now(),
+                           json.dumps(report.get("sources", {}), default=str),
+                           json.dumps(report.get("errors", []), default=str), json.dumps(summary, default=str)))
         self.conn.commit()
 
     def count(self, table: str) -> int:

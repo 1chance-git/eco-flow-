@@ -19,7 +19,7 @@ from us_macro_monitor.normalization.units import UnitError
 # ---- FRED -------------------------------------------------------------------
 def test_fred_catalog_covers_required_series():
     required = {"GDP", "M2SL", "M2V", "WALCL", "FEDFUNDS", "DGS10", "DGS2", "TOTBKCR", "CMDEBT", "BCNSDODNS",
-                "TCMDO", "CPIAUCSL", "PCEPI"}
+                "TCMDO", "TCMDODNS", "CPIAUCSL", "PCEPI"}
     assert required <= {k for k, v in FRED_CATALOG.items() if v.required}
     assert FRED_CATALOG["GDP"].annualized and FRED_CATALOG["GDP"].seasonal_adjustment == "SAAR"
 
@@ -63,6 +63,7 @@ def test_fred_catalog_units_match_live_metadata_labels():
     assert FRED_CATALOG["CMDEBT"].native_unit == "millions_usd"
     assert FRED_CATALOG["BCNSDODNS"].native_unit == "millions_usd"
     assert FRED_CATALOG["TCMDO"].native_unit == "millions_usd"
+    assert FRED_CATALOG["TCMDODNS"].native_unit == "millions_usd"
     assert FRED_CATALOG["CMDEBT"].description.startswith("household_debt")
     assert unit_from_fred_label("Billions of US Dollars") == "billions_usd"
     assert unit_from_fred_label("Millions of U.S. Dollars") == "millions_usd"

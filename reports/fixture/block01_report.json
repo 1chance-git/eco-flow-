@@ -133,6 +133,20 @@
    "units_label": "Millions of U.S. Dollars",
    "native_unit": "millions_usd"
   },
+  "FRED:TCMDODNS": {
+   "observations": 128,
+   "inserted": 128,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "nonfinancial_debt: Domestic Nonfinancial Sectors; debt securities and loans",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
+  },
   "FRED:TCMDO": {
    "observations": 128,
    "inserted": 128,
@@ -1637,7 +1651,7 @@
   "debt_service_burden": {
    "gauge_id": "debt_service_burden",
    "observation_date": "2026-07-01",
-   "score": 0.3523117210968529,
+   "score": 0.38398561940219506,
    "historical_percentile": 32.758620689655174,
    "classification": "moderate_low",
    "direction": "falling",
@@ -1654,11 +1668,11 @@
      "sign": "as_is",
      "value": 1.5088942497701723
     },
-    "EconomyWideDebtToGDP": {
-     "z": -1.4668063599189682,
+    "NonfinancialDebtToGDP": {
+     "z": -1.3084368683922571,
      "weight": 0.2,
      "sign": "as_is",
-     "value": 248.6695149298094
+     "value": 230.6157108440141
     }
    },
    "method": "rolling_weighted_zscore",
@@ -1790,7 +1804,11 @@
       "date": "2026-10-01",
       "value": 16.121168235
      },
-     "economy_wide_debt (TCMDO)": {
+     "domestic_nonfinancial_debt (TCMDODNS)": {
+      "date": "2026-10-01",
+      "value": 78.203414804
+     },
+     "all_sector_debt (TCMDO)": {
       "date": "2026-10-01",
       "value": 84.27991278399999
      }
@@ -2014,13 +2032,13 @@
   }
  },
  "table_counts": {
-  "raw_observations": 38320,
+  "raw_observations": 38448,
   "normalized_observations": 438,
   "sector_transactions": 254,
   "sector_positions": 44,
   "calculated_metrics": 2177,
   "reconciliation_residuals": 6777,
-  "data_provenance": 19,
+  "data_provenance": 20,
   "ingestion_conflicts": 0
  },
  "json_exports": {

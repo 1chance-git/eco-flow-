@@ -79,18 +79,27 @@ def test_dsb_components_and_gdp_matching():
                  kind=SeriesKind.FLOW, annualized=True)
     gdp = series("GDP", [20 + 0.2 * i for i in range(q)], freq=Frequency.QUARTERLY, unit="trillions_usd",
                  kind=SeriesKind.FLOW, annualized=True)
-    tc = series("TCMDO", [60 + 0.3 * i + math.sin(i) for i in range(q)], freq=Frequency.QUARTERLY,
+    tc = series("TCMDODNS", [60 + 0.3 * i + math.sin(i) for i in range(q)], freq=Frequency.QUARTERLY,
                 unit="trillions_usd", kind=SeriesKind.STOCK)
+    allsec = series("TCMDO", [100 + 0.5 * i for i in range(q)], freq=Frequency.QUARTERLY,
+                    unit="trillions_usd", kind=SeriesKind.STOCK)
     hh = series("CMDEBT", [15 + 0.1 * i for i in range(q)], freq=Frequency.QUARTERLY,
                 unit="trillions_usd", kind=SeriesKind.STOCK)
-    out = rg.debt_service_burden(fib, ian, gdp, tc, household_debt=hh)
+    out = rg.debt_service_burden(fib, ian, gdp, tc, household_debt=hh, all_sector_debt=allsec)
     last = out[-1]
     assert last.score is not None and last.lookback == 40
-    # weighted leverage component is ECONOMY-WIDE debt; household debt is explanatory only
-    assert last.components["EconomyWideDebtToGDP"]["value"] == pytest.approx(
+    # weighted leverage component is DOMESTIC NONFINANCIAL debt (TCMDODNS); TCMDO and
+    # household debt are explanatory context only
+    assert last.components["NonfinancialDebtToGDP"]["value"] == pytest.approx(
         tc.points[-1][1] / gdp.points[-1][1] * 100)
-    assert "DebtToGDP" not in last.components
-    # without TCMDO the composite is not scored (no silent fallback to household debt)
+    assert last.components["NonfinancialDebtToGDP"]["weight"] == 0.20
+    assert "DebtToGDP" not in last.components and "EconomyWideDebtToGDP" not in last.components
+    rec_with_expl = [g for g in out if "explanatory" in g.components][-1]
+    assert rec_with_expl.components["explanatory"]["AllSectorDebtToGDP_subgauge"]["value"] == pytest.approx(
+        allsec.points[-1][1] / gdp.points[-1][1] * 100)
+    # without TCMDODNS the composite is not scored (no silent fallback to TCMDO or household debt)
+    assert rg.debt_service_burden(fib, ian, gdp, None, household_debt=hh, all_sector_debt=allsec)[-1].score is None
+    # all-sector (financial-inclusive) debt never substitutes for the primary input
     assert rg.debt_service_burden(fib, ian, gdp, None, household_debt=hh)[-1].score is None
 
 
