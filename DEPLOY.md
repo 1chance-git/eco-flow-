@@ -1,52 +1,37 @@
 # Deploying the Macro Weather Radar (Cloudflare Pages, free)
 
 The site is a static, read-only snapshot rebuilt from live FRED / Treasury / BEA data.
-Cloudflare builds it; a GitHub Actions schedule triggers a fresh build each weekday.
-No server runs between builds, and the API keys are used only at build time.
+**GitHub Actions builds it and uploads it to Cloudflare Pages** (`.github/workflows/deploy-radar.yml`).
+No server runs between builds; the data keys stay in GitHub secrets and never reach the published files.
 
-## 1. Create the Pages project (one time)
+- Cloudflare Pages project: `macro-weather-radar` (direct upload, production branch `main`)
+- URL: https://macro-weather-radar.pages.dev
 
-Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → pick `1chance-git/eco-flow-`.
+## One-time setup
 
-| Setting | Value |
+GitHub repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, three times:
+
+| Secret | Value |
 |---|---|
-| Production branch | `main` (or `claude/blissful-cray-y5le2q` until that branch is merged) |
-| Framework preset | None |
-| Build command | `bash scripts/cloudflare_pages_build.sh` |
-| Build output directory | `dist` |
-| Root directory | *(leave empty)* |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with **Account → Cloudflare Pages → Edit** |
+| `FRED_API_KEY` | your FRED key |
+| `BEA_API_KEY` | your BEA key |
 
-**Environment variables** (Production, and Preview if you use previews):
+## When it runs
 
-| Name | Value | Type |
-|---|---|---|
-| `FRED_API_KEY` | your FRED key | Encrypt |
-| `BEA_API_KEY` | your BEA key | Encrypt |
-| `PYTHON_VERSION` | `3.12` | Plain text |
-| `NODE_VERSION` | `22` | Plain text |
+- every push to `main` or `claude/blissful-cray-y5le2q`
+- weekdays 13:17 UTC (GitHub runs schedules only from the default branch, `main`)
+- by hand: **Actions** → **Deploy macro radar** → **Run workflow** (once the workflow is on `main`)
 
-Save and deploy. The first build takes about 3–5 minutes (pip + npm install, live pipeline, snapshot build).
-The site appears at `https://<project>.pages.dev`.
+Each run: pipeline (`--mode live`) → `frontend/snapshot/build.sh` (standalone) → `wrangler pages deploy dist`.
+The run log prints which sources connected; a failed source shows as Awaiting Data on the site, never as invented numbers.
 
-## 2. Daily refresh (one time)
-
-1. Cloudflare: your Pages project → **Settings** → **Builds & deployments** → **Deploy hooks** → **Add deploy hook**
-   (name `daily-refresh`, branch = your production branch). Copy the URL.
-2. GitHub: repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**:
-   name `CF_PAGES_DEPLOY_HOOK`, value = the hook URL.
-3. `.github/workflows/refresh-radar.yml` then triggers a rebuild at 13:17 UTC on weekdays.
-   You can also run it by hand: **Actions** → **Refresh macro radar** → **Run workflow**.
-
-GitHub only runs scheduled workflows from the **default branch (`main`)**, so the daily schedule starts
-once this work is merged into `main`. Until then, rebuild by pushing or with **Retry deployment** in Cloudflare.
-
-## 3. Optional: keep it private
+## Optional: keep it private
 
 `*.pages.dev` sites are public by default (the page sets `noindex`, so search engines skip it).
-To restrict it: Pages project → **Settings** → **General** → **Access policy** (Cloudflare Access, free for up to
-50 users), allow your email.
-
-Before making it public, check the FRED and BEA terms of use on redistribution and attribution.
+To restrict it: Cloudflare dashboard → Workers & Pages → `macro-weather-radar` → **Settings** → **General** →
+**Access policy** (Cloudflare Access, free for up to 50 users), allow your email.
+Check the FRED and BEA terms of use on redistribution and attribution before sharing it publicly.
 
 ## Building locally
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Cloudflare Pages build: live BLOCK 01 pipeline -> static read-only radar snapshot in ./dist
+# Build: live BLOCK 01 pipeline -> static read-only radar snapshot in ./dist (used by
+# .github/workflows/deploy-radar.yml; also usable as a Cloudflare Pages Git-integration build command).
 #
 # Cloudflare Pages settings (Settings > Builds & deployments):
 #   Build command:          bash scripts/cloudflare_pages_build.sh
