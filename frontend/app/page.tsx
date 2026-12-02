@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { FlowChannels } from "@/components/FlowChannels";
 import { LedgerAudit } from "@/components/LedgerAudit";
+import { MacroAudit } from "@/components/MacroAudit";
 import { PulseStrip } from "@/components/PulseStrip";
+import { QuarterStrip } from "@/components/QuarterStrip";
 import { StockFlowRadar } from "@/components/StockFlowRadar";
 import { StormGauges } from "@/components/StormGauges";
 import { TelemetryHeader } from "@/components/TelemetryHeader";
@@ -12,7 +14,8 @@ import { TimeSeriesExplorer } from "@/components/TimeSeriesExplorer";
 import { CompanyRadar } from "@/components/company/CompanyRadar";
 import { CompanyHeader, useView, ViewNav } from "@/components/ViewNav";
 import { useApi } from "@/lib/api";
-import type { BalanceSheets, Flows, Gauges, Overview, Reconciliation, SnapshotKey } from "@/lib/types";
+import { TABLE_PATH, valueAtQuarterEnd } from "@/lib/macroTable";
+import type { BalanceSheets, Flows, Gauges, Overview, Reconciliation, SnapshotKey, Timeseries } from "@/lib/types";
 
 type Tab = "flows" | "regimes" | "ledgers";
 const TABS: { id: Tab; label: string }[] = [
@@ -45,14 +48,25 @@ function MacroPage({ nav }: { nav: React.ReactNode }) {
   const flows = useApi<Flows>("/macro/flows");
   const gauges = useApi<Gauges>("/macro/gauges");
   const sheets = useApi<BalanceSheets>(`/macro/balance-sheets?as_of=${snapshot}`);
+  const table = useApi<Timeseries>(TABLE_PATH);
+  const pasHistory = table.data?.series.find((s) => s.id === "derived:PAS")?.points;
+  const snapDate = sheets.data?.snapshot_date ?? null;
+  const aligned = useMemo(
+    () => snapshot !== "latest" && snapDate && table.data
+      ? { date: snapDate, budgetT12m: valueAtQuarterEnd("derived:BUDGET_BALANCE_T12M", table.data, snapDate), capexToGdp: valueAtQuarterEnd("derived:PAS", table.data, snapDate) }
+      : null,
+    [snapshot, snapDate, table.data],
+  );
 
   return (
     <>
       <TelemetryHeader recon={recon.data} snapshot={snapshot} onSnapshot={setSnapshot} snapshots={sheets.data?.available_snapshots ?? null} nav={nav} />
       <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
+        <QuarterStrip sheets={sheets.data} recon={recon.data} snapshot={snapshot} onSnapshot={setSnapshot} />
         <PulseStrip data={overview.data} error={overview.error} />
-        <StockFlowRadar flows={flows.data} flowsError={flows.error} sheets={sheets.data} sheetsError={sheets.error} overview={overview.data} gauges={gauges.data} />
-        <StormGauges data={gauges.data} error={gauges.error} />
+        <StockFlowRadar flows={flows.data} flowsError={flows.error} sheets={sheets.data} sheetsError={sheets.error} overview={overview.data} gauges={gauges.data} aligned={aligned} />
+        <StormGauges data={gauges.data} error={gauges.error} pasHistory={pasHistory} />
+        <MacroAudit flows={flows.data} recon={recon.data} sheets={sheets.data} table={table.data} tableError={table.error} />
 
         <section aria-label="Detail views" className="space-y-3">
           <div role="tablist" aria-label="Detail views" className="flex gap-1 overflow-x-auto rounded-full border border-line bg-panel/70 p-1">

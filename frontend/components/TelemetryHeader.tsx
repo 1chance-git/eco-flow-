@@ -17,7 +17,7 @@ export function TelemetryHeader({ recon, snapshot, onSnapshot, snapshots, nav }:
   recon: Reconciliation | null;
   snapshot: SnapshotKey;
   onSnapshot: (s: SnapshotKey) => void;
-  snapshots: Record<SnapshotKey, string | null> | null;
+  snapshots: Record<"quarter_end" | "latest", string | null> | null;
   nav?: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
@@ -39,9 +39,9 @@ export function TelemetryHeader({ recon, snapshot, onSnapshot, snapshots, nav }:
           <span className="beacon relative h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400" aria-hidden />
           <div className="min-w-0">
             <h1 className="truncate font-mono text-[13px] font-semibold tracking-[0.14em] text-slate-50">US MACRO WEATHER RADAR</h1>
-            <p className="truncate font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-500">
-              Read-only monitor · {vintage ? `vintage ${vintage.slice(0, 16).replace("T", " ")} UTC` : "loading"}
-              {SNAPSHOT && " · static snapshot"}
+            <p className="truncate font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-500"
+              title={vintage ? `Data vintage ${vintage.slice(0, 16).replace("T", " ")} UTC${SNAPSHOT ? " · static snapshot" : ""}` : undefined}>
+              Read-only · FRED / Treasury / BEA
             </p>
           </div>
         </div>
@@ -72,14 +72,14 @@ export function TelemetryHeader({ recon, snapshot, onSnapshot, snapshots, nav }:
           <div role="radiogroup" aria-label="Balance-sheet snapshot" className="flex overflow-hidden rounded-full border border-line bg-panel/80 p-0.5">
             {(
               [
-                ["quarter_end", `Q-End ${snapshots?.quarter_end ?? ""}`],
+                ["quarter_end", `Q-End ${snapshot !== "latest" && snapshot !== "quarter_end" ? snapshot : (snapshots?.quarter_end ?? "")}`],
                 ["latest", "Latest"],
               ] as [SnapshotKey, string][]
             ).map(([k, label]) => (
               <button
                 key={k}
                 role="radio"
-                aria-checked={snapshot === k}
+                aria-checked={k === "latest" ? snapshot === "latest" : snapshot !== "latest"}
                 title={k === "latest" ? `Latest snapshot ${snapshots?.latest ?? ""}` : "Latest common quarter-end: all sector stocks measured on the same date"}
                 onClick={() => onSnapshot(k)}
                 className={`rounded-full px-3 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${

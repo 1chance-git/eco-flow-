@@ -13,7 +13,7 @@ import json
 import sys
 import time
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -176,14 +176,23 @@ def accounting(run: Run) -> None:
     common_q_end = min(q_ends) if q_ends and all(q_ends) else None
 
     snapshots = {"latest": build_snapshot(series, latest_asof, origin)}
+    history: list[str] = []
     if common_q_end is not None and common_q_end != latest_asof:
         snapshots["quarter_end"] = build_snapshot(series, common_q_end, origin)
+        # Earlier quarter-ends for the historical selector: same inputs, same staleness rules
+        # (a stock not measured close enough to that quarter-end is excluded, never carried).
+        q = common_q_end
+        for _ in range(QUARTER_END_HISTORY - 1):
+            q = previous_quarter_end(q)
+            snapshots[q.isoformat()] = build_snapshot(series, q, origin)
+        history = sorted([common_q_end.isoformat()] + [k for k in snapshots if k[:1].isdigit()])
     for snap in snapshots.values():
         store.upsert_positions([p for s in snap.pop("_sheets") for p in s.positions])
         store.upsert_residuals(snap.pop("_residuals"))
     # "as_of"/"sheets" kept at top level (= latest snapshot) for backward compatibility.
     run.report["balance_sheets"] = {**{k: v for k, v in snapshots["latest"].items()},
                                     "common_quarter_end": None if common_q_end is None else common_q_end.isoformat(),
+                                    "quarter_end_history": history,
                                     "staleness_policy_days": dict(BALANCE_SHEET_STALENESS_DAYS),
                                     "snapshots": snapshots}
 
@@ -195,6 +204,15 @@ def accounting(run: Run) -> None:
 BALANCE_SHEET_STALENESS_DAYS: dict[str, int] = {
     TGA_CLOSE: 4, "WALCL": 10, "WRESBAL": 10, "RRPONTSYD": 10, "TOTBKCR": 15,
     "GFDEBTN": 200, "BCNSDODNS": 200, "CMDEBT": 200}
+
+
+QUARTER_END_HISTORY = 6  # common quarter-end plus the five before it
+
+
+def previous_quarter_end(d: date) -> date:
+    """Last day of the calendar quarter before the quarter containing ``d``."""
+    first_month = 3 * ((d.month - 1) // 3) + 1
+    return date(d.year, first_month, 1) - timedelta(days=1)
 
 
 def build_snapshot(series: dict[str, Optional[Series]], asof: date, origin: str) -> dict[str, Any]:

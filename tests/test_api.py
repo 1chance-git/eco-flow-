@@ -366,3 +366,38 @@ def test_budget_balance_series_matches_overview_deficit(client):
     last = ts["points"][-1]
     assert last["date"] == o["deficit_t12m"]["observation_date"]
     assert last["value"] == pytest.approx(-o["deficit_t12m"]["value"])  # balance = -deficit, sign kept
+
+
+# ---- BLOCK 03: historical quarter-end balance-sheet snapshots -------------------------------------
+def test_previous_quarter_end():
+    from datetime import date
+
+    from us_macro_monitor.pipeline import previous_quarter_end
+    assert previous_quarter_end(date(2026, 6, 30)) == date(2026, 3, 31)
+    assert previous_quarter_end(date(2026, 1, 15)) == date(2025, 12, 31)
+    assert previous_quarter_end(date(2026, 12, 31)) == date(2026, 9, 30)
+
+
+def test_quarter_end_history_snapshots(client):
+    q = client.get("/api/v1/macro/balance-sheets?as_of=quarter_end").json()
+    hist = q["quarter_end_history"]
+    if q["available_snapshots"]["quarter_end"] is None:
+        pytest.skip("fixture has no common quarter-end")
+    assert hist == sorted(hist) and hist[-1] == q["available_snapshots"]["quarter_end"]
+    for d in hist:
+        b = client.get(f"/api/v1/macro/balance-sheets?as_of={d}")
+        assert b.status_code == 200
+        body = b.json()
+        assert body["snapshot_date"] == d and body["as_of"] == d
+        for sec in body["sectors"]:  # signed net only when both sides are measured
+            if sec["net_financial_position_trillions"] is not None:
+                assert sec["coverage"] == "both_sides"
+    # the common quarter-end by date returns exactly the quarter_end snapshot
+    same = client.get(f"/api/v1/macro/balance-sheets?as_of={hist[-1]}").json()
+    assert [s["net_financial_position_trillions"] for s in same["sectors"]] == \
+        [s["net_financial_position_trillions"] for s in q["sectors"]]
+
+
+def test_unknown_snapshot_dates_are_refused(client):
+    assert client.get("/api/v1/macro/balance-sheets?as_of=1999-03-31").status_code == 404
+    assert client.get("/api/v1/macro/balance-sheets?as_of=nope").status_code == 422

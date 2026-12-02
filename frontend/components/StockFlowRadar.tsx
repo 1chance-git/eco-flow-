@@ -39,11 +39,20 @@ function statusOf(s: SectorSheet | undefined): NodeView["status"] {
   return s.quality_status === "validated" ? { text: "VALIDATED", tone: "#34D399" } : { text: "PROVISIONAL", tone: "#F59E0B" };
 }
 
-function nodeViews(sheets: BalanceSheets | null, flows: Flows, overview: Overview | null, gauges: Gauges | null): Record<NodeId, NodeView> {
+/** Node rows that are flows/ratios rather than balance-sheet stocks, aligned to a quarter-end snapshot. */
+export interface SnapshotAligned {
+  date: string;
+  budgetT12m: number | null;
+  capexToGdp: number | null;
+}
+
+function nodeViews(sheets: BalanceSheets | null, flows: Flows, overview: Overview | null, gauges: Gauges | null,
+  aligned: SnapshotAligned | null): Record<NodeId, NodeView> {
   const by = Object.fromEntries((sheets?.sectors ?? []).map((s) => [s.sector, s])) as Record<string, SectorSheet | undefined>;
   const kpi = Object.fromEntries((overview?.kpis ?? []).map((k) => [k.id, k]));
   const deficit = kpi["deficit_t12m"]?.value;
-  const balance = isNum(deficit) ? -deficit : null;
+  // Latest snapshot: latest KPIs. Quarter-end snapshot: the same series at that quarter (never a later value).
+  const balance = aligned ? aligned.budgetT12m : isNum(deficit) ? -deficit : null;
   const xray = gauges?.gauges.find((g) => g.gauge_id === "speculative_vs_productive_capital");
   const pas = xray?.components.find((c) => c.id === "ProductiveAllocation");
   const trade = flows.net_pairs.find((n) => n.category === "trade");
@@ -89,7 +98,10 @@ function nodeViews(sheets: BalanceSheets | null, flows: Flows, overview: Overvie
         tone: tone(hnf?.net_financial_position_trillions ?? hnf?.measured_net_trillions),
       },
       rows: [
-        { label: "CapEx / GDP", value: isNum(pas?.value) ? fmtPct(pas!.value, 1) : "Awaiting Data", tone: "#34D399" },
+        { label: "CapEx / GDP", ...(() => {
+          const v = aligned ? aligned.capexToGdp : (pas?.value ?? null);
+          return isNum(v) ? { value: fmtPct(v, 1), tone: "#34D399" } : { value: "Awaiting Data", tone: "#94A3B8" };
+        })() },
         { label: "Fin. assets", value: fmtSide(hnf?.assets_trillions), tone: "#64748B" },
       ],
     },
@@ -140,7 +152,7 @@ function NodeCard({ id, L, v, selected, dim, onSelect }: {
     >
       <rect x={x0 - 3} y={y0 - 3} width={n.w + 6} height={n.h + 6} rx="18" fill={v.accent} opacity={selected ? 0.28 : 0.1} filter="url(#glow)" />
       <rect x={x0} y={y0} width={n.w} height={n.h} rx="15" fill="#0D1424" fillOpacity="0.94" stroke={selected ? v.accent : "rgba(148,163,184,0.22)"} strokeWidth={selected ? 1.6 : 1} />
-      <rect x={x0} y={y0 + 12} width="3" height={n.h - 24} rx="1.5" fill={v.accent} />
+      <rect x={x0} y={y0 + 12} width="2" height={n.h - 24} rx="1" fill={v.accent} />
       <text x={x0 + pad} y={titleY} fill="#F1F5F9" fontSize={compact ? 12.5 : 13.5} fontWeight="600">{title}</text>
       {(!small || compact) && (
         <g>
@@ -165,13 +177,14 @@ function NodeCard({ id, L, v, selected, dim, onSelect }: {
 
 type Sel = { type: "node"; id: NodeId } | { type: "edge"; edge: Edge } | null;
 
-export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overview, gauges }: {
+export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overview, gauges, aligned = null }: {
   flows: Flows | null;
   flowsError: string | null;
   sheets: BalanceSheets | null;
   sheetsError: string | null;
   overview: Overview | null;
   gauges: Gauges | null;
+  aligned?: SnapshotAligned | null;
 }) {
   const wide = useMedia("(min-width: 768px)", true);
   // Phones choose between the desktop hub-and-spoke (pannable/zoomable) and the portrait layout.
@@ -204,7 +217,7 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
   const close = useCallback(() => setSel(null), []);
   const edges = useMemo(() => (flows ? buildEdges(flows, showStock) : []), [flows, showStock]);
   const placed = useMemo(() => placeEdges(edges, L, badgeText), [edges, L]);
-  const views = useMemo(() => (flows ? nodeViews(sheets, flows, overview, gauges) : null), [sheets, flows, overview, gauges]);
+  const views = useMemo(() => (flows ? nodeViews(sheets, flows, overview, gauges, aligned) : null), [sheets, flows, overview, gauges, aligned]);
   const selNode = sel?.type === "node" ? sel.id : null;
   const selEdge = sel?.type === "edge" ? sel.edge.key : null;
   const related = (e: Edge) => (selNode ? e.from === selNode || e.to === selNode : selEdge ? e.key === selEdge : true);
@@ -237,6 +250,7 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
           <p className="mt-0.5 text-[12px] text-slate-400">
             Annualized sector flows ($T/yr){flows ? ` · DTS ${flows.coverage[0]?.period_start ?? ""} → ${flows.coverage[0]?.period_end ?? ""}` : ""}
             {sheets?.snapshot_date ? ` · balance sheets ${sheets.snapshot_date}` : ""}
+            {aligned ? ` · node budget & CapEx rows at ${aligned.date.slice(0, 7)} quarter` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -245,7 +259,7 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
               {(
                 [
                   ["hub", "Hub & Spoke"],
-                  ["portrait", "Portrait"],
+                  ["portrait", "Stacked"],
                 ] as ["hub" | "portrait", string][]
               ).map(([k, label]) => (
                 <button
@@ -335,7 +349,7 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
               <g key={`b-${edge.key}`} opacity={sel && !related(edge) ? 0.15 : 1} className="cursor-pointer" onClick={() => setSel({ type: "edge", edge })}
                 data-badge={edge.key}>
                 <rect x={badge.x - badge.w / 2} y={badge.y - badge.h / 2} width={badge.w} height={badge.h} rx={badge.h / 2}
-                  fill="#060A12" fillOpacity="0.92" stroke={edge.color} strokeOpacity="0.7" strokeDasharray={edge.kind === "stock" ? "3 2" : undefined} />
+                  fill="#090E1A" fillOpacity="0.95" stroke={edge.color} strokeWidth="1" strokeOpacity="0.75" strokeDasharray={edge.kind === "stock" ? "3 2" : undefined} />
                 <text x={badge.x} y={badge.y + L.badgeFont * 0.36} textAnchor="middle" fill={edge.color} fontSize={L.badgeFont} fontFamily="var(--font-mono)" fontWeight="500">
                   {badge.text}
                 </text>
