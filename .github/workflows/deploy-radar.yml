@@ -1,0 +1,78 @@
+# Builds the read-only Macro Weather Radar from live FRED / Treasury / BEA data and publishes it
+# to Cloudflare Pages (project: macro-weather-radar -> https://macro-weather-radar.pages.dev).
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN  token with Account > Cloudflare Pages: Edit
+#   FRED_API_KEY, BEA_API_KEY
+#   SEC_USER_AGENT        "Your Name your@email" -- SEC's required contact for the company radar's
+#                         EDGAR proxy (functions/sec); copied into the Pages project's encrypted env
+# Scheduled runs only fire from the default branch (main); pushes to the listed branches deploy too.
+name: Deploy macro radar
+
+on:
+  push:
+    branches: [main, claude/blissful-cray-y5le2q]
+  schedule:
+    - cron: "17 13 * * 1-5" # weekdays 13:17 UTC, after the daily Treasury DTS / FRED updates
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-radar
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: 97d1c7329781999464bab9eb2cfa4310
+  PAGES_PROJECT: macro-weather-radar
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build snapshot from live data (pipeline + static site)
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
+        run: bash scripts/cloudflare_pages_build.sh
+
+      - name: Show data sources for this build
+        run: python -c "import json;r=json.load(open('reports/live/block01_report.json'));print('sources:',r['sources']);print('errors:',r['errors'])"
+
+      - name: Sync SEC_USER_AGENT into the Pages project (company radar EDGAR proxy)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          if [ -z "$SEC_USER_AGENT" ]; then
+            echo "::warning::SEC_USER_AGENT secret not set -- company radar ticker search will fail (SEC requires a declared contact)"; exit 0
+          fi
+          body=$(jq -n --arg ua "$SEC_USER_AGENT" '{deployment_configs: {production: {env_vars: {SEC_USER_AGENT: {type: "secret_text", value: $ua}}}, preview: {env_vars: {SEC_USER_AGENT: {type: "secret_text", value: $ua}}}}}')
+          code=$(curl -s -o cf.json -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT" --data "$body")
+          if [ "$code" = 200 ]; then echo "SEC_USER_AGENT set on $PAGES_PROJECT"; else echo "::warning::Could not set SEC_USER_AGENT (HTTP $code)"; jq -c '.errors' cf.json || true; fi
+          rm -f cf.json
+
+      - name: Deploy to Cloudflare Pages (static site + functions/)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::CLOUDFLARE_API_TOKEN secret is not set"; exit 1; fi
+          npx --yes wrangler@4.160.1 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main \
+            --commit-hash="$GITHUB_SHA" --commit-message="radar build ${GITHUB_SHA::7}"

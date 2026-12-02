@@ -1,0 +1,156 @@
+"""Company micro-radar: read-only pass-through to SEC EDGAR + optional unofficial market quote.
+
+Routes (all GET, all read-only):
+    /api/v1/company/sec/tickers            SEC ticker -> CIK map (www.sec.gov/files/company_tickers.json)
+    /api/v1/company/sec/facts/CIK##########  XBRL company facts (data.sec.gov companyfacts)
+    /api/v1/company/market/{ticker}        last price + market cap via yfinance (UNOFFICIAL, local only)
+
+The SEC payloads are passed through unmodified; the browser parses them (frontend/lib/company.ts),
+exactly like the Cloudflare Pages Function in functions/sec/[[path]].js does for the public site.
+
+SEC fair-access policy asks automated clients to declare a contact in the User-Agent. Set
+SEC_USER_AGENT="Your Name your@email" yourself in the environment; this module never invents one.
+Without it a generic client name is sent and SEC may refuse some requests (reported as an error,
+never replaced with substitute data).
+"""
+from __future__ import annotations
+
+import math
+import os
+import re
+import threading
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+import requests
+from fastapi import APIRouter, HTTPException, Path
+from fastapi.responses import Response
+
+router = APIRouter(prefix="/api/v1/company", tags=["company"])
+
+GENERIC_UA = "MacroWeatherRadar/1.0 (read-only research client; SEC_USER_AGENT not set)"
+SEC_URLS = {
+    "tickers": "https://www.sec.gov/files/company_tickers.json",
+    "facts": "https://data.sec.gov/api/xbrl/companyfacts/{cik}.json",
+}
+CIK_RE = re.compile(r"^CIK\d{10}$")
+TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,9}$")
+TTL_SECONDS = {"tickers": 24 * 3600, "facts": 3600, "market": 300}
+_MAX_ENTRIES = 48
+
+_cache: dict[tuple, tuple[float, Any]] = {}
+_lock = threading.Lock()
+
+
+def sec_user_agent() -> tuple[str, bool]:
+    ua = os.environ.get("SEC_USER_AGENT", "").strip()
+    return (ua, True) if ua else (GENERIC_UA, False)
+
+
+def _cache_get(key: tuple) -> Any | None:
+    with _lock:
+        hit = _cache.get(key)
+        if hit and hit[0] > time.time():
+            return hit[1]
+    return None
+
+
+def _cache_put(key: tuple, ttl: int, value: Any) -> None:
+    with _lock:
+        if len(_cache) >= _MAX_ENTRIES:
+            _cache.pop(min(_cache, key=lambda k: _cache[k][0]))
+        _cache[key] = (time.time() + ttl, value)
+
+
+def _sec_get(kind: str, url: str) -> Response:
+    key = ("sec", url)
+    cached = _cache_get(key)
+    ua, declared = sec_user_agent()
+    headers = {"x-sec-user-agent": "declared" if declared else "generic", "cache-control": "public, max-age=600"}
+    if cached is not None:
+        return Response(cached, media_type="application/json", headers=headers)
+    try:
+        r = requests.get(url, headers={"User-Agent": ua, "Accept-Encoding": "gzip, deflate"}, timeout=30)
+    except requests.RequestException as e:
+        raise HTTPException(502, f"SEC EDGAR unreachable: {type(e).__name__}") from e
+    if r.status_code == 404:
+        raise HTTPException(404, "SEC EDGAR has no XBRL company facts for this CIK")
+    if r.status_code != 200 or not r.headers.get("content-type", "").startswith("application/json"):
+        hint = "" if declared else " (set SEC_USER_AGENT to a contact name and email; SEC may refuse undeclared clients)"
+        raise HTTPException(502, f"SEC EDGAR returned HTTP {r.status_code}{hint}")
+    _cache_put(key, TTL_SECONDS[kind], r.content)
+    return Response(r.content, media_type="application/json", headers=headers)
+
+
+@router.get("/sec/tickers")
+def sec_tickers() -> Response:
+    return _sec_get("tickers", SEC_URLS["tickers"])
+
+
+@router.get("/sec/facts/{cik}")
+def sec_facts(cik: str = Path(..., description="CIK with prefix, zero-padded: CIK0000320193")) -> Response:
+    if not CIK_RE.match(cik):
+        raise HTTPException(422, "cik must look like CIK0000320193")
+    return _sec_get("facts", SEC_URLS["facts"].format(cik=cik))
+
+
+def _finite(x: Any) -> float | None:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def fetch_market(ticker: str) -> dict:
+    """Last close + market cap from Yahoo Finance via yfinance. Unofficial; nothing is imputed."""
+    try:
+        import yfinance as yf  # optional dependency (requirements-market.txt)
+    except ImportError as e:
+        raise HTTPException(503, "yfinance is not installed (pip install -r requirements-market.txt)") from e
+    t = yf.Ticker(ticker)
+    try:
+        hist = t.history(period="5d", auto_adjust=False)
+    except Exception as e:  # yfinance raises many types when Yahoo changes or rate-limits
+        raise HTTPException(502, f"Yahoo Finance request failed: {type(e).__name__}") from e
+    if hist is None or len(hist) == 0:
+        raise HTTPException(404, f"Yahoo Finance returned no prices for {ticker}")
+    last = hist.iloc[-1]
+    price_date = hist.index[-1]
+    fi: Any = {}
+    try:
+        fi = t.fast_info
+    except Exception:
+        fi = {}
+
+    def g(name: str) -> Any:
+        try:
+            return fi[name]
+        except Exception:
+            return getattr(fi, name, None)
+
+    return {
+        "ticker": ticker,
+        "price": _finite(last.get("Close")),
+        "price_date": str(getattr(price_date, "date", lambda: price_date)()),
+        "currency": g("currency"),
+        "market_cap": _finite(g("marketCap")),
+        "shares": _finite(g("shares")),
+        "source": "Yahoo Finance via yfinance (unofficial, not for redistribution)",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+
+
+@router.get("/market/{ticker}")
+def market(ticker: str) -> dict:
+    tk = ticker.upper()
+    if not TICKER_RE.match(tk):
+        raise HTTPException(422, "ticker must be 1-10 characters: letters, digits, '.' or '-'")
+    key = ("market", tk)
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    val = fetch_market(tk)
+    _cache_put(key, TTL_SECONDS["market"], val)
+    return val

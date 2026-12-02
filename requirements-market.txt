@@ -1,0 +1,3 @@
+# Optional: unofficial market quotes for the company radar (local FastAPI only).
+# Yahoo Finance data via yfinance -- personal use; not used by the public Cloudflare build.
+yfinance>=0.2.50
