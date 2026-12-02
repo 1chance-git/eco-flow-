@@ -72,13 +72,20 @@ class Run:
                                            "data_origin": origin, "seconds": round(time.time() - t0, 1),
                                            "units_from_metadata": meta.get("units"),
                                            "parse_issues": (meta.get("parse_issues") or [])[:5]}
+        for k in ("title", "units_label", "native_unit", "unit_mismatch"):
+            if meta.get(k) is not None:
+                self.report["ingestion"][label][k] = meta[k]
         return meta
 
 
-def ingest_live(run: Run, creds: Credentials, dts_start: str, mts_start: str) -> None:
+def ingest_live(run: Run, creds: Credentials, dts_start: str, mts_start: str,
+                tga_start: Optional[str] = None) -> None:
     http = HttpSession()
     dts, mts = TreasuryDTSClient(http), TreasuryMTSClient(http)
-    run.ingest("TREASURY_DTS:operating_cash_balance", dts.fetch_operating_cash_balance, dts_start)
+    # TGA balances get a longer window than itemized flows: the liquidity-stress gauge needs
+    # >=260 weekly TGAImpulse points. 2021-10-01 is where the current DTS schema begins (the
+    # adapter does not map the pre-redesign 'Federal Reserve Account' rows).
+    run.ingest("TREASURY_DTS:operating_cash_balance", dts.fetch_operating_cash_balance, tga_start or dts_start)
     run.ingest("TREASURY_DTS:deposits_withdrawals_operating_cash", dts.fetch_deposits_withdrawals, dts_start)
     pdt_start = date.fromordinal(date.today().toordinal() - 120).isoformat()
     run.ingest("TREASURY_DTS:public_debt_transactions", dts.fetch_public_debt_transactions, pdt_start)
@@ -317,6 +324,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["live", "fixture"], default="live")
     ap.add_argument("--dts-start", default="2024-01-01")
+    ap.add_argument("--tga-start", default="2021-10-01")
     ap.add_argument("--mts-start", default="2014-10-01")
     ap.add_argument("--db", default=None)
     a = ap.parse_args(argv)
@@ -324,7 +332,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                                                   else "fixture_demo.sqlite")
     run = Run(a.mode, db)
     if a.mode == "live":
-        ingest_live(run, Credentials.from_env(), a.dts_start, a.mts_start)
+        ingest_live(run, Credentials.from_env(), a.dts_start, a.mts_start, a.tga_start)
     else:
         ingest_fixture(run)
     run.report["treasury_reconciliation"] = summarize(run_treasury_reconciliation(run.store))

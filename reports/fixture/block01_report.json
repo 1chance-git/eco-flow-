@@ -16,7 +16,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Nominal GDP",
+   "units_label": "Billions of Dollars",
+   "native_unit": "billions_usd"
   },
   "FRED:M2SL": {
    "observations": 383,
@@ -27,7 +30,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "M2 money supply",
+   "units_label": "Billions of Dollars",
+   "native_unit": "billions_usd"
   },
   "FRED:M2V": {
    "observations": 128,
@@ -38,7 +44,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "M2 velocity",
+   "units_label": "Ratio",
+   "native_unit": "ratio"
   },
   "FRED:WALCL": {
    "observations": 1665,
@@ -49,7 +58,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Fed total assets",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
   },
   "FRED:FEDFUNDS": {
    "observations": 383,
@@ -60,7 +72,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Effective fed funds rate",
+   "units_label": "Percent",
+   "native_unit": "percent"
   },
   "FRED:DGS10": {
    "observations": 8326,
@@ -71,7 +86,10 @@
    "data_origin": "fixture",
    "seconds": 0.1,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "10-year Treasury yield",
+   "units_label": "Percent",
+   "native_unit": "percent"
   },
   "FRED:DGS2": {
    "observations": 8326,
@@ -82,7 +100,10 @@
    "data_origin": "fixture",
    "seconds": 0.1,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "2-year Treasury yield",
+   "units_label": "Percent",
+   "native_unit": "percent"
   },
   "FRED:TOTBKCR": {
    "observations": 1665,
@@ -93,7 +114,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Commercial bank credit",
+   "units_label": "Billions of Dollars",
+   "native_unit": "billions_usd"
   },
   "FRED:CMDEBT": {
    "observations": 128,
@@ -104,7 +128,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Credit market debt (households & nonprofits)",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
   },
   "FRED:BCNSDODNS": {
    "observations": 128,
@@ -115,7 +142,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Nonfinancial corporate debt",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
   },
   "FRED:CPIAUCSL": {
    "observations": 383,
@@ -126,7 +156,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "CPI-U all items",
+   "units_label": "Index 2017=100",
+   "native_unit": "index"
   },
   "FRED:PCEPI": {
    "observations": 383,
@@ -137,7 +170,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "PCE price index",
+   "units_label": "Index 2017=100",
+   "native_unit": "index"
   },
   "FRED:WRESBAL": {
    "observations": 1665,
@@ -148,7 +184,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Reserve balances with Fed",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
   },
   "FRED:RRPONTSYD": {
    "observations": 8326,
@@ -159,7 +198,10 @@
    "data_origin": "fixture",
    "seconds": 0.1,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Overnight reverse repo",
+   "units_label": "Billions of Dollars",
+   "native_unit": "billions_usd"
   },
   "FRED:TDSP": {
    "observations": 128,
@@ -170,7 +212,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Household debt service ratio",
+   "units_label": "Percent",
+   "native_unit": "percent"
   },
   "FRED:GFDEBTN": {
    "observations": 128,
@@ -181,7 +226,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Federal debt total public debt",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
   },
   "FRED:UNRATE": {
    "observations": 383,
@@ -192,7 +240,10 @@
    "data_origin": "fixture",
    "seconds": 0.0,
    "units_from_metadata": null,
-   "parse_issues": []
+   "parse_issues": [],
+   "title": "Unemployment rate",
+   "units_label": "Percent",
+   "native_unit": "percent"
   },
   "BEA_NIPA:T10105,T50305,T11200": {
    "observations": 1778,
@@ -264,8 +315,8 @@
   "sheets": {
    "federal_reserve": {
     "assets": 4.268512,
-    "liabilities": 2.7638480000000003,
-    "equity_or_derived": 1.5046640000000002,
+    "liabilities": 2.7638621,
+    "equity_or_derived": 1.5046499000000002,
     "missing_inputs": [],
     "positions": [
      {
@@ -296,7 +347,7 @@
       "sector": "federal_reserve",
       "instrument": "bank_reserves",
       "observation_date": "2026-11-30",
-      "amount": -1.1314000000000002,
+      "amount": -1.1314141000000002,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "FRED:WRESBAL",
@@ -320,7 +371,7 @@
       "sector": "federal_reserve",
       "instrument": "fed_other_liabilities_and_capital",
       "observation_date": "2026-11-30",
-      "amount": -1.5046640000000002,
+      "amount": -1.5046499000000002,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -375,16 +426,16 @@
     ]
    },
    "commercial_banks": {
-    "assets": 26.728105799999998,
+    "assets": 26.7281199,
     "liabilities": 0,
-    "equity_or_derived": 26.728105799999998,
+    "equity_or_derived": 26.7281199,
     "missing_inputs": [],
     "positions": [
      {
       "sector": "commercial_banks",
       "instrument": "bank_reserves",
       "observation_date": "2026-11-30",
-      "amount": 1.1314000000000002,
+      "amount": 1.1314141000000002,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "FRED:WRESBAL",
@@ -408,7 +459,7 @@
       "sector": "commercial_banks",
       "instrument": "bank_deposits_funding_and_equity_unidentified",
       "observation_date": "2026-11-30",
-      "amount": -26.728105799999998,
+      "amount": -26.7281199,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -420,15 +471,15 @@
    },
    "households_nonfinancial_firms": {
     "assets": 0,
-    "liabilities": 39.187445,
-    "equity_or_derived": 39.187445,
+    "liabilities": 39.187444887,
+    "equity_or_derived": 39.187444887,
     "missing_inputs": [],
     "positions": [
      {
       "sector": "households_nonfinancial_firms",
       "instrument": "nonfinancial_corporate_debt",
       "observation_date": "2026-11-30",
-      "amount": -16.121168,
+      "amount": -16.121168235,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "FRED:BCNSDODNS",
@@ -440,7 +491,7 @@
       "sector": "households_nonfinancial_firms",
       "instrument": "household_credit_market_debt",
       "observation_date": "2026-11-30",
-      "amount": -23.066277,
+      "amount": -23.066276652,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "FRED:CMDEBT",
@@ -452,7 +503,7 @@
       "sector": "households_nonfinancial_firms",
       "instrument": "hnf_net_worth_unidentified",
       "observation_date": "2026-11-30",
-      "amount": 39.187445,
+      "amount": 39.187444887,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -504,9 +555,9 @@
     ]
    },
    "unallocated": {
-    "assets": 81.079205,
+    "assets": 81.079204887,
     "liabilities": 29.8652178,
-    "equity_or_derived": 51.2139872,
+    "equity_or_derived": 51.213987087,
     "missing_inputs": [],
     "positions": [
      {
@@ -549,7 +600,7 @@
       "sector": "unallocated",
       "instrument": "nonfinancial_corporate_debt",
       "observation_date": "2026-11-30",
-      "amount": 16.121168,
+      "amount": 16.121168235,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "FRED:BCNSDODNS",
@@ -561,7 +612,7 @@
       "sector": "unallocated",
       "instrument": "household_credit_market_debt",
       "observation_date": "2026-11-30",
-      "amount": 23.066277,
+      "amount": 23.066276652,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "FRED:CMDEBT",
@@ -573,7 +624,7 @@
       "sector": "unallocated",
       "instrument": "unallocated_net_claims",
       "observation_date": "2026-11-30",
-      "amount": -51.2139872,
+      "amount": -51.213987087,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -625,11 +676,11 @@
   ],
   "DPR_latest": [
    "2026-07-01",
-   55.30730536539262
+   46.5488010603433
   ],
   "UPR_latest": [
    "2026-07-01",
-   44.69269463460738
+   53.451198939656685
   ]
  },
  "normalized_observations": 438,
@@ -688,7 +739,7 @@
   "debt_service_burden": {
    "gauge_id": "debt_service_burden",
    "observation_date": "2026-07-01",
-   "score": 0.5113583975508305,
+   "score": 0.5113584323040223,
    "historical_percentile": 36.206896551724135,
    "classification": "moderate_low",
    "direction": "falling",
@@ -706,10 +757,10 @@
      "value": 1.5088942497701723
     },
     "DebtToGDP": {
-     "z": -0.6715729776490804,
+     "z": -0.6715728038831207,
      "weight": 0.2,
      "sign": "as_is",
-     "value": 67.89889646247848
+     "value": 67.89889667457084
     }
    },
    "method": "rolling_weighted_zscore",
@@ -784,7 +835,7 @@
      },
      "WRESBAL": {
       "date": "2026-11-25",
-      "value": 1.1314000000000002,
+      "value": 1.1314141000000002,
       "unit": "trillions_usd"
      },
      "RRPONTSYD": {
@@ -810,8 +861,8 @@
    "components": {
     "SPPI_leverage_vs_investment_proxy": {
      "date": "2026-07-01",
-     "value": 0.21819157785937765,
-     "z": 0.7813933299496638,
+     "value": 0.218191673257477,
+     "z": 0.7813949737888309,
      "percentile": 76.16822429906541,
      "classification": "high"
     },
@@ -824,15 +875,15 @@
     },
     "ProfitReinvestment": {
      "date": "2026-07-01",
-     "value": 44.69269463460738,
-     "z": 0.711068487780819,
-     "percentile": 72.68518518518519,
-     "classification": "elevated"
+     "value": 53.451198939656685,
+     "z": -1.9888034015349478,
+     "percentile": 1.3888888888888888,
+     "classification": "low"
     },
     "labels": {
      "SPPI_leverage_vs_investment_proxy": "Leverage-vs-productive-investment PROXY; not a direct measure of speculation"
     },
-    "CMDEBT_context": 23.066277
+    "CMDEBT_context": 23.066276652
    },
    "method": "separate_indicators_no_composite",
    "lookback": 40,
@@ -856,7 +907,7 @@
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
-   "max_abs_residual": 8.881784197001252e-16,
+   "max_abs_residual": 4.440892098500626e-16,
    "max_abs_residual_date": "2026-11-30",
    "data_origin": "fixture"
   },
@@ -886,7 +937,7 @@
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
-   "max_abs_residual": 3.552713678800501e-15,
+   "max_abs_residual": 0.0,
    "max_abs_residual_date": "2026-11-30",
    "data_origin": "fixture"
   },
@@ -906,7 +957,7 @@
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
-   "max_abs_residual": 8.881784197001252e-16,
+   "max_abs_residual": 2.6645352591003757e-15,
    "max_abs_residual_date": "2026-11-30",
    "data_origin": "fixture"
   },

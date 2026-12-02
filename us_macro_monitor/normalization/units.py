@@ -42,6 +42,27 @@ def to_trillions(value: Optional[float], native_unit: str) -> tuple[Optional[flo
     raise UnitError(f"Unknown native unit: {native_unit!r}")
 
 
+def unit_from_fred_label(label: Optional[str]) -> str:
+    """Map FRED series metadata ``units`` (e.g. 'Millions of U.S. Dollars',
+    'Billions of US Dollars', 'Percent', 'Index 2017=100', 'Ratio') to a canonical
+    native unit. Unrecognised labels raise -- they are never guessed."""
+    t = " ".join((label or "").lower().replace(".", "").split())
+    if "dollar" in t:
+        for word, unit in (("trillions", "trillions_usd"), ("billions", "billions_usd"),
+                           ("millions", "millions_usd"), ("thousands", "thousands_usd")):
+            if t.startswith(word + " of"):
+                return unit
+        if t in ("dollars", "us dollars"):
+            return "usd"
+    elif t.startswith("percent"):
+        return "percent"
+    elif t.startswith("index"):
+        return "index"
+    elif t == "ratio":
+        return "ratio"
+    raise UnitError(f"Unrecognised FRED units label: {label!r}")
+
+
 def unit_from_treasury_format(data_format: str) -> str:
     """Map Treasury ``meta.dataFormats`` scale strings to a native unit.
 

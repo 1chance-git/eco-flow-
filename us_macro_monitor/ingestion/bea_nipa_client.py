@@ -30,6 +30,10 @@ class SemanticLine:
     note: str = ""
 
 
+# Priority-ordered. Used both as the after-tax aliases AND as the anchor for its
+# components (dividends, undistributed), so all three resolve to the SAME basis block.
+# Live T11200 (2026-12): lines 43-47 are the book basis (without IVA/CCAdj),
+# lines 13-17 the economic basis (with IVA/CCAdj); book basis wins by priority.
 _AFTER_TAX = ("Corporate profits after tax", "Profits after tax (without IVA and CCAdj)",
               "Profits after tax with IVA and CCAdj", "Profits after tax")
 
@@ -52,14 +56,14 @@ SEMANTIC_LINES: tuple[SemanticLine, ...] = (
                  ("Corporate profits before tax", "Profits before tax (without IVA and CCAdj)",
                   "Corporate profits with inventory valuation and capital consumption adjustments",
                   "Corporate profits with IVA and CCAdj")),
-    SemanticLine("corporate_profits_aftertax", "T11200",
-                 ("Corporate profits after tax", "Profits after tax (without IVA and CCAdj)",
-                  "Profits after tax with IVA and CCAdj", "Profits after tax")),
+    SemanticLine("corporate_profits_aftertax", "T11200", _AFTER_TAX),
     SemanticLine("corporate_dividends_paid", "T11200", ("Dividends paid", "Net dividends", "Dividends"),
                  anchor=_AFTER_TAX,
                  note="BEA T11200 publishes NET dividends of corporations"),
     SemanticLine("undistributed_profits", "T11200",
                  ("Undistributed corporate profits", "Undistributed profits",
+                  "Undistributed profits (without IVA and CCAdj)",
+                  "Undistributed profits with IVA and CCAdj",
                   "Undistributed corporate profits with IVA and CCAdj"),
                  anchor=_AFTER_TAX),
 )
@@ -93,28 +97,37 @@ def _norm(s: str) -> str:
 
 def resolve_line(spec: SemanticLine, table_lines: TableLines, retrieved: str) -> ResolvedLine:
     """Aliases are tried in priority order; the first alias with a match wins.
-    Within one alias, the match closest after its anchor wins; ties raise."""
+
+    Anchors are ALSO priority-ordered: for a given alias, candidates following the
+    first anchor (in tuple order) that has any match win over candidates following
+    later anchors. Within one anchor, the match closest after it wins; ties raise.
+    This disambiguates tables that repeat a description under alternative bases
+    (live BEA T11200 lists 'Net dividends' under both 'Profits after tax with IVA
+    and CCAdj' (line 16) and 'Profits after tax (without IVA and CCAdj)' (line 46)).
+    """
     lines = table_lines.lines
-    anchors = {_norm(a) for a in spec.anchor} if spec.anchor else set()
+    anchor_groups = [[_norm(a)] for a in spec.anchor] if spec.anchor else [[]]
     for alias in spec.aliases:
-        candidates = []
-        for i, (ln, desc) in enumerate(lines):
-            if _norm(desc) != _norm(alias):
-                continue
-            if anchors:
-                prior = [j for j in range(i) if _norm(lines[j][1]) in anchors]
-                if not prior:
+        for group in anchor_groups:
+            anchors = set(group)
+            candidates = []
+            for i, (ln, desc) in enumerate(lines):
+                if _norm(desc) != _norm(alias):
                     continue
-                candidates.append((i - prior[-1], ln, desc))
-            else:
-                candidates.append((0, ln, desc))
-        if not candidates:
-            continue
-        candidates.sort()
-        if len(candidates) > 1 and candidates[0][0] == candidates[1][0] and candidates[0][1] != candidates[1][1]:
-            raise ResolutionError(f"{spec.key}: ambiguous lines {candidates[:2]}")
-        _, ln, desc = candidates[0]
-        return ResolvedLine(spec.key, spec.table, ln, desc, retrieved, table_lines.method)
+                if anchors:
+                    prior = [j for j in range(i) if _norm(lines[j][1]) in anchors]
+                    if not prior:
+                        continue
+                    candidates.append((i - prior[-1], ln, desc))
+                else:
+                    candidates.append((0, ln, desc))
+            if not candidates:
+                continue
+            candidates.sort()
+            if len(candidates) > 1 and candidates[0][0] == candidates[1][0] and candidates[0][1] != candidates[1][1]:
+                raise ResolutionError(f"{spec.key}: ambiguous lines {candidates[:2]}")
+            _, ln, desc = candidates[0]
+            return ResolvedLine(spec.key, spec.table, ln, desc, retrieved, table_lines.method)
     raise ResolutionError(f"{spec.key}: no line in {spec.table} matches {spec.aliases}")
 
 

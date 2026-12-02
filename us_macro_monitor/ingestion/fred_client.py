@@ -1,18 +1,22 @@
 """FRED adapter (PART 1.3).
 
 Endpoint: GET https://api.stlouisfed.org/fred/series/observations
-The catalog encodes each series' native unit, frequency, statistical kind and
-seasonal-adjustment convention; parsing never infers these from values.
+The catalog encodes each series' expected native unit, frequency, statistical kind
+and seasonal-adjustment convention; parsing never infers these from values.
+Native units are VERIFIED against FRED series metadata (GET /fred/series) on every
+fetch: the metadata unit is authoritative and any catalog disagreement is reported
+in the ingestion metadata (``unit_mismatch``). A catalog that said 'billions' for a
+series FRED publishes in millions silently inflated it 1000x before this check.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Optional
 
-from ..config import FRED_BASE_URL
+from ..config import FRED_BASE_URL, FRED_SERIES_URL
 from ..models import DataOrigin, QualityStatus, RawObservation, SeriesKind
-from ..normalization.units import parse_numeric, to_trillions
+from ..normalization.units import parse_numeric, to_trillions, unit_from_fred_label
 
 
 @dataclass(frozen=True)
@@ -40,13 +44,13 @@ FRED_CATALOG: dict[str, FredSeriesSpec] = {s.series_id: s for s in [
     FredSeriesSpec("DGS2", "2-year Treasury yield", "daily", "percent", SeriesKind.RATE, "NA"),
     FredSeriesSpec("TOTBKCR", "Commercial bank credit", "weekly", "billions_usd", SeriesKind.STOCK, "SA",
                    note="Total credit stock, not weekly new lending"),
-    FredSeriesSpec("CMDEBT", "Credit market debt (households & nonprofits)", "quarterly", "billions_usd",
-                   SeriesKind.STOCK, "NSA", note="Do not sum with BCNSDODNS without sector overlap checks"),
-    FredSeriesSpec("BCNSDODNS", "Nonfinancial corporate debt", "quarterly", "billions_usd", SeriesKind.STOCK, "NSA"),
+    FredSeriesSpec("CMDEBT", "Credit market debt (households & nonprofits)", "quarterly", "millions_usd",
+                   SeriesKind.STOCK, "SA", note="Do not sum with BCNSDODNS without sector overlap checks"),
+    FredSeriesSpec("BCNSDODNS", "Nonfinancial corporate debt", "quarterly", "millions_usd", SeriesKind.STOCK, "SA"),
     FredSeriesSpec("CPIAUCSL", "CPI-U all items", "monthly", "index", SeriesKind.PRICE, "SA"),
     FredSeriesSpec("PCEPI", "PCE price index", "monthly", "index", SeriesKind.PRICE, "SA"),
     # optional supplementary
-    FredSeriesSpec("WRESBAL", "Reserve balances with Fed", "weekly", "billions_usd", SeriesKind.STOCK, "NSA",
+    FredSeriesSpec("WRESBAL", "Reserve balances with Fed", "weekly", "millions_usd", SeriesKind.STOCK, "NSA",
                    required=False),
     FredSeriesSpec("RRPONTSYD", "Overnight reverse repo", "daily", "billions_usd", SeriesKind.STOCK, "NSA",
                    required=False),
@@ -72,15 +76,34 @@ class FredClient:
     def data_origin(self) -> str:
         return getattr(self.session, "data_origin", DataOrigin.LIVE.value)
 
+    def series_metadata(self, series_id: str) -> dict:
+        payload = self.session.get_json(FRED_SERIES_URL, {"series_id": series_id, "api_key": self._api_key or "",
+                                                          "file_type": "json"})
+        seriess = (payload or {}).get("seriess") or []
+        if not seriess:
+            raise ValueError(f"FRED {series_id}: no series metadata returned")
+        return seriess[0]
+
     def fetch(self, series_id: str, observation_start: str = "1990-01-01",
               observation_end: Optional[str] = None) -> tuple[list[RawObservation], dict]:
         spec = FRED_CATALOG[series_id]
+        meta_payload = self.series_metadata(series_id)
+        native_unit = unit_from_fred_label(meta_payload.get("units"))
+        info: dict = {"title": meta_payload.get("title"), "units_label": meta_payload.get("units"),
+                      "native_unit": native_unit,
+                      "seasonal_adjustment": meta_payload.get("seasonal_adjustment_short"),
+                      "last_updated": meta_payload.get("last_updated")}
+        if native_unit != spec.native_unit:
+            info["unit_mismatch"] = {"catalog": spec.native_unit, "fred_metadata": native_unit,
+                                     "resolution": "fred_metadata_used"}
+            spec = replace(spec, native_unit=native_unit)
         params = {"series_id": series_id, "api_key": self._api_key or "", "file_type": "json",
                   "observation_start": observation_start,
                   "observation_end": observation_end or date.today().isoformat()}
         payload = self.session.get_json(FRED_BASE_URL, params)
-        return self.parse(spec, payload), {"count": payload.get("count"), "units": payload.get("units"),
-                                           "realtime_start": payload.get("realtime_start")}
+        info.update({"count": payload.get("count"), "transformation": payload.get("units"),
+                     "realtime_start": payload.get("realtime_start")})
+        return self.parse(spec, payload), info
 
     def parse(self, spec: FredSeriesSpec, payload: dict) -> list[RawObservation]:
         if "observations" not in payload:

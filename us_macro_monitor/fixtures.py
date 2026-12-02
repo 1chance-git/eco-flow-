@@ -13,7 +13,7 @@ import random
 from datetime import date, timedelta
 from typing import Any, Optional
 
-from .config import BEA_BASE_URL, FRED_BASE_URL
+from .config import BEA_BASE_URL, FRED_BASE_URL, FRED_SERIES_URL
 from .ingestion.http import FixtureSession
 from .models import RawObservation
 
@@ -84,14 +84,14 @@ def synthetic_fred(start: date = date(1995, 1, 1), end: date = date(2026, 11, 30
     gdp = _walk(len(q), 7500, 0.012, 0.006, rng)
     put("GDP", q, gdp, "{:.3f}")
     put("M2V", q, [1.9 + 0.3 * math.sin(i / 20) for i in range(len(q))], "{:.3f}")
-    put("CMDEBT", q, [g * 0.75 * (1 + 0.1 * math.sin(i / 25)) for i, g in enumerate(gdp)], "{:.3f}")
-    put("BCNSDODNS", q, [g * 0.45 * (1 + 0.08 * math.sin(i / 18)) + rng.gauss(0, 20) for i, g in enumerate(gdp)],
+    put("CMDEBT", q, [1000 * g * 0.75 * (1 + 0.1 * math.sin(i / 25)) for i, g in enumerate(gdp)], "{:.3f}")
+    put("BCNSDODNS", q, [1000 * (g * 0.45 * (1 + 0.08 * math.sin(i / 18)) + rng.gauss(0, 20)) for i, g in enumerate(gdp)],
         "{:.3f}")
     put("TDSP", q, [10 + math.sin(i / 15) for i in range(len(q))], "{:.2f}")
     put("GFDEBTN", q, [g * 1000 * (0.6 + i * 0.005) for i, g in enumerate(gdp)], "{:.0f}")
     put("WALCL", w, _walk(len(w), 600000, 0.0012, 0.004, rng), "{:.0f}")
     put("TOTBKCR", w, _walk(len(w), 4000, 0.0011, 0.002, rng), "{:.4f}")
-    put("WRESBAL", w, _walk(len(w), 30, 0.002, 0.01, rng, 1.0), "{:.1f}")
+    put("WRESBAL", w, [1000 * v for v in _walk(len(w), 30, 0.002, 0.01, rng, 1.0)], "{:.1f}")
     y10 = [max(0.5, 5 - i / 2500 + 1.5 * math.sin(i / 700) + rng.gauss(0, 0.05)) for i in range(len(b))]
     y2 = [max(0.1, v - 1.2 * math.sin(i / 900) - 0.3 + rng.gauss(0, 0.05)) for i, v in enumerate(y10)]
     put("DGS10", b, y10, "{:.2f}")
@@ -101,6 +101,10 @@ def synthetic_fred(start: date = date(1995, 1, 1), end: date = date(2026, 11, 30
     for sid in ("DGS10", "DGS2"):
         S[sid] = [(d, "." if i % 97 == 0 else v) for i, (d, v) in enumerate(S[sid])]
     return S
+
+
+_FRED_UNIT_LABELS = {"millions_usd": "Millions of U.S. Dollars", "billions_usd": "Billions of Dollars",
+                     "percent": "Percent", "index": "Index 2017=100", "ratio": "Ratio"}
 
 
 def fred_payload(series: list[tuple[str, Optional[str]]], obs_start: str, obs_end: str) -> dict[str, Any]:
@@ -125,10 +129,18 @@ BEA_LAYOUT = {
                ("21", "Research and development", 0.024), ("22", "Entertainment, literary, and artistic originals",
                                                             0.007),
                ("23", "Residential", 0.038), ("24", "Structures", 0.037)],
-    "T11200": [("1", "National income", 0.85), ("13", "Corporate profits with inventory valuation and capital "
-                                                        "consumption adjustments", 0.12),
+    # Mirrors the live BEA T11200 layout (verified 2026-12-02): the after-tax / dividends /
+    # undistributed block appears twice -- economic basis (13-17) and book basis (41-47) --
+    # so 'Net dividends' is duplicated (lines 16 and 46).
+    "T11200": [("1", "National income", 0.85), ("13", "Corporate profits with IVA and CCAdj", 0.12),
                ("14", "Taxes on corporate income", 0.017), ("15", "Profits after tax with IVA and CCAdj", 0.103),
-               ("16", "Net dividends", 0.058), ("17", "Undistributed corporate profits with IVA and CCAdj", 0.045)],
+               ("16", "Net dividends", 0.058), ("17", "Undistributed profits with IVA and CCAdj", 0.045),
+               ("41", "Corporate profits with IVA and CCAdj", 0.12),
+               ("43", "Profits before tax (without IVA and CCAdj)", 0.125),
+               ("44", "Taxes on corporate income", 0.017),
+               ("45", "Profits after tax (without IVA and CCAdj)", 0.108),
+               ("46", "Net dividends", 0.058),
+               ("47", "Undistributed profits (without IVA and CCAdj)", 0.05)],
 }
 
 
@@ -155,6 +167,10 @@ def synthetic_bea(start: date = date(1995, 1, 1), end: date = date(2026, 9, 30),
                 vals["21"] = min(vals["21"], vals["19"])  # R&D inside IPP
             if table == "T11200":
                 vals["17"] = vals["15"] - vals["16"]
+                vals["46"] = vals["16"]  # dividends carry no IVA/CCAdj: identical on both bases
+                vals["44"] = vals["14"]
+                vals["45"] = vals["43"] - vals["44"]
+                vals["47"] = vals["45"] - vals["46"]
             for ln, desc, _ in lines:
                 rows.append({"TableName": table, "SeriesCode": f"SYN{table}{ln}", "LineNumber": ln,
                              "LineDescription": desc, "TimePeriod": period, "METRIC_NAME": "Current Dollars",
@@ -169,6 +185,15 @@ def fixture_session(fred: Optional[dict] = None, bea: Optional[dict] = None) -> 
     bea = bea if bea is not None else synthetic_bea()
 
     def resolver(url: str, params: dict[str, Any]):
+        if url == FRED_SERIES_URL:
+            from .ingestion.fred_client import FRED_CATALOG  # local import: avoid cycle
+            sid = params["series_id"]
+            spec = FRED_CATALOG.get(sid)
+            if sid not in fred or spec is None:
+                return {"error_code": 400, "error_message": f"Bad Request. The series {sid} does not exist."}
+            return {"_fixture_notice": NOTICE, "seriess": [{
+                "id": sid, "title": spec.description, "units": _FRED_UNIT_LABELS[spec.native_unit],
+                "seasonal_adjustment_short": spec.seasonal_adjustment, "last_updated": FIXTURE_VINTAGE}]}
         if url == FRED_BASE_URL:
             sid = params["series_id"]
             if sid not in fred:

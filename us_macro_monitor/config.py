@@ -10,6 +10,7 @@ DEFAULT_DB_PATH = ROOT / "data" / "us_macro_monitor.sqlite"
 REPORTS_DIR = ROOT / "reports"
 
 FRED_BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
+FRED_SERIES_URL = "https://api.stlouisfed.org/fred/series"  # series metadata (units, title)
 TREASURY_BASE_URL = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service"
 BEA_BASE_URL = "https://apps.bea.gov/api/data/"
 

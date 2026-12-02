@@ -2,7 +2,8 @@
 import pytest
 
 from tests.helpers import DW_FORMATS, MTS1_FORMATS, OCB_FORMATS, dw_row, ocb_rows, page
-from us_macro_monitor.config import TREASURY_BASE_URL
+from us_macro_monitor.config import FRED_BASE_URL, FRED_SERIES_URL, TREASURY_BASE_URL
+from us_macro_monitor.normalization.units import UnitError, unit_from_fred_label
 from us_macro_monitor.fixtures import BEA_LAYOUT, fixture_session, synthetic_bea
 from us_macro_monitor.ingestion.bea_nipa_client import (SEMANTIC_LINES, BEANipaClient, ResolutionError, TableLines,
                                                         resolve_line)
@@ -36,10 +37,36 @@ def test_fred_parse_units_missing_and_origin():
     assert walcl[0].normalized_value == pytest.approx(7.7)
     m2v, _ = c.fetch("M2V", "2020-01-01", "2025-01-01")
     assert m2v[0].normalized_unit == "ratio" and m2v[0].normalized_value == 1.37
-    # required params were sent
-    url, params = sess.calls[0]
+    # metadata is fetched first, then observations with the required params
+    assert sess.calls[0][0] == FRED_SERIES_URL
+    url, params = next(c for c in sess.calls if c[0] == FRED_BASE_URL)
     assert {"series_id", "api_key", "file_type", "observation_start", "observation_end"} <= set(params)
     assert params["file_type"] == "json"
+
+
+def test_fred_units_come_from_series_metadata_not_catalog():
+    # Live FRED publishes WRESBAL/CMDEBT/BCNSDODNS in MILLIONS. If metadata disagrees with
+    # the catalog, metadata wins and the mismatch is reported -- never a silent 1000x error.
+    def resolver(url, params):
+        if url == FRED_SERIES_URL:
+            return {"seriess": [{"id": "GDP", "title": "Gross Domestic Product",
+                                 "units": "Millions of U.S. Dollars", "seasonal_adjustment_short": "SAAR"}]}
+        return {"observations": [{"date": "2024-01-01", "value": "28000500", "realtime_start": "2024-02-01"}]}
+    obs, info = FredClient(FixtureSession(resolver), "k").fetch("GDP", "2020-01-01", "2025-01-01")
+    assert obs[0].native_unit == "millions_usd" and obs[0].normalized_value == pytest.approx(28.0005)
+    assert info["unit_mismatch"] == {"catalog": "billions_usd", "fred_metadata": "millions_usd",
+                                     "resolution": "fred_metadata_used"}
+
+
+def test_fred_catalog_units_match_live_metadata_labels():
+    assert FRED_CATALOG["WRESBAL"].native_unit == "millions_usd"
+    assert FRED_CATALOG["CMDEBT"].native_unit == "millions_usd"
+    assert FRED_CATALOG["BCNSDODNS"].native_unit == "millions_usd"
+    assert unit_from_fred_label("Billions of US Dollars") == "billions_usd"
+    assert unit_from_fred_label("Millions of U.S. Dollars") == "millions_usd"
+    assert unit_from_fred_label("Index 1982-1984=100") == "index"
+    with pytest.raises(UnitError):
+        unit_from_fred_label("Thousands of Persons")
 
 
 # ---- Treasury DTS -----------------------------------------------------------
@@ -162,6 +189,18 @@ def test_bea_ambiguous_line_raises():
         resolve_line(spec, tl, "2026-12-01")
     with pytest.raises(ResolutionError):
         resolve_line(spec, TableLines("T10105", [("1", "Something else")], "t"), "x")
+
+
+def test_bea_t11200_duplicate_dividends_resolve_to_after_tax_basis():
+    # Live T11200 repeats 'Net dividends' (16, 46) under two after-tax bases. Priority-ordered
+    # anchors must keep after-tax, dividends and undistributed on the SAME basis block.
+    lines = [(ln, d) for ln, d, _ in BEA_LAYOUT["T11200"]]
+    tl = TableLines("T11200", lines, "test")
+    got = {s.key: resolve_line(s, tl, "x").line_number for s in SEMANTIC_LINES if s.table == "T11200"}
+    assert got["corporate_profits_pretax"] == "43"
+    assert got["corporate_profits_aftertax"] == "45"
+    assert got["corporate_dividends_paid"] == "46"
+    assert got["undistributed_profits"] == "47"
 
 
 def test_bea_layout_has_rd_inside_ipp():
