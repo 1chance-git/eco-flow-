@@ -1,0 +1,897 @@
+{
+ "mode": "live",
+ "run_date": "2026-12-02",
+ "sources": {
+  "treasury_federal_tax_deposits_last_record": "2023-02-13",
+  "TREASURY": "live (keyless)",
+  "FRED": "unavailable: FRED_API_KEY missing (api.stlouisfed.org returned HTTP 400 'api_key is not set' when probed)",
+  "BEA": "unavailable: BEA_API_KEY missing (apps.bea.gov also returned HTTP 503 when probed)"
+ },
+ "ingestion": {
+  "TREASURY_DTS:operating_cash_balance": {
+   "observations": 2920,
+   "inserted": 2920,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 1.1,
+   "units_from_metadata": {
+    "close_today_bal": "millions_usd",
+    "open_today_bal": "millions_usd",
+    "open_month_bal": "millions_usd",
+    "open_fiscal_year_bal": "millions_usd"
+   },
+   "parse_issues": []
+  },
+  "TREASURY_DTS:deposits_withdrawals_operating_cash": {
+   "observations": 135259,
+   "inserted": 135259,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 25.6,
+   "units_from_metadata": {
+    "transaction_today_amt": "millions_usd",
+    "transaction_mtd_amt": "millions_usd",
+    "transaction_fytd_amt": "millions_usd"
+   },
+   "parse_issues": []
+  },
+  "TREASURY_DTS:public_debt_transactions": {
+   "observations": 1863,
+   "inserted": 1863,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.6,
+   "units_from_metadata": {
+    "transaction_today_amt": "millions_usd",
+    "transaction_mtd_amt": "millions_usd",
+    "transaction_fytd_amt": "millions_usd"
+   },
+   "parse_issues": []
+  },
+  "TREASURY_DTS:federal_tax_deposits": {
+   "observations": 2790,
+   "inserted": 2790,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.6,
+   "units_from_metadata": {
+    "tax_deposit_today_amt": "millions_usd",
+    "tax_deposit_mtd_amt": "millions_usd",
+    "tax_deposit_fytd_amt": "millions_usd"
+   },
+   "parse_issues": []
+  },
+  "TREASURY_MTS:mts_table_1": {
+   "observations": 8646,
+   "inserted": 8646,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 316,
+   "data_origin": "live",
+   "seconds": 1.4,
+   "units_from_metadata": {
+    "current_month_gross_rcpt_amt": "usd",
+    "current_month_gross_outly_amt": "usd",
+    "current_month_dfct_sur_amt": "usd"
+   },
+   "parse_issues": []
+  },
+  "TREASURY_MTS:mts_table_5_interest": {
+   "observations": 140,
+   "inserted": 140,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.3,
+   "units_from_metadata": {
+    "current_month_gross_outly_amt": "usd",
+    "current_month_app_rcpt_amt": "usd",
+    "current_month_net_outly_amt": "usd",
+    "current_fytd_gross_outly_amt": "usd",
+    "current_fytd_app_rcpt_amt": "usd",
+    "current_fytd_net_outly_amt": "usd",
+    "prior_fytd_gross_outly_amt": "usd",
+    "prior_fytd_app_rcpt_amt": "usd",
+    "prior_fytd_net_outly_amt": "usd"
+   },
+   "parse_issues": []
+  }
+ },
+ "errors": [],
+ "unavailable": [
+  "FRED:GDP",
+  "FRED:M2SL",
+  "FRED:M2V",
+  "FRED:WALCL",
+  "FRED:FEDFUNDS",
+  "FRED:DGS10",
+  "FRED:DGS2",
+  "FRED:TOTBKCR",
+  "FRED:CMDEBT",
+  "FRED:BCNSDODNS",
+  "FRED:CPIAUCSL",
+  "FRED:PCEPI",
+  "FRED:WRESBAL",
+  "FRED:RRPONTSYD",
+  "FRED:TDSP",
+  "FRED:GFDEBTN",
+  "FRED:MORTGAGE30US",
+  "FRED:UNRATE",
+  "FRED:INDPRO",
+  "FRED:PPIACO",
+  "BEA_NIPA:T10105,T50305,T11200"
+ ],
+ "credentials": {
+  "FRED_API_KEY": "missing",
+  "BEA_API_KEY": "missing"
+ },
+ "treasury_reconciliation": {
+  "TGA_DAILY_IDENTITY": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 1.000000000139778e-06,
+   "max_abs_residual_date": "2026-10-27",
+   "data_origin": "live"
+  },
+  "TGA_CONTINUITY": {
+   "n": 729,
+   "validated": 729,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "DTS_DEP_ITEMIZED_VS_TOTAL": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 8.999999999988184e-06,
+   "max_abs_residual_date": "2026-05-22",
+   "data_origin": "live"
+  },
+  "DTS_DEP_TOTALS_CROSS_TABLE": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "DTS_WDL_ITEMIZED_VS_TOTAL": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 7.000000000007001e-06,
+   "max_abs_residual_date": "2025-04-21",
+   "data_origin": "live"
+  },
+  "DTS_WDL_TOTALS_CROSS_TABLE": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "DTS_MTD_DAILY_DELTA_DEP": {
+   "n": 695,
+   "validated": 693,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.001929000000000014,
+   "max_abs_residual_date": "2025-08-26",
+   "data_origin": "live"
+  },
+  "DTS_MTD_CROSSCHECK_DEP": {
+   "n": 35,
+   "validated": 33,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0019279999999999298,
+   "max_abs_residual_date": "2025-08-29",
+   "data_origin": "live"
+  },
+  "DTS_MTD_DAILY_DELTA_WDL": {
+   "n": 695,
+   "validated": 693,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0019300000000000705,
+   "max_abs_residual_date": "2025-08-26",
+   "data_origin": "live"
+  },
+  "DTS_MTD_CROSSCHECK_WDL": {
+   "n": 35,
+   "validated": 33,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.001930999999999905,
+   "max_abs_residual_date": "2025-08-29",
+   "data_origin": "live"
+  },
+  "MTS_DEFICIT_IDENTITY": {
+   "n": 2602,
+   "validated": 2602,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 1.6653345369377348e-16,
+   "max_abs_residual_date": "2024-10-31@v2026-09-30",
+   "data_origin": "live"
+  },
+  "MTS_FYTD_CROSSCHECK_MTS_RECEIPTS": {
+   "n": 280,
+   "validated": 280,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 8.881784197001252e-16,
+   "max_abs_residual_date": "FY2026@v2026-08-31",
+   "data_origin": "live"
+  },
+  "MTS_FYTD_CROSSCHECK_MTS_OUTLAYS": {
+   "n": 280,
+   "validated": 280,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 8.881784197001252e-16,
+   "max_abs_residual_date": "FY2026@v2026-10-31",
+   "data_origin": "live"
+  },
+  "MTS_FYTD_CROSSCHECK_MTS_DEFICIT": {
+   "n": 280,
+   "validated": 280,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 4.440892098500626e-16,
+   "max_abs_residual_date": "FY2025@v2025-09-30",
+   "data_origin": "live"
+  },
+  "FINANCING_IDENTITY_OTHER_ADJ": {
+   "n": 34,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 33,
+   "awaiting": 1,
+   "max_abs_residual": 0.14808629247634006,
+   "max_abs_residual_date": "2024-06-30",
+   "data_origin": "live"
+  }
+ },
+ "transactions": {
+  "posted": 130879,
+  "verified": 730,
+  "unallocated": 119929,
+  "provisional": 10220,
+  "discrepancy_entries": 1247,
+  "total_in_ledger": 132126,
+  "by_status": {
+   "unallocated": 119929,
+   "validated": 730,
+   "provisional": 11467
+  },
+  "by_instrument": {
+   "tga_cash": 132126
+  }
+ },
+ "balance_sheets": {
+  "as_of": "2026-11-30",
+  "sheets": {
+   "federal_reserve": {
+    "assets": 0,
+    "liabilities": 1.031763,
+    "equity_or_derived": 0,
+    "missing_inputs": [
+     "fed_total_assets"
+    ],
+    "positions": [
+     {
+      "sector": "federal_reserve",
+      "instrument": "treasury_general_account",
+      "observation_date": "2026-11-30",
+      "amount": -1.031763,
+      "side": "liability",
+      "unit": "trillions_usd",
+      "source": "TREASURY_DTS",
+      "counterparty_verified": true,
+      "quality_status": "validated",
+      "note": ""
+     }
+    ]
+   },
+   "us_treasury": {
+    "assets": 1.031763,
+    "liabilities": 0,
+    "equity_or_derived": 0,
+    "missing_inputs": [
+     "treasury_securities"
+    ],
+    "positions": [
+     {
+      "sector": "us_treasury",
+      "instrument": "treasury_general_account",
+      "observation_date": "2026-11-30",
+      "amount": 1.031763,
+      "side": "asset",
+      "unit": "trillions_usd",
+      "source": "TREASURY_DTS",
+      "counterparty_verified": true,
+      "quality_status": "validated",
+      "note": ""
+     }
+    ]
+   },
+   "commercial_banks": {
+    "assets": 0,
+    "liabilities": 0,
+    "equity_or_derived": 0,
+    "missing_inputs": [
+     "bank_credit"
+    ],
+    "positions": []
+   },
+   "households_nonfinancial_firms": {
+    "assets": 0,
+    "liabilities": 0,
+    "equity_or_derived": 0,
+    "missing_inputs": [
+     "nonfinancial_corporate_debt",
+     "household_credit_market_debt"
+    ],
+    "positions": []
+   },
+   "foreign_sector": {
+    "assets": 0,
+    "liabilities": 0,
+    "equity_or_derived": 0,
+    "missing_inputs": [
+     "international_investment_position"
+    ],
+    "positions": []
+   },
+   "residual_sector": {
+    "assets": 0,
+    "liabilities": 0,
+    "equity_or_derived": 0,
+    "missing_inputs": [],
+    "positions": []
+   },
+   "unallocated": {
+    "assets": 0,
+    "liabilities": 0,
+    "equity_or_derived": 0,
+    "missing_inputs": [],
+    "positions": []
+   }
+  }
+ },
+ "fiscal_snapshot": {
+  "latest_dts_date": "2026-11-30",
+  "net_cash_flow_T": 0.066161,
+  "avg7obs_T": 0.01992171428571429,
+  "arr_business_day_T": 16.672572,
+  "arr_7_business_day_T": 5.020272000000001,
+  "arr_calendar_month_to_date_T": 0.9760253580000013,
+  "latest_mts_month": "2026-10-31",
+  "receipts_T": 0.36894011860277004,
+  "outlays_T": 0.77300366648036,
+  "deficit_T": 0.40406354787758997,
+  "receipts_annualized_T": 4.42728142323324,
+  "outlays_annualized_T": 9.27604399776432,
+  "deficit_annualized_T": 4.848762574531079
+ },
+ "monetary_and_allocation_snapshot": {},
+ "normalized_observations": 2071,
+ "gauges_latest": {
+  "inflation_heat": {
+   "gauge_id": "inflation_heat",
+   "observation_date": "2026-12-02",
+   "score": null,
+   "historical_percentile": null,
+   "classification": "awaiting_data",
+   "direction": "unknown",
+   "components": {
+    "CPI_YoY": {
+     "z": null,
+     "weight": 0.3,
+     "available": false
+    },
+    "PCE_YoY": {
+     "z": null,
+     "weight": 0.3,
+     "available": false
+    },
+    "CPI_3M": {
+     "z": null,
+     "weight": 0.2,
+     "available": false
+    },
+    "PCE_3M": {
+     "z": null,
+     "weight": 0.2,
+     "available": false
+    },
+    "explanatory": {
+     "M2_YoY_transmission": null,
+     "M2V_transmission": null
+    }
+   },
+   "method": "rolling_weighted_zscore",
+   "lookback": 120,
+   "confidence": "unavailable",
+   "missing_inputs": [
+    "CPIAUCSL",
+    "PCEPI"
+   ],
+   "quality_status": "awaiting_data"
+  },
+  "debt_service_burden": {
+   "gauge_id": "debt_service_burden",
+   "observation_date": "2026-12-02",
+   "score": null,
+   "historical_percentile": null,
+   "classification": "awaiting_data",
+   "direction": "unknown",
+   "components": {
+    "FederalInterestBurden": {
+     "z": 1.2498249815113194,
+     "date": "2026-07-01",
+     "weight": 0.5,
+     "available": true
+    },
+    "InterestToGDP": {
+     "z": null,
+     "weight": 0.3,
+     "available": false
+    },
+    "DebtToGDP": {
+     "z": null,
+     "weight": 0.2,
+     "available": false
+    },
+    "explanatory": {
+     "CorporateDebtToGDP_subgauge": null,
+     "TDSP_household_subgauge": null,
+     "FederalInterestBurden_series": {
+      "date": "2026-10-01",
+      "value": null,
+      "unit": "percent"
+     }
+    }
+   },
+   "method": "rolling_weighted_zscore",
+   "lookback": 40,
+   "confidence": "unavailable",
+   "missing_inputs": [
+    "CMDEBT",
+    "GDP"
+   ],
+   "quality_status": "awaiting_data",
+   "live_component_FederalInterestBurden_last4q": [
+    [
+     "2025-10-01",
+     28.95109058383515
+    ],
+    [
+     "2026-01-01",
+     21.30431110745523
+    ],
+    [
+     "2026-04-01",
+     25.73526911484735
+    ],
+    [
+     "2026-07-01",
+     24.596962360029195
+    ]
+   ]
+  },
+  "yield_curve_treasury_liquidity_stress": {
+   "gauge_id": "yield_curve_treasury_liquidity_stress",
+   "observation_date": "2026-12-02",
+   "score": null,
+   "historical_percentile": null,
+   "classification": "awaiting_data",
+   "direction": "unknown",
+   "components": {
+    "YC": {
+     "z": null,
+     "weight": 0.3,
+     "available": false
+    },
+    "WALCL_Growth": {
+     "z": null,
+     "weight": 0.25,
+     "available": false
+    },
+    "TGAImpulse": {
+     "z": null,
+     "weight": 0.25,
+     "available": false
+    },
+    "BankCreditGrowth": {
+     "z": null,
+     "weight": 0.2,
+     "available": false
+    },
+    "explanatory": {
+     "FEDFUNDS": null,
+     "WRESBAL": null,
+     "RRPONTSYD": null
+    }
+   },
+   "method": "rolling_weighted_zscore",
+   "lookback": 520,
+   "confidence": "unavailable",
+   "missing_inputs": [
+    "DGS10",
+    "DGS2",
+    "TOTBKCR",
+    "WALCL"
+   ],
+   "quality_status": "awaiting_data"
+  },
+  "speculative_vs_productive_capital": {
+   "gauge_id": "speculative_vs_productive_capital",
+   "observation_date": "2026-12-02",
+   "score": null,
+   "historical_percentile": null,
+   "classification": "awaiting_data",
+   "direction": "unknown",
+   "components": {
+    "SPPI_leverage_vs_investment_proxy": {
+     "value": null,
+     "z": null,
+     "percentile": null,
+     "classification": "unavailable"
+    },
+    "ProductiveAllocation": {
+     "value": null,
+     "z": null,
+     "percentile": null,
+     "classification": "unavailable"
+    },
+    "ProfitReinvestment": {
+     "value": null,
+     "z": null,
+     "percentile": null,
+     "classification": "unavailable"
+    },
+    "labels": {
+     "SPPI_leverage_vs_investment_proxy": "Leverage-vs-productive-investment PROXY; not a direct measure of speculation"
+    },
+    "CMDEBT_context": null
+   },
+   "method": "separate_indicators_no_composite",
+   "lookback": 40,
+   "confidence": "unavailable",
+   "missing_inputs": [
+    "BCNSDODNS",
+    "BEA:corporate_profits_aftertax",
+    "BEA:equipment_investment",
+    "BEA:intellectual_property",
+    "BEA:nonresidential_structures",
+    "BEA:undistributed_profits",
+    "GDP"
+   ],
+   "quality_status": "awaiting_data"
+  }
+ },
+ "gauge_records": 4,
+ "revisions": {
+  "series": "MTS_OUTLAYS",
+  "observations_with_multiple_vintages": 156,
+  "observations_revised": 98,
+  "example": {
+   "observation": "2026-09-30",
+   "vintages": [
+    [
+     "2026-09-30",
+     584774866340.26
+    ],
+    [
+     "2026-10-31",
+     584871754305.96
+    ]
+   ]
+  },
+  "ingestion_conflicts": 0
+ },
+ "residual_summary_all": {
+  "BALANCE_SHEET:commercial_banks": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 1,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": null,
+   "data_origin": "live"
+  },
+  "BALANCE_SHEET:federal_reserve": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 1,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": null,
+   "data_origin": "live"
+  },
+  "BALANCE_SHEET:foreign_sector": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 1,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": null,
+   "data_origin": "live"
+  },
+  "BALANCE_SHEET:households_nonfinancial_firms": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 1,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": null,
+   "data_origin": "live"
+  },
+  "BALANCE_SHEET:residual_sector": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 1,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": null,
+   "data_origin": "live"
+  },
+  "BALANCE_SHEET:unallocated": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 1,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": null,
+   "data_origin": "live"
+  },
+  "BALANCE_SHEET:us_treasury": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 1,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": null,
+   "data_origin": "live"
+  },
+  "DTS_DEP_ITEMIZED_VS_TOTAL": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 8.999999999988184e-06,
+   "max_abs_residual_date": "2026-05-22",
+   "data_origin": "live"
+  },
+  "DTS_DEP_TOTALS_CROSS_TABLE": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "DTS_MTD_CROSSCHECK_DEP": {
+   "n": 35,
+   "validated": 33,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0019279999999999298,
+   "max_abs_residual_date": "2025-08-29",
+   "data_origin": "live"
+  },
+  "DTS_MTD_CROSSCHECK_WDL": {
+   "n": 35,
+   "validated": 33,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.001930999999999905,
+   "max_abs_residual_date": "2025-08-29",
+   "data_origin": "live"
+  },
+  "DTS_MTD_DAILY_DELTA_DEP": {
+   "n": 695,
+   "validated": 693,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.001929000000000014,
+   "max_abs_residual_date": "2025-08-26",
+   "data_origin": "live"
+  },
+  "DTS_MTD_DAILY_DELTA_WDL": {
+   "n": 695,
+   "validated": 693,
+   "failed": 2,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0019300000000000705,
+   "max_abs_residual_date": "2025-08-26",
+   "data_origin": "live"
+  },
+  "DTS_WDL_ITEMIZED_VS_TOTAL": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 7.000000000007001e-06,
+   "max_abs_residual_date": "2025-04-21",
+   "data_origin": "live"
+  },
+  "DTS_WDL_TOTALS_CROSS_TABLE": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "FINANCING_IDENTITY_OTHER_ADJ": {
+   "n": 34,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 33,
+   "awaiting": 1,
+   "max_abs_residual": 0.14808629247634006,
+   "max_abs_residual_date": "2024-06-30",
+   "data_origin": "live"
+  },
+  "INSTRUMENT_CONSERVATION:treasury_general_account": {
+   "n": 1,
+   "validated": 1,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "MTS_DEFICIT_IDENTITY": {
+   "n": 2602,
+   "validated": 2602,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 1.6653345369377348e-16,
+   "max_abs_residual_date": "2024-10-31@v2026-09-30",
+   "data_origin": "live"
+  },
+  "MTS_FYTD_CROSSCHECK_MTS_DEFICIT": {
+   "n": 280,
+   "validated": 280,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 4.440892098500626e-16,
+   "max_abs_residual_date": "FY2025@v2025-09-30",
+   "data_origin": "live"
+  },
+  "MTS_FYTD_CROSSCHECK_MTS_OUTLAYS": {
+   "n": 280,
+   "validated": 280,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 8.881784197001252e-16,
+   "max_abs_residual_date": "FY2026@v2026-10-31",
+   "data_origin": "live"
+  },
+  "MTS_FYTD_CROSSCHECK_MTS_RECEIPTS": {
+   "n": 280,
+   "validated": 280,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 8.881784197001252e-16,
+   "max_abs_residual_date": "FY2026@v2026-08-31",
+   "data_origin": "live"
+  },
+  "SECTOR_SFC:us_treasury:tga": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 1.0000000003618226e-06,
+   "max_abs_residual_date": "2025-10-30",
+   "data_origin": "live"
+  },
+  "TGA_CONTINUITY": {
+   "n": 729,
+   "validated": 729,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "TGA_DAILY_IDENTITY": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 1.000000000139778e-06,
+   "max_abs_residual_date": "2026-10-27",
+   "data_origin": "live"
+  },
+  "TRANSACTION_CONSERVATION:tga_cash": {
+   "n": 730,
+   "validated": 730,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 5.290906601729262e-16,
+   "max_abs_residual_date": "2025-01-28",
+   "data_origin": "live"
+  }
+ },
+ "table_counts": {
+  "raw_observations": 151618,
+  "normalized_observations": 2071,
+  "sector_transactions": 132126,
+  "sector_positions": 2,
+  "calculated_metrics": 4,
+  "reconciliation_residuals": 10783,
+  "data_provenance": 6,
+  "ingestion_conflicts": 0
+ },
+ "json_exports": {
+  "normalized_observations": "/home/user/eco-flow-/reports/live/exports/normalized_observations.json",
+  "sector_transactions": "/home/user/eco-flow-/reports/live/exports/sector_transactions.json",
+  "sector_positions": "/home/user/eco-flow-/reports/live/exports/sector_positions.json",
+  "calculated_metrics": "/home/user/eco-flow-/reports/live/exports/calculated_metrics.json",
+  "reconciliation_residuals": "/home/user/eco-flow-/reports/live/exports/reconciliation_residuals.json"
+ }
+}
