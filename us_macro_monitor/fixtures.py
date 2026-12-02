@@ -87,6 +87,7 @@ def synthetic_fred(start: date = date(1995, 1, 1), end: date = date(2026, 11, 30
     put("CMDEBT", q, [1000 * g * 0.75 * (1 + 0.1 * math.sin(i / 25)) for i, g in enumerate(gdp)], "{:.3f}")
     put("BCNSDODNS", q, [1000 * (g * 0.45 * (1 + 0.08 * math.sin(i / 18)) + rng.gauss(0, 20)) for i, g in enumerate(gdp)],
         "{:.3f}")
+    put("TCMDO", q, [1000 * g * 2.6 * (1 + 0.05 * math.sin(i / 30)) for i, g in enumerate(gdp)], "{:.3f}")
     put("TDSP", q, [10 + math.sin(i / 15) for i in range(len(q))], "{:.2f}")
     put("GFDEBTN", q, [g * 1000 * (0.6 + i * 0.005) for i, g in enumerate(gdp)], "{:.0f}")
     put("WALCL", w, _walk(len(w), 600000, 0.0012, 0.004, rng), "{:.0f}")

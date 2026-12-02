@@ -108,3 +108,69 @@ def test_missing_core_input_never_reported_balanced():
     sheets = build_balance_sheets("2026-11-25", tga=0.9, walcl=None)
     fed = [s for s in sheets if s.sector == "federal_reserve"][0]
     assert fed.check("live").status == "awaiting_data"
+
+
+# ---- Balance-sheet staleness measured from period END; quarter-end alignment ----------
+from datetime import date as _date  # noqa: E402
+
+from us_macro_monitor.models import Frequency, SeriesKind  # noqa: E402
+from us_macro_monitor.normalization.observation_dates import period_end_date  # noqa: E402
+from us_macro_monitor.normalization.series import Series  # noqa: E402
+from us_macro_monitor.pipeline import BALANCE_SHEET_STALENESS_DAYS, build_snapshot  # noqa: E402
+
+
+def _s(sid, freq, pts):
+    return Series(sid, "trillions_usd", SeriesKind.STOCK, freq, [(_date.fromisoformat(d), v) for d, v in pts])
+
+
+def test_period_end_date():
+    assert period_end_date(_date(2026, 4, 1), Frequency.QUARTERLY) == _date(2026, 6, 30)
+    assert period_end_date(_date(2026, 10, 1), "quarterly") == _date(2026, 12, 31)
+    assert period_end_date(_date(2026, 2, 1), Frequency.MONTHLY) == _date(2026, 2, 28)
+    assert period_end_date(_date(2026, 11, 25), Frequency.WEEKLY) == _date(2026, 11, 25)
+
+
+def test_quarterly_stock_selected_by_period_end_no_lookahead():
+    q = _s("CMDEBT", Frequency.QUARTERLY, [("2026-01-01", 20.0), ("2026-04-01", 21.0)])
+    # 2026Q2 level (stamped 04-01) is measured 06-30: not visible mid-quarter
+    assert q.last_period_end_on_or_before(_date(2026, 5, 15)) == (_date(2026, 1, 1), _date(2026, 3, 31), 20.0)
+    assert q.last_period_end_on_or_before(_date(2026, 6, 30))[2] == 21.0
+    # age measured from period end: 2026-11-30 - 2026-06-30 = 153 days (not 243)
+    _, pe, _ = q.last_period_end_on_or_before(_date(2026, 11, 30))
+    assert (_date(2026, 11, 30) - pe).days == 153
+
+
+def _live_like_inputs():
+    return {TGA_CLOSE: _s(TGA_CLOSE, Frequency.DAILY, [("2026-06-30", 0.9), ("2026-11-30", 1.03)]),
+            "WALCL": _s("WALCL", Frequency.WEEKLY, [("2026-06-24", 6.7), ("2026-11-25", 6.73)]),
+            "WRESBAL": _s("WRESBAL", Frequency.WEEKLY, [("2026-06-24", 3.1), ("2026-11-25", 2.96)]),
+            "RRPONTSYD": _s("RRPONTSYD", Frequency.DAILY, [("2026-06-30", 0.1), ("2026-11-30", 0.0006)]),
+            "TOTBKCR": _s("TOTBKCR", Frequency.WEEKLY, [("2026-06-24", 18.9), ("2026-11-18", 19.4)]),
+            "GFDEBTN": _s("GFDEBTN", Frequency.QUARTERLY, [("2026-04-01", 38.0)]),
+            "BCNSDODNS": _s("BCNSDODNS", Frequency.QUARTERLY, [("2026-04-01", 14.0)]),
+            "CMDEBT": _s("CMDEBT", Frequency.QUARTERLY, [("2026-04-01", 21.4)])}
+
+
+def test_snapshots_populate_treasury_banks_households():
+    assert BALANCE_SHEET_STALENESS_DAYS["TOTBKCR"] == 15
+    for asof in (_date(2026, 6, 30), _date(2026, 11, 30)):
+        snap = build_snapshot(_live_like_inputs(), asof, "fixture")
+        for sector in ("us_treasury", "commercial_banks", "households_nonfinancial_firms", "federal_reserve"):
+            assert snap["sheets"][sector]["missing_inputs"] == [], (asof, sector)
+        assert all(i["status"] == "used" for i in snap["inputs"].values())
+        assert all(r.status != "reconciliation_failed" for r in snap["_residuals"])
+    q = build_snapshot(_live_like_inputs(), _date(2026, 6, 30), "fixture")
+    assert q["inputs"]["CMDEBT"]["age_days"] == 0 and q["inputs"]["TOTBKCR"]["age_days"] == 6
+    latest = build_snapshot(_live_like_inputs(), _date(2026, 11, 30), "fixture")
+    assert latest["inputs"]["TOTBKCR"]["age_days"] == 12  # excluded under the old 10-day window
+    assert latest["inputs"]["GFDEBTN"]["age_days"] == 153
+    # Treasury: cash 1.03 vs debt 38.0 -> NEGATIVE net financial position (sign preserved)
+    assert latest["sheets"]["us_treasury"]["net_financial_position"] == pytest.approx(1.03 - 38.0)
+
+
+def test_stale_input_is_excluded_not_used():
+    inp = _live_like_inputs()
+    inp["TOTBKCR"] = _s("TOTBKCR", Frequency.WEEKLY, [("2026-11-04", 19.4)])  # 26 days old
+    snap = build_snapshot(inp, _date(2026, 11, 30), "fixture")
+    assert snap["inputs"]["TOTBKCR"]["status"] == "stale_excluded"
+    assert "bank_credit" in snap["sheets"]["commercial_banks"]["missing_inputs"]

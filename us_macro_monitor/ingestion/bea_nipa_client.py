@@ -30,12 +30,18 @@ class SemanticLine:
     note: str = ""
 
 
-# Priority-ordered. Used both as the after-tax aliases AND as the anchor for its
-# components (dividends, undistributed), so all three resolve to the SAME basis block.
-# Live T11200 (2026-12): lines 43-47 are the book basis (without IVA/CCAdj),
-# lines 13-17 the economic basis (with IVA/CCAdj); book basis wins by priority.
-_AFTER_TAX = ("Corporate profits after tax", "Profits after tax (without IVA and CCAdj)",
-              "Profits after tax with IVA and CCAdj", "Profits after tax")
+# Profit basis = ECONOMIC (with inventory valuation and capital consumption adjustments).
+# Live T11200 (verified 2026-12-02) carries two blocks:
+#   economic basis  13 Corporate profits with IVA and CCAdj / 14 Taxes / 15 Profits after tax
+#                   with IVA and CCAdj / 16 Net dividends / 17 Undistributed profits with IVA and CCAdj
+#   book basis      43 Profits before tax (without IVA and CCAdj) / 44 / 45 / 46 / 47 (without ...)
+# (line 41 repeats line 13's description as the header of the book-basis reconciliation).
+# Economic profits measure profits from current production (inventory gains and
+# tax-depreciation effects removed), the standard basis for capital-allocation analysis.
+# _AFTER_TAX is priority-ordered and used both as the after-tax aliases AND as the anchor
+# of its components, so after-tax, dividends and undistributed resolve to ONE block.
+_AFTER_TAX = ("Profits after tax with IVA and CCAdj", "Corporate profits after tax",
+              "Profits after tax (without IVA and CCAdj)", "Profits after tax")
 
 SEMANTIC_LINES: tuple[SemanticLine, ...] = (
     SemanticLine("gdp", "T10105", ("Gross domestic product",)),
@@ -53,18 +59,20 @@ SEMANTIC_LINES: tuple[SemanticLine, ...] = (
                  anchor=("Intellectual property products",),
                  note="Subcomponent of IPP - never added on top of IPP"),
     SemanticLine("corporate_profits_pretax", "T11200",
-                 ("Corporate profits before tax", "Profits before tax (without IVA and CCAdj)",
+                 ("Corporate profits with IVA and CCAdj",
                   "Corporate profits with inventory valuation and capital consumption adjustments",
-                  "Corporate profits with IVA and CCAdj")),
+                  "Corporate profits before tax", "Profits before tax (without IVA and CCAdj)"),
+                 anchor=("National income",),
+                 note="Economic basis, before tax (line 13); line 41 repeats the description further down"),
     SemanticLine("corporate_profits_aftertax", "T11200", _AFTER_TAX),
     SemanticLine("corporate_dividends_paid", "T11200", ("Dividends paid", "Net dividends", "Dividends"),
                  anchor=_AFTER_TAX,
                  note="BEA T11200 publishes NET dividends of corporations"),
     SemanticLine("undistributed_profits", "T11200",
-                 ("Undistributed corporate profits", "Undistributed profits",
-                  "Undistributed profits (without IVA and CCAdj)",
-                  "Undistributed profits with IVA and CCAdj",
-                  "Undistributed corporate profits with IVA and CCAdj"),
+                 ("Undistributed profits with IVA and CCAdj",
+                  "Undistributed corporate profits with IVA and CCAdj",
+                  "Undistributed corporate profits", "Undistributed profits",
+                  "Undistributed profits (without IVA and CCAdj)"),
                  anchor=_AFTER_TAX),
 )
 BEA_TABLES = tuple(sorted({s.table for s in SEMANTIC_LINES}))

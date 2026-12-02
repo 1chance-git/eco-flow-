@@ -101,16 +101,15 @@ def ingest_live(run: Run, creds: Credentials, dts_start: str, mts_start: str,
     status = creds.status()
     if creds.fred_api_key:
         fred = FredClient(http, creds.fred_api_key)
-        for sid in FRED_CATALOG:
-            run.ingest(f"FRED:{sid}", fred.fetch, sid, "1990-01-01")
-        run.report["sources"]["FRED"] = "live"
+        failed = [sid for sid in FRED_CATALOG if run.ingest(f"FRED:{sid}", fred.fetch, sid, "1990-01-01") is None]
+        run.report["sources"]["FRED"] = "live" if not failed else f"live, {len(failed)} series failed: {failed}"
     else:
         run.report["sources"]["FRED"] = "unavailable: FRED_API_KEY missing (api.stlouisfed.org returned HTTP 400 " \
                                         "'api_key is not set' when probed)"
         run.report["unavailable"] += [f"FRED:{s}" for s in FRED_CATALOG]
     if creds.bea_api_key:
-        run.ingest("BEA_NIPA:T10105,T50305,T11200", BEANipaClient(http, creds.bea_api_key).fetch)
-        run.report["sources"]["BEA"] = "live"
+        ok = run.ingest("BEA_NIPA:T10105,T50305,T11200", BEANipaClient(http, creds.bea_api_key).fetch)
+        run.report["sources"]["BEA"] = "live" if ok is not None else "failed (see errors)"
     else:
         run.report["sources"]["BEA"] = "unavailable: BEA_API_KEY missing (apps.bea.gov also returned HTTP 503 " \
                                        "when probed)"
@@ -164,32 +163,73 @@ def accounting(run: Run) -> None:
         "by_status": dict(Counter(t.reconciliation_status for t in ledger.transactions)),
         "by_instrument": dict(Counter(t.instrument for t in ledger.transactions))}
 
-    # Balance sheets as of the latest TGA date
+    # Balance sheets: (1) latest available snapshot (latest TGA date) and (2) latest common
+    # quarter-end, where every quarterly Z.1 / debt stock is measured on the same date.
     tga = load_series(store, TGA_CLOSE, SeriesKind.STOCK, Frequency.DAILY)
     if tga is None or not tga.points:
         return
-    asof = tga.points[-1][0]
+    latest_asof = tga.points[-1][0]
+    series = {sid: fred_series(store, sid) for sid in BALANCE_SHEET_STALENESS_DAYS if sid != TGA_CLOSE}
+    series[TGA_CLOSE] = tga
+    quarterly = [s for sid, s in series.items() if s is not None and s.frequency == Frequency.QUARTERLY]
+    q_ends = [s.last_period_end_on_or_before(latest_asof)[1] for s in quarterly]
+    common_q_end = min(q_ends) if q_ends and all(q_ends) else None
 
-    def stock_at(sid: str, scale: float = 1.0, max_days: int = 120) -> Optional[float]:
-        s = fred_series(store, sid)
+    snapshots = {"latest": build_snapshot(series, latest_asof, origin)}
+    if common_q_end is not None and common_q_end != latest_asof:
+        snapshots["quarter_end"] = build_snapshot(series, common_q_end, origin)
+    for snap in snapshots.values():
+        store.upsert_positions([p for s in snap.pop("_sheets") for p in s.positions])
+        store.upsert_residuals(snap.pop("_residuals"))
+    # "as_of"/"sheets" kept at top level (= latest snapshot) for backward compatibility.
+    run.report["balance_sheets"] = {**{k: v for k, v in snapshots["latest"].items()},
+                                    "common_quarter_end": None if common_q_end is None else common_q_end.isoformat(),
+                                    "staleness_policy_days": dict(BALANCE_SHEET_STALENESS_DAYS),
+                                    "snapshots": snapshots}
+
+
+# Max age (days) of a stock input relative to the snapshot date, measured from the
+# observation's PERIOD END (quarter-end for Z.1 / GFDEBTN levels). Quarterly: one quarter
+# plus the ~10-week Z.1 publication lag (a level naturally ages to ~165 days before the
+# next release). TOTBKCR (H.8, weekly, published ~9 days after the Wednesday) -> 15 days.
+BALANCE_SHEET_STALENESS_DAYS: dict[str, int] = {
+    TGA_CLOSE: 4, "WALCL": 10, "WRESBAL": 10, "RRPONTSYD": 10, "TOTBKCR": 15,
+    "GFDEBTN": 200, "BCNSDODNS": 200, "CMDEBT": 200}
+
+
+def build_snapshot(series: dict[str, Optional[Series]], asof: date, origin: str) -> dict[str, Any]:
+    inputs: dict[str, Any] = {}
+
+    def stock_at(sid: str) -> Optional[float]:
+        s, max_days = series.get(sid), BALANCE_SHEET_STALENESS_DAYS[sid]
         if s is None:
+            inputs[sid] = {"status": "missing_series"}
             return None
-        d, v = s.last_on_or_before(asof)
-        return None if d is None or (asof - d).days > max_days or v is None else v * scale
+        obs_d, pe, v = s.last_period_end_on_or_before(asof)
+        if obs_d is None:
+            inputs[sid] = {"status": "no_observation_on_or_before_asof"}
+            return None
+        age = (asof - pe).days
+        ok = age <= max_days
+        inputs[sid] = {"observation_date": obs_d.isoformat(), "period_end_date": pe.isoformat(),
+                       "age_days": age, "max_days": max_days, "value_trillions_usd": v,
+                       "status": "used" if ok else "stale_excluded"}
+        return v if ok else None
 
     sheets = build_balance_sheets(
-        asof.isoformat(), tga=tga.points[-1][1], walcl=stock_at("WALCL", max_days=10),
-        reserves=stock_at("WRESBAL", max_days=10), rrp=stock_at("RRPONTSYD", max_days=10),
-        federal_debt=stock_at("GFDEBTN"), bank_credit=stock_at("TOTBKCR", max_days=10),
-        corporate_debt=stock_at("BCNSDODNS", max_days=200), household_debt=stock_at("CMDEBT", max_days=200))
-    bs_res = [s.check(origin) for s in sheets] + instrument_conservation(sheets, origin)
-    store.upsert_positions([p for s in sheets for p in s.positions])
-    store.upsert_residuals(bs_res)
-    run.report["balance_sheets"] = {
-        "as_of": asof.isoformat(),
-        "sheets": {s.sector: {"assets": s.total("asset"), "liabilities": s.total("liability"),
-                              "equity_or_derived": s.total("equity"), "missing_inputs": s.missing_inputs,
-                              "positions": [p.to_dict() for p in s.positions]} for s in sheets}}
+        asof.isoformat(), tga=stock_at(TGA_CLOSE), walcl=stock_at("WALCL"),
+        reserves=stock_at("WRESBAL"), rrp=stock_at("RRPONTSYD"),
+        federal_debt=stock_at("GFDEBTN"), bank_credit=stock_at("TOTBKCR"),
+        corporate_debt=stock_at("BCNSDODNS"), household_debt=stock_at("CMDEBT"))
+    residuals = [s.check(origin) for s in sheets] + instrument_conservation(sheets, origin)
+    return {"as_of": asof.isoformat(), "inputs": inputs,
+            "sheets": {s.sector: {"assets": s.total("asset"), "liabilities": s.total("liability"),
+                                  "equity_or_derived": s.total("equity"),
+                                  # signed: assets - liabilities (equity_or_derived is an absolute size)
+                                  "net_financial_position": s.total("asset") - s.total("liability"),
+                                  "missing_inputs": s.missing_inputs,
+                                  "positions": [p.to_dict() for p in s.positions]} for s in sheets},
+            "_sheets": sheets, "_residuals": residuals}
 
 
 def normalized_metrics(run: Run) -> None:
@@ -277,8 +317,9 @@ def gauges(run: Run) -> None:
     fib = ff.interest_burden_quarterly(intr, rec) if intr and rec else None
     ian = ff.interest_annualized_quarterly(intr) if intr else None
     gdp = fred_series(store, "GDP")
-    g += rg.debt_service_burden(fib, ian, gdp, fred_series(store, "CMDEBT"), fred_series(store, "BCNSDODNS"),
-                                fred_series(store, "TDSP"))
+    household_debt, economy_wide_debt = fred_series(store, "CMDEBT"), fred_series(store, "TCMDO")
+    g += rg.debt_service_burden(fib, ian, gdp, economy_wide_debt, fred_series(store, "BCNSDODNS"),
+                                fred_series(store, "TDSP"), household_debt=household_debt)
     tga = load_series(store, TGA_CLOSE, SeriesKind.STOCK, Frequency.DAILY)
     g += rg.yield_liquidity_stress(fred_series(store, "DGS10"), fred_series(store, "DGS2"),
                                    fred_series(store, "WALCL"), tga, fred_series(store, "TOTBKCR"),
@@ -288,7 +329,8 @@ def gauges(run: Run) -> None:
                                       bea_series(store, "equipment_investment"),
                                       bea_series(store, "intellectual_property"), gdp,
                                       bea_series(store, "corporate_profits_aftertax"),
-                                      bea_series(store, "undistributed_profits"), fred_series(store, "CMDEBT"))
+                                      bea_series(store, "undistributed_profits"),
+                                      household_debt=household_debt, economy_wide_debt=economy_wide_debt)
     store.upsert_gauges(g)
     latest: dict[str, Any] = {}
     for gid in dict.fromkeys(x.gauge_id for x in g):

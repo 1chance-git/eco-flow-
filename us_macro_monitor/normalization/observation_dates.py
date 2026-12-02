@@ -31,6 +31,21 @@ def quarter_end(year: int, q: int) -> date:
     return month_end(date(year, 3 * q, 1))
 
 
+def period_end_date(d: date, frequency: str) -> date:
+    """Date a STOCK observation is measured at. FRED/BEA stamp quarterly and monthly
+    observations with the period START (2026Q2 level -> 2026-04-01) but the level is
+    as of the period END (2026-06-30). Daily/weekly observations are already point dates.
+    ``frequency`` is a Frequency value ('daily', 'weekly', 'monthly', 'quarterly', 'annual')."""
+    f = getattr(frequency, "value", frequency)
+    if f == "quarterly":
+        return quarter_end(*quarter_of(d))
+    if f == "monthly":
+        return month_end(d)
+    if f == "annual":
+        return date(d.year, 12, 31)
+    return d
+
+
 def days_in_month(d: date) -> int:
     return calendar.monthrange(d.year, d.month)[1]
 

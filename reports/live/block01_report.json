@@ -15,7 +15,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 1.3,
+   "seconds": 1.4,
    "units_from_metadata": {
     "close_today_bal": "millions_usd",
     "open_today_bal": "millions_usd",
@@ -31,7 +31,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 26.4,
+   "seconds": 26.6,
    "units_from_metadata": {
     "transaction_today_amt": "millions_usd",
     "transaction_mtd_amt": "millions_usd",
@@ -112,7 +112,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.8,
+   "seconds": 1.0,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Gross Domestic Product",
@@ -126,7 +126,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "M2",
@@ -140,7 +140,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.9,
+   "seconds": 0.4,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Velocity of M2 Money Stock",
@@ -154,7 +154,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.9,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Assets: Total Assets: Total Assets (Less Eliminations from Consolidation): Wednesday Level",
@@ -196,7 +196,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 1.2,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Market Yield on U.S. Treasury Securities at 2-Year Constant Maturity, Quoted on an Investment Basis",
@@ -231,6 +231,20 @@
    "units_label": "Millions of U.S. Dollars",
    "native_unit": "millions_usd"
   },
+  "FRED:TCMDO": {
+   "observations": 146,
+   "inserted": 146,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.7,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "All Sectors; Debt Securities and Loans; Liability, Level",
+   "units_label": "Millions of U.S. Dollars",
+   "native_unit": "millions_usd"
+  },
   "FRED:BCNSDODNS": {
    "observations": 146,
    "inserted": 146,
@@ -252,7 +266,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.4,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Consumer Price Index for All Urban Consumers: All Items in U.S. City Average",
@@ -266,7 +280,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Personal Consumption Expenditures: Chain-type Price Index",
@@ -280,7 +294,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Liabilities and Capital: Other Factors Draining Reserve Balances: Reserve Balances with Federal Reserve Banks: Week Average",
@@ -294,7 +308,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Overnight Reverse Repurchase Agreements: Treasury Securities Sold by the Federal Reserve in the Temporary Open Market Operations",
@@ -308,7 +322,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Household Debt Service Payments as a Percent of Disposable Personal Income",
@@ -322,7 +336,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Federal Debt: Total Public Debt",
@@ -336,7 +350,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.7,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "30-Year Fixed Rate Mortgage Average in the United States",
@@ -350,7 +364,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.7,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Unemployment Rate",
@@ -364,7 +378,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Industrial Production: Total Index",
@@ -574,11 +588,78 @@
  },
  "balance_sheets": {
   "as_of": "2026-11-30",
+  "inputs": {
+   "DTS_TGA_CLOSE": {
+    "observation_date": "2026-11-30",
+    "period_end_date": "2026-11-30",
+    "age_days": 0,
+    "max_days": 4,
+    "value_trillions_usd": 1.031763,
+    "status": "used"
+   },
+   "WALCL": {
+    "observation_date": "2026-11-25",
+    "period_end_date": "2026-11-25",
+    "age_days": 5,
+    "max_days": 10,
+    "value_trillions_usd": 6.732044,
+    "status": "used"
+   },
+   "WRESBAL": {
+    "observation_date": "2026-11-25",
+    "period_end_date": "2026-11-25",
+    "age_days": 5,
+    "max_days": 10,
+    "value_trillions_usd": 2.963667,
+    "status": "used"
+   },
+   "RRPONTSYD": {
+    "observation_date": "2026-11-30",
+    "period_end_date": "2026-11-30",
+    "age_days": 0,
+    "max_days": 10,
+    "value_trillions_usd": 0.000242,
+    "status": "used"
+   },
+   "GFDEBTN": {
+    "observation_date": "2026-04-01",
+    "period_end_date": "2026-06-30",
+    "age_days": 153,
+    "max_days": 200,
+    "value_trillions_usd": 39.462398,
+    "status": "used"
+   },
+   "TOTBKCR": {
+    "observation_date": "2026-11-18",
+    "period_end_date": "2026-11-18",
+    "age_days": 12,
+    "max_days": 15,
+    "value_trillions_usd": 20.147355400000002,
+    "status": "used"
+   },
+   "BCNSDODNS": {
+    "observation_date": "2026-04-01",
+    "period_end_date": "2026-06-30",
+    "age_days": 153,
+    "max_days": 200,
+    "value_trillions_usd": 15.698562,
+    "status": "used"
+   },
+   "CMDEBT": {
+    "observation_date": "2026-04-01",
+    "period_end_date": "2026-06-30",
+    "age_days": 153,
+    "max_days": 200,
+    "value_trillions_usd": 21.377787,
+    "status": "used"
+   }
+  },
   "sheets": {
    "federal_reserve": {
     "assets": 6.732044,
     "liabilities": 3.995672,
     "equity_or_derived": 2.7363720000000002,
+    "net_financial_position": 2.7363720000000002,
     "missing_inputs": [],
     "positions": [
      {
@@ -645,11 +726,10 @@
    },
    "us_treasury": {
     "assets": 1.031763,
-    "liabilities": 0,
-    "equity_or_derived": 0,
-    "missing_inputs": [
-     "treasury_securities"
-    ],
+    "liabilities": 39.462398,
+    "equity_or_derived": 38.430635,
+    "net_financial_position": -38.430635,
+    "missing_inputs": [],
     "positions": [
      {
       "sector": "us_treasury",
@@ -662,16 +742,39 @@
       "counterparty_verified": true,
       "quality_status": "validated",
       "note": ""
+     },
+     {
+      "sector": "us_treasury",
+      "instrument": "treasury_securities",
+      "observation_date": "2026-11-30",
+      "amount": -39.462398,
+      "side": "liability",
+      "unit": "trillions_usd",
+      "source": "FRED:GFDEBTN",
+      "counterparty_verified": false,
+      "quality_status": "validated",
+      "note": ""
+     },
+     {
+      "sector": "us_treasury",
+      "instrument": "treasury_net_worth",
+      "observation_date": "2026-11-30",
+      "amount": 38.430635,
+      "side": "equity",
+      "unit": "trillions_usd",
+      "source": "derived",
+      "counterparty_verified": false,
+      "quality_status": "provisional",
+      "note": "Derived: cash assets - debt (financial net worth)"
      }
     ]
    },
    "commercial_banks": {
-    "assets": 2.963667,
+    "assets": 23.111022400000003,
     "liabilities": 0,
-    "equity_or_derived": 0,
-    "missing_inputs": [
-     "bank_credit"
-    ],
+    "equity_or_derived": 23.111022400000003,
+    "net_financial_position": 23.111022400000003,
+    "missing_inputs": [],
     "positions": [
      {
       "sector": "commercial_banks",
@@ -684,23 +787,83 @@
       "counterparty_verified": true,
       "quality_status": "validated",
       "note": ""
+     },
+     {
+      "sector": "commercial_banks",
+      "instrument": "bank_credit",
+      "observation_date": "2026-11-30",
+      "amount": 20.147355400000002,
+      "side": "asset",
+      "unit": "trillions_usd",
+      "source": "FRED:TOTBKCR",
+      "counterparty_verified": false,
+      "quality_status": "validated",
+      "note": ""
+     },
+     {
+      "sector": "commercial_banks",
+      "instrument": "bank_deposits_funding_and_equity_unidentified",
+      "observation_date": "2026-11-30",
+      "amount": -23.111022400000003,
+      "side": "equity",
+      "unit": "trillions_usd",
+      "source": "derived",
+      "counterparty_verified": false,
+      "quality_status": "provisional",
+      "note": "Derived: deposits/other funding/equity not in BLOCK 01 inputs"
      }
     ]
    },
    "households_nonfinancial_firms": {
     "assets": 0,
-    "liabilities": 0,
-    "equity_or_derived": 0,
-    "missing_inputs": [
-     "nonfinancial_corporate_debt",
-     "household_credit_market_debt"
-    ],
-    "positions": []
+    "liabilities": 37.076349,
+    "equity_or_derived": 37.076349,
+    "net_financial_position": -37.076349,
+    "missing_inputs": [],
+    "positions": [
+     {
+      "sector": "households_nonfinancial_firms",
+      "instrument": "nonfinancial_corporate_debt",
+      "observation_date": "2026-11-30",
+      "amount": -15.698562,
+      "side": "liability",
+      "unit": "trillions_usd",
+      "source": "FRED:BCNSDODNS",
+      "counterparty_verified": false,
+      "quality_status": "validated",
+      "note": "subledger: nonfinancial_firms"
+     },
+     {
+      "sector": "households_nonfinancial_firms",
+      "instrument": "household_debt",
+      "observation_date": "2026-11-30",
+      "amount": -21.377787,
+      "side": "liability",
+      "unit": "trillions_usd",
+      "source": "FRED:CMDEBT",
+      "counterparty_verified": false,
+      "quality_status": "validated",
+      "note": "subledger: households"
+     },
+     {
+      "sector": "households_nonfinancial_firms",
+      "instrument": "hnf_net_worth_unidentified",
+      "observation_date": "2026-11-30",
+      "amount": 37.076349,
+      "side": "equity",
+      "unit": "trillions_usd",
+      "source": "derived",
+      "counterparty_verified": false,
+      "quality_status": "provisional",
+      "note": "Derived: real/financial assets not in BLOCK 01 inputs"
+     }
+    ]
    },
    "foreign_sector": {
     "assets": 0,
     "liabilities": 0,
     "equity_or_derived": 0,
+    "net_financial_position": 0,
     "missing_inputs": [
      "international_investment_position"
     ],
@@ -710,6 +873,7 @@
     "assets": 0.000242,
     "liabilities": 0,
     "equity_or_derived": 0.000242,
+    "net_financial_position": 0.000242,
     "missing_inputs": [],
     "positions": [
      {
@@ -739,9 +903,10 @@
     ]
    },
    "unallocated": {
-    "assets": 0,
-    "liabilities": 6.732044,
-    "equity_or_derived": 6.732044,
+    "assets": 76.538747,
+    "liabilities": 26.879399400000004,
+    "equity_or_derived": 49.659347600000004,
+    "net_financial_position": 49.6593476,
     "missing_inputs": [],
     "positions": [
      {
@@ -758,9 +923,57 @@
      },
      {
       "sector": "unallocated",
+      "instrument": "treasury_securities",
+      "observation_date": "2026-11-30",
+      "amount": 39.462398,
+      "side": "asset",
+      "unit": "trillions_usd",
+      "source": "FRED:GFDEBTN",
+      "counterparty_verified": false,
+      "quality_status": "unallocated",
+      "note": ""
+     },
+     {
+      "sector": "unallocated",
+      "instrument": "bank_credit",
+      "observation_date": "2026-11-30",
+      "amount": -20.147355400000002,
+      "side": "liability",
+      "unit": "trillions_usd",
+      "source": "FRED:TOTBKCR",
+      "counterparty_verified": false,
+      "quality_status": "unallocated",
+      "note": ""
+     },
+     {
+      "sector": "unallocated",
+      "instrument": "nonfinancial_corporate_debt",
+      "observation_date": "2026-11-30",
+      "amount": 15.698562,
+      "side": "asset",
+      "unit": "trillions_usd",
+      "source": "FRED:BCNSDODNS",
+      "counterparty_verified": false,
+      "quality_status": "unallocated",
+      "note": ""
+     },
+     {
+      "sector": "unallocated",
+      "instrument": "household_debt",
+      "observation_date": "2026-11-30",
+      "amount": 21.377787,
+      "side": "asset",
+      "unit": "trillions_usd",
+      "source": "FRED:CMDEBT",
+      "counterparty_verified": false,
+      "quality_status": "unallocated",
+      "note": ""
+     },
+     {
+      "sector": "unallocated",
       "instrument": "unallocated_net_claims",
       "observation_date": "2026-11-30",
-      "amount": 6.732044,
+      "amount": -49.659347600000004,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -769,6 +982,817 @@
       "note": "Net of unidentified counterparties"
      }
     ]
+   }
+  },
+  "common_quarter_end": "2026-06-30",
+  "staleness_policy_days": {
+   "DTS_TGA_CLOSE": 4,
+   "WALCL": 10,
+   "WRESBAL": 10,
+   "RRPONTSYD": 10,
+   "TOTBKCR": 15,
+   "GFDEBTN": 200,
+   "BCNSDODNS": 200,
+   "CMDEBT": 200
+  },
+  "snapshots": {
+   "latest": {
+    "as_of": "2026-11-30",
+    "inputs": {
+     "DTS_TGA_CLOSE": {
+      "observation_date": "2026-11-30",
+      "period_end_date": "2026-11-30",
+      "age_days": 0,
+      "max_days": 4,
+      "value_trillions_usd": 1.031763,
+      "status": "used"
+     },
+     "WALCL": {
+      "observation_date": "2026-11-25",
+      "period_end_date": "2026-11-25",
+      "age_days": 5,
+      "max_days": 10,
+      "value_trillions_usd": 6.732044,
+      "status": "used"
+     },
+     "WRESBAL": {
+      "observation_date": "2026-11-25",
+      "period_end_date": "2026-11-25",
+      "age_days": 5,
+      "max_days": 10,
+      "value_trillions_usd": 2.963667,
+      "status": "used"
+     },
+     "RRPONTSYD": {
+      "observation_date": "2026-11-30",
+      "period_end_date": "2026-11-30",
+      "age_days": 0,
+      "max_days": 10,
+      "value_trillions_usd": 0.000242,
+      "status": "used"
+     },
+     "GFDEBTN": {
+      "observation_date": "2026-04-01",
+      "period_end_date": "2026-06-30",
+      "age_days": 153,
+      "max_days": 200,
+      "value_trillions_usd": 39.462398,
+      "status": "used"
+     },
+     "TOTBKCR": {
+      "observation_date": "2026-11-18",
+      "period_end_date": "2026-11-18",
+      "age_days": 12,
+      "max_days": 15,
+      "value_trillions_usd": 20.147355400000002,
+      "status": "used"
+     },
+     "BCNSDODNS": {
+      "observation_date": "2026-04-01",
+      "period_end_date": "2026-06-30",
+      "age_days": 153,
+      "max_days": 200,
+      "value_trillions_usd": 15.698562,
+      "status": "used"
+     },
+     "CMDEBT": {
+      "observation_date": "2026-04-01",
+      "period_end_date": "2026-06-30",
+      "age_days": 153,
+      "max_days": 200,
+      "value_trillions_usd": 21.377787,
+      "status": "used"
+     }
+    },
+    "sheets": {
+     "federal_reserve": {
+      "assets": 6.732044,
+      "liabilities": 3.995672,
+      "equity_or_derived": 2.7363720000000002,
+      "net_financial_position": 2.7363720000000002,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "federal_reserve",
+        "instrument": "treasury_general_account",
+        "observation_date": "2026-11-30",
+        "amount": -1.031763,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "TREASURY_DTS",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "fed_total_assets",
+        "observation_date": "2026-11-30",
+        "amount": 6.732044,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:WALCL",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "WALCL total assets; issuers unallocated"
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "bank_reserves",
+        "observation_date": "2026-11-30",
+        "amount": -2.963667,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:WRESBAL",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "reverse_repo",
+        "observation_date": "2026-11-30",
+        "amount": -0.000242,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:RRPONTSYD",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "fed_other_liabilities_and_capital",
+        "observation_date": "2026-11-30",
+        "amount": -2.7363720000000002,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: WALCL - identified liabilities (currency, other liabilities, capital)"
+       }
+      ]
+     },
+     "us_treasury": {
+      "assets": 1.031763,
+      "liabilities": 39.462398,
+      "equity_or_derived": 38.430635,
+      "net_financial_position": -38.430635,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "us_treasury",
+        "instrument": "treasury_general_account",
+        "observation_date": "2026-11-30",
+        "amount": 1.031763,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "TREASURY_DTS",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "us_treasury",
+        "instrument": "treasury_securities",
+        "observation_date": "2026-11-30",
+        "amount": -39.462398,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:GFDEBTN",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "us_treasury",
+        "instrument": "treasury_net_worth",
+        "observation_date": "2026-11-30",
+        "amount": 38.430635,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: cash assets - debt (financial net worth)"
+       }
+      ]
+     },
+     "commercial_banks": {
+      "assets": 23.111022400000003,
+      "liabilities": 0,
+      "equity_or_derived": 23.111022400000003,
+      "net_financial_position": 23.111022400000003,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "commercial_banks",
+        "instrument": "bank_reserves",
+        "observation_date": "2026-11-30",
+        "amount": 2.963667,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:WRESBAL",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "commercial_banks",
+        "instrument": "bank_credit",
+        "observation_date": "2026-11-30",
+        "amount": 20.147355400000002,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:TOTBKCR",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "commercial_banks",
+        "instrument": "bank_deposits_funding_and_equity_unidentified",
+        "observation_date": "2026-11-30",
+        "amount": -23.111022400000003,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: deposits/other funding/equity not in BLOCK 01 inputs"
+       }
+      ]
+     },
+     "households_nonfinancial_firms": {
+      "assets": 0,
+      "liabilities": 37.076349,
+      "equity_or_derived": 37.076349,
+      "net_financial_position": -37.076349,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "households_nonfinancial_firms",
+        "instrument": "nonfinancial_corporate_debt",
+        "observation_date": "2026-11-30",
+        "amount": -15.698562,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:BCNSDODNS",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "subledger: nonfinancial_firms"
+       },
+       {
+        "sector": "households_nonfinancial_firms",
+        "instrument": "household_debt",
+        "observation_date": "2026-11-30",
+        "amount": -21.377787,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:CMDEBT",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "subledger: households"
+       },
+       {
+        "sector": "households_nonfinancial_firms",
+        "instrument": "hnf_net_worth_unidentified",
+        "observation_date": "2026-11-30",
+        "amount": 37.076349,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: real/financial assets not in BLOCK 01 inputs"
+       }
+      ]
+     },
+     "foreign_sector": {
+      "assets": 0,
+      "liabilities": 0,
+      "equity_or_derived": 0,
+      "net_financial_position": 0,
+      "missing_inputs": [
+       "international_investment_position"
+      ],
+      "positions": []
+     },
+     "residual_sector": {
+      "assets": 0.000242,
+      "liabilities": 0,
+      "equity_or_derived": 0.000242,
+      "net_financial_position": 0.000242,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "residual_sector",
+        "instrument": "reverse_repo",
+        "observation_date": "2026-11-30",
+        "amount": 0.000242,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:RRPONTSYD",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "MMFs/GSEs: omitted entities"
+       },
+       {
+        "sector": "residual_sector",
+        "instrument": "residual_sector_net",
+        "observation_date": "2026-11-30",
+        "amount": -0.000242,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Omitted entities net position"
+       }
+      ]
+     },
+     "unallocated": {
+      "assets": 76.538747,
+      "liabilities": 26.879399400000004,
+      "equity_or_derived": 49.659347600000004,
+      "net_financial_position": 49.6593476,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "unallocated",
+        "instrument": "fed_total_assets",
+        "observation_date": "2026-11-30",
+        "amount": -6.732044,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:WALCL",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "treasury_securities",
+        "observation_date": "2026-11-30",
+        "amount": 39.462398,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:GFDEBTN",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "bank_credit",
+        "observation_date": "2026-11-30",
+        "amount": -20.147355400000002,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:TOTBKCR",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "nonfinancial_corporate_debt",
+        "observation_date": "2026-11-30",
+        "amount": 15.698562,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:BCNSDODNS",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "household_debt",
+        "observation_date": "2026-11-30",
+        "amount": 21.377787,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:CMDEBT",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "unallocated_net_claims",
+        "observation_date": "2026-11-30",
+        "amount": -49.659347600000004,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Net of unidentified counterparties"
+       }
+      ]
+     }
+    }
+   },
+   "quarter_end": {
+    "as_of": "2026-06-30",
+    "inputs": {
+     "DTS_TGA_CLOSE": {
+      "observation_date": "2026-06-30",
+      "period_end_date": "2026-06-30",
+      "age_days": 0,
+      "max_days": 4,
+      "value_trillions_usd": 0.919145,
+      "status": "used"
+     },
+     "WALCL": {
+      "observation_date": "2026-06-24",
+      "period_end_date": "2026-06-24",
+      "age_days": 6,
+      "max_days": 10,
+      "value_trillions_usd": 6.735645,
+      "status": "used"
+     },
+     "WRESBAL": {
+      "observation_date": "2026-06-24",
+      "period_end_date": "2026-06-24",
+      "age_days": 6,
+      "max_days": 10,
+      "value_trillions_usd": 2.951416,
+      "status": "used"
+     },
+     "RRPONTSYD": {
+      "observation_date": "2026-06-30",
+      "period_end_date": "2026-06-30",
+      "age_days": 0,
+      "max_days": 10,
+      "value_trillions_usd": 0.0269,
+      "status": "used"
+     },
+     "GFDEBTN": {
+      "observation_date": "2026-04-01",
+      "period_end_date": "2026-06-30",
+      "age_days": 0,
+      "max_days": 200,
+      "value_trillions_usd": 39.462398,
+      "status": "used"
+     },
+     "TOTBKCR": {
+      "observation_date": "2026-06-24",
+      "period_end_date": "2026-06-24",
+      "age_days": 6,
+      "max_days": 15,
+      "value_trillions_usd": 19.684223699999997,
+      "status": "used"
+     },
+     "BCNSDODNS": {
+      "observation_date": "2026-04-01",
+      "period_end_date": "2026-06-30",
+      "age_days": 0,
+      "max_days": 200,
+      "value_trillions_usd": 15.698562,
+      "status": "used"
+     },
+     "CMDEBT": {
+      "observation_date": "2026-04-01",
+      "period_end_date": "2026-06-30",
+      "age_days": 0,
+      "max_days": 200,
+      "value_trillions_usd": 21.377787,
+      "status": "used"
+     }
+    },
+    "sheets": {
+     "federal_reserve": {
+      "assets": 6.735645,
+      "liabilities": 3.897461,
+      "equity_or_derived": 2.838184,
+      "net_financial_position": 2.838184,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "federal_reserve",
+        "instrument": "treasury_general_account",
+        "observation_date": "2026-06-30",
+        "amount": -0.919145,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "TREASURY_DTS",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "fed_total_assets",
+        "observation_date": "2026-06-30",
+        "amount": 6.735645,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:WALCL",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "WALCL total assets; issuers unallocated"
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "bank_reserves",
+        "observation_date": "2026-06-30",
+        "amount": -2.951416,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:WRESBAL",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "reverse_repo",
+        "observation_date": "2026-06-30",
+        "amount": -0.0269,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:RRPONTSYD",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "federal_reserve",
+        "instrument": "fed_other_liabilities_and_capital",
+        "observation_date": "2026-06-30",
+        "amount": -2.838184,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: WALCL - identified liabilities (currency, other liabilities, capital)"
+       }
+      ]
+     },
+     "us_treasury": {
+      "assets": 0.919145,
+      "liabilities": 39.462398,
+      "equity_or_derived": 38.543253,
+      "net_financial_position": -38.543253,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "us_treasury",
+        "instrument": "treasury_general_account",
+        "observation_date": "2026-06-30",
+        "amount": 0.919145,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "TREASURY_DTS",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "us_treasury",
+        "instrument": "treasury_securities",
+        "observation_date": "2026-06-30",
+        "amount": -39.462398,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:GFDEBTN",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "us_treasury",
+        "instrument": "treasury_net_worth",
+        "observation_date": "2026-06-30",
+        "amount": 38.543253,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: cash assets - debt (financial net worth)"
+       }
+      ]
+     },
+     "commercial_banks": {
+      "assets": 22.6356397,
+      "liabilities": 0,
+      "equity_or_derived": 22.6356397,
+      "net_financial_position": 22.6356397,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "commercial_banks",
+        "instrument": "bank_reserves",
+        "observation_date": "2026-06-30",
+        "amount": 2.951416,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:WRESBAL",
+        "counterparty_verified": true,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "commercial_banks",
+        "instrument": "bank_credit",
+        "observation_date": "2026-06-30",
+        "amount": 19.684223699999997,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:TOTBKCR",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": ""
+       },
+       {
+        "sector": "commercial_banks",
+        "instrument": "bank_deposits_funding_and_equity_unidentified",
+        "observation_date": "2026-06-30",
+        "amount": -22.6356397,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: deposits/other funding/equity not in BLOCK 01 inputs"
+       }
+      ]
+     },
+     "households_nonfinancial_firms": {
+      "assets": 0,
+      "liabilities": 37.076349,
+      "equity_or_derived": 37.076349,
+      "net_financial_position": -37.076349,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "households_nonfinancial_firms",
+        "instrument": "nonfinancial_corporate_debt",
+        "observation_date": "2026-06-30",
+        "amount": -15.698562,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:BCNSDODNS",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "subledger: nonfinancial_firms"
+       },
+       {
+        "sector": "households_nonfinancial_firms",
+        "instrument": "household_debt",
+        "observation_date": "2026-06-30",
+        "amount": -21.377787,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:CMDEBT",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "subledger: households"
+       },
+       {
+        "sector": "households_nonfinancial_firms",
+        "instrument": "hnf_net_worth_unidentified",
+        "observation_date": "2026-06-30",
+        "amount": 37.076349,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Derived: real/financial assets not in BLOCK 01 inputs"
+       }
+      ]
+     },
+     "foreign_sector": {
+      "assets": 0,
+      "liabilities": 0,
+      "equity_or_derived": 0,
+      "net_financial_position": 0,
+      "missing_inputs": [
+       "international_investment_position"
+      ],
+      "positions": []
+     },
+     "residual_sector": {
+      "assets": 0.0269,
+      "liabilities": 0,
+      "equity_or_derived": 0.0269,
+      "net_financial_position": 0.0269,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "residual_sector",
+        "instrument": "reverse_repo",
+        "observation_date": "2026-06-30",
+        "amount": 0.0269,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:RRPONTSYD",
+        "counterparty_verified": false,
+        "quality_status": "validated",
+        "note": "MMFs/GSEs: omitted entities"
+       },
+       {
+        "sector": "residual_sector",
+        "instrument": "residual_sector_net",
+        "observation_date": "2026-06-30",
+        "amount": -0.0269,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Omitted entities net position"
+       }
+      ]
+     },
+     "unallocated": {
+      "assets": 76.538747,
+      "liabilities": 26.419868699999995,
+      "equity_or_derived": 50.118878300000006,
+      "net_financial_position": 50.118878300000006,
+      "missing_inputs": [],
+      "positions": [
+       {
+        "sector": "unallocated",
+        "instrument": "fed_total_assets",
+        "observation_date": "2026-06-30",
+        "amount": -6.735645,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:WALCL",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "treasury_securities",
+        "observation_date": "2026-06-30",
+        "amount": 39.462398,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:GFDEBTN",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "bank_credit",
+        "observation_date": "2026-06-30",
+        "amount": -19.684223699999997,
+        "side": "liability",
+        "unit": "trillions_usd",
+        "source": "FRED:TOTBKCR",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "nonfinancial_corporate_debt",
+        "observation_date": "2026-06-30",
+        "amount": 15.698562,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:BCNSDODNS",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "household_debt",
+        "observation_date": "2026-06-30",
+        "amount": 21.377787,
+        "side": "asset",
+        "unit": "trillions_usd",
+        "source": "FRED:CMDEBT",
+        "counterparty_verified": false,
+        "quality_status": "unallocated",
+        "note": ""
+       },
+       {
+        "sector": "unallocated",
+        "instrument": "unallocated_net_claims",
+        "observation_date": "2026-06-30",
+        "amount": -50.118878300000006,
+        "side": "equity",
+        "unit": "trillions_usd",
+        "source": "derived",
+        "counterparty_verified": false,
+        "quality_status": "provisional",
+        "note": "Net of unidentified counterparties"
+       }
+      ]
+     }
+    }
    }
   }
  },
@@ -818,11 +1842,11 @@
   ],
   "DPR_latest": [
    "2026-07-01",
-   50.28656708987369
+   55.193613958326495
   ],
   "UPR_latest": [
    "2026-07-01",
-   49.71343291012631
+   44.8063860416735
   ]
  },
  "normalized_observations": 2071,
@@ -876,8 +1900,8 @@
   "debt_service_burden": {
    "gauge_id": "debt_service_burden",
    "observation_date": "2026-04-01",
-   "score": 1.1280819712386592,
-   "historical_percentile": 86.53846153846153,
+   "score": 1.4562845991416762,
+   "historical_percentile": 82.6923076923077,
    "classification": "high",
    "direction": "rising",
    "components": {
@@ -893,11 +1917,11 @@
      "sign": "as_is",
      "value": 5.292980760606956
     },
-    "DebtToGDP": {
-     "z": -1.9225187886364836,
+    "EconomyWideDebtToGDP": {
+     "z": -0.2815056491213987,
      "weight": 0.2,
      "sign": "as_is",
-     "value": 65.65048461399324
+     "value": 365.115571247516
     }
    },
    "method": "rolling_weighted_zscore",
@@ -911,7 +1935,7 @@
     "missing_inputs": [
      "FederalInterestBurden",
      "InterestToGDP",
-     "DebtToGDP"
+     "EconomyWideDebtToGDP"
     ]
    },
    "live_component_FederalInterestBurden_last4q": [
@@ -1013,15 +2037,28 @@
     },
     "ProfitReinvestment": {
      "date": "2026-07-01",
-     "value": 49.71343291012631,
-     "z": 2.607033489096355,
-     "percentile": 99.5,
+     "value": 44.8063860416735,
+     "z": 2.2887770543082,
+     "percentile": 99.83333333333333,
      "classification": "extreme"
     },
     "labels": {
      "SPPI_leverage_vs_investment_proxy": "Leverage-vs-productive-investment PROXY; not a direct measure of speculation"
     },
-    "CMDEBT_context": 21.377787
+    "leverage_context_trillions_usd": {
+     "household_debt (CMDEBT)": {
+      "date": "2026-04-01",
+      "value": 21.377787
+     },
+     "nonfinancial_corporate_debt (BCNSDODNS)": {
+      "date": "2026-04-01",
+      "value": 15.698562
+     },
+     "economy_wide_debt (TCMDO)": {
+      "date": "2026-04-01",
+      "value": 118.892693
+     }
+    }
    },
    "method": "separate_indicators_no_composite",
    "lookback": 40,
@@ -1052,48 +2089,48 @@
  },
  "residual_summary_all": {
   "BALANCE_SHEET:commercial_banks": {
-   "n": 1,
-   "validated": 0,
-   "failed": 0,
-   "provisional": 0,
-   "awaiting": 1,
-   "max_abs_residual": 0.0,
-   "max_abs_residual_date": null,
-   "data_origin": "live"
-  },
-  "BALANCE_SHEET:federal_reserve": {
-   "n": 1,
-   "validated": 1,
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
-   "max_abs_residual": 1.4655702866572806e-16,
-   "max_abs_residual_date": "2026-11-30",
+   "max_abs_residual": 1.7763568394002505e-15,
+   "max_abs_residual_date": "2026-06-30",
+   "data_origin": "live"
+  },
+  "BALANCE_SHEET:federal_reserve": {
+   "n": 2,
+   "validated": 2,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 1.8735013540549517e-16,
+   "max_abs_residual_date": "2026-06-30",
    "data_origin": "live"
   },
   "BALANCE_SHEET:foreign_sector": {
-   "n": 1,
+   "n": 2,
    "validated": 0,
    "failed": 0,
    "provisional": 0,
-   "awaiting": 1,
+   "awaiting": 2,
    "max_abs_residual": 0.0,
    "max_abs_residual_date": null,
    "data_origin": "live"
   },
   "BALANCE_SHEET:households_nonfinancial_firms": {
-   "n": 1,
-   "validated": 0,
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
-   "awaiting": 1,
-   "max_abs_residual": 0.0,
-   "max_abs_residual_date": null,
+   "awaiting": 0,
+   "max_abs_residual": 1.7763568394002505e-15,
+   "max_abs_residual_date": "2026-11-30",
    "data_origin": "live"
   },
   "BALANCE_SHEET:residual_sector": {
-   "n": 1,
-   "validated": 1,
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -1102,23 +2139,23 @@
    "data_origin": "live"
   },
   "BALANCE_SHEET:unallocated": {
-   "n": 1,
-   "validated": 1,
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
-   "max_abs_residual": 0.0,
+   "max_abs_residual": 3.552713678800501e-15,
    "max_abs_residual_date": "2026-11-30",
    "data_origin": "live"
   },
   "BALANCE_SHEET:us_treasury": {
-   "n": 1,
-   "validated": 0,
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
-   "awaiting": 1,
-   "max_abs_residual": 0.0,
-   "max_abs_residual_date": null,
+   "awaiting": 0,
+   "max_abs_residual": 1.9984014443252818e-15,
+   "max_abs_residual_date": "2026-11-30",
    "data_origin": "live"
   },
   "DTS_DEP_ITEMIZED_VS_TOTAL": {
@@ -1211,9 +2248,19 @@
    "max_abs_residual_date": "2024-06-30",
    "data_origin": "live"
   },
+  "INSTRUMENT_CONSERVATION:bank_credit": {
+   "n": 2,
+   "validated": 2,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
   "INSTRUMENT_CONSERVATION:bank_reserves": {
-   "n": 1,
-   "validated": 1,
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -1222,8 +2269,28 @@
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:fed_total_assets": {
-   "n": 1,
-   "validated": 1,
+   "n": 2,
+   "validated": 2,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "INSTRUMENT_CONSERVATION:household_debt": {
+   "n": 2,
+   "validated": 2,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "INSTRUMENT_CONSERVATION:nonfinancial_corporate_debt": {
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -1232,8 +2299,8 @@
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:reverse_repo": {
-   "n": 1,
-   "validated": 1,
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -1242,8 +2309,18 @@
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:treasury_general_account": {
-   "n": 1,
-   "validated": 1,
+   "n": 2,
+   "validated": 2,
+   "failed": 0,
+   "provisional": 0,
+   "awaiting": 0,
+   "max_abs_residual": 0.0,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "live"
+  },
+  "INSTRUMENT_CONSERVATION:treasury_securities": {
+   "n": 2,
+   "validated": 2,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -1353,13 +2430,13 @@
   }
  },
  "table_counts": {
-  "raw_observations": 194539,
+  "raw_observations": 194685,
   "normalized_observations": 2071,
   "sector_transactions": 132764,
-  "sector_positions": 11,
+  "sector_positions": 44,
   "calculated_metrics": 1841,
-  "reconciliation_residuals": 12551,
-  "data_provenance": 27,
+  "reconciliation_residuals": 12570,
+  "data_provenance": 28,
   "ingestion_conflicts": 0
  },
  "json_exports": {

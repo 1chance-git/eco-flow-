@@ -143,10 +143,10 @@ def build_balance_sheets(date: str, *, tga: Optional[float], walcl: Optional[flo
     # Households & nonfinancial firms (separate subledgers via instrument names)
     hnf.add("nonfinancial_corporate_debt", "liability", corporate_debt, "FRED:BCNSDODNS",
             note="subledger: nonfinancial_firms")
-    hnf.add("household_credit_market_debt", "liability", household_debt, "FRED:CMDEBT",
+    hnf.add("household_debt", "liability", household_debt, "FRED:CMDEBT",
             note="subledger: households")
     for inst, amt, src in (("nonfinancial_corporate_debt", corporate_debt, "FRED:BCNSDODNS"),
-                           ("household_credit_market_debt", household_debt, "FRED:CMDEBT")):
+                           ("household_debt", household_debt, "FRED:CMDEBT")):
         if amt is not None:
             unalloc.add(inst, "asset", amt, src, status=QualityStatus.UNALLOCATED.value)
     if not hnf.missing_inputs:

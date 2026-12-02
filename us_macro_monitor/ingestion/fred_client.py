@@ -44,8 +44,13 @@ FRED_CATALOG: dict[str, FredSeriesSpec] = {s.series_id: s for s in [
     FredSeriesSpec("DGS2", "2-year Treasury yield", "daily", "percent", SeriesKind.RATE, "NA"),
     FredSeriesSpec("TOTBKCR", "Commercial bank credit", "weekly", "billions_usd", SeriesKind.STOCK, "SA",
                    note="Total credit stock, not weekly new lending"),
-    FredSeriesSpec("CMDEBT", "Credit market debt (households & nonprofits)", "quarterly", "millions_usd",
-                   SeriesKind.STOCK, "SA", note="Do not sum with BCNSDODNS without sector overlap checks"),
+    FredSeriesSpec("CMDEBT", "household_debt: Households & Nonprofit Organizations; debt securities and loans",
+                   "quarterly", "millions_usd", SeriesKind.STOCK, "SA",
+                   note="HOUSEHOLD & nonprofit debt only (Z.1 LA154104005) -- NOT total credit market debt"),
+    FredSeriesSpec("TCMDO", "economy_wide_debt: All Sectors; debt securities and loans (total credit market "
+                   "debt owed)", "quarterly", "millions_usd", SeriesKind.STOCK, "NSA",
+                   note="All sectors incl. financial (intermediation is double-counted) and foreign borrowers "
+                        "in US markets; never summed with sector series"),
     FredSeriesSpec("BCNSDODNS", "Nonfinancial corporate debt", "quarterly", "millions_usd", SeriesKind.STOCK, "SA"),
     FredSeriesSpec("CPIAUCSL", "CPI-U all items", "monthly", "index", SeriesKind.PRICE, "SA"),
     FredSeriesSpec("PCEPI", "PCE price index", "monthly", "index", SeriesKind.PRICE, "SA"),

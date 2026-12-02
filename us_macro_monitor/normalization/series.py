@@ -56,6 +56,21 @@ class Series:
                 best = (pd_, v)
         return best
 
+    def last_period_end_on_or_before(self, asof: date) -> tuple[Optional[date], Optional[date], Optional[float]]:
+        """Latest valid observation whose PERIOD END is <= ``asof``:
+        (observation_date, period_end_date, value). Selecting on the period end (not the
+        stamped period start) prevents look-ahead: a 2026Q2 level stamped 2026-04-01 is
+        not available to a 2026-05-15 snapshot."""
+        from .observation_dates import period_end_date
+        best: tuple[Optional[date], Optional[date], Optional[float]] = (None, None, None)
+        for pd_, v in self.points:
+            pe = period_end_date(pd_, self.frequency)
+            if pe > asof:
+                break
+            if v is not None:
+                best = (pd_, pe, v)
+        return best
+
     def derive(self, series_id: str, points: Iterable[tuple[date, Optional[float]]], **changes) -> "Series":
         return replace(self, series_id=series_id, points=list(points),
                        provenance=self.provenance + [self.series_id], **changes)

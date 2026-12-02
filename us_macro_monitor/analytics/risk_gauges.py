@@ -122,8 +122,12 @@ def inflation_heat(cpi: Optional[Series], pce: Optional[Series], m2: Optional[Se
 
 # ---- 4.2 Debt-service burden --------------------------------------------------
 def debt_service_burden(federal_interest_burden: Optional[Series], interest_ann_q: Optional[Series],
-                        gdp: Optional[Series], cmdebt: Optional[Series], bcnsdodns: Optional[Series] = None,
-                        tdsp: Optional[Series] = None) -> list[RiskGauge]:
+                        gdp: Optional[Series], economy_wide_debt: Optional[Series],
+                        bcnsdodns: Optional[Series] = None, tdsp: Optional[Series] = None,
+                        household_debt: Optional[Series] = None) -> list[RiskGauge]:
+    """Leverage component = ECONOMY-WIDE debt (FRED TCMDO, all sectors) / GDP.
+    Household (CMDEBT) and nonfinancial-corporate (BCNSDODNS) debt/GDP are explanatory
+    sub-gauges only -- CMDEBT is household & nonprofit debt, not total credit market debt."""
     def pct_of_gdp(num: Optional[Series], sid: str) -> Optional[Series]:
         if num is None or gdp is None:
             return None
@@ -132,18 +136,20 @@ def debt_service_burden(federal_interest_burden: Optional[Series], interest_ann_
     # InterestToGDP compares NSA cash interest (annualized-equivalent) with SAAR GDP;
     # both are annual-rate $T. Documented SA/NSA mix (interest has little seasonality).
     interest_to_gdp = pct_of_gdp(interest_ann_q, "InterestToGDP")
-    debt_to_gdp = pct_of_gdp(cmdebt, "DebtToGDP")
+    debt_to_gdp = pct_of_gdp(economy_wide_debt, "EconomyWideDebtToGDP")
     corp_to_gdp = pct_of_gdp(bcnsdodns, "CorporateDebtToGDP")
+    hh_to_gdp = pct_of_gdp(household_debt, "HouseholdDebtToGDP")
     comps = [
         Component("FederalInterestBurden", federal_interest_burden, 0.50,
                   required_inputs=("MTS_INTEREST_GROSS", "MTS_RECEIPTS")),
         Component("InterestToGDP", interest_to_gdp, 0.30, required_inputs=("MTS_INTEREST_GROSS", "GDP")),
-        Component("DebtToGDP", debt_to_gdp, 0.20, required_inputs=("CMDEBT", "GDP")),
+        Component("EconomyWideDebtToGDP", debt_to_gdp, 0.20, required_inputs=("TCMDO", "GDP")),
     ]
-    expl = {"CorporateDebtToGDP_subgauge": corp_to_gdp, "TDSP_household_subgauge": tdsp,
+    expl = {"CorporateDebtToGDP_subgauge": corp_to_gdp, "HouseholdDebtToGDP_subgauge": hh_to_gdp,
+            "TDSP_household_subgauge": tdsp,
             "FederalInterestBurden_series": federal_interest_burden}
     have = {n for n, v in (("MTS_INTEREST_GROSS", interest_ann_q), ("MTS_RECEIPTS", federal_interest_burden),
-                           ("GDP", gdp), ("CMDEBT", cmdebt)) if v is not None}
+                           ("GDP", gdp), ("TCMDO", economy_wide_debt)) if v is not None}
     return composite_gauge("debt_service_burden", comps, Frequency.QUARTERLY, expl, available=have)
 
 
@@ -192,7 +198,8 @@ def yield_liquidity_stress(dgs10: Optional[Series], dgs2: Optional[Series], walc
 def speculative_vs_productive(bcnsdodns: Optional[Series], structures: Optional[Series],
                               equipment: Optional[Series], ipp: Optional[Series], gdp: Optional[Series],
                               profits_after_tax: Optional[Series], undistributed: Optional[Series],
-                              cmdebt: Optional[Series] = None) -> list[RiskGauge]:
+                              household_debt: Optional[Series] = None,
+                              economy_wide_debt: Optional[Series] = None) -> list[RiskGauge]:
     """Three indicators exposed SEPARATELY; no arbitrary composite score."""
     L = stdz.LOOKBACK[Frequency.QUARTERLY]
     missing: list[str] = []
@@ -230,7 +237,11 @@ def speculative_vs_productive(bcnsdodns: Optional[Series], structures: Optional[
                        "classification": stdz.classify_percentile(p.get(d))}
     comps["labels"] = {"SPPI_leverage_vs_investment_proxy":
                        "Leverage-vs-productive-investment PROXY; not a direct measure of speculation"}
-    comps["CMDEBT_context"] = None if cmdebt is None else cmdebt.points[-1][1]
+    comps["leverage_context_trillions_usd"] = {
+        name: (None if s is None else {"date": s.points[-1][0].isoformat(), "value": s.points[-1][1]})
+        for name, s in (("household_debt (CMDEBT)", household_debt),
+                        ("nonfinancial_corporate_debt (BCNSDODNS)", bcnsdodns),
+                        ("economy_wide_debt (TCMDO)", economy_wide_debt))}
     status = QualityStatus.AWAITING_DATA.value if missing else QualityStatus.VALIDATED.value
     return [RiskGauge("speculative_vs_productive_capital", (latest_date or date.today()).isoformat(), None, None,
                       "component_view" if not missing else QualityStatus.AWAITING_DATA.value, "unknown", comps,

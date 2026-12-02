@@ -19,7 +19,7 @@ from us_macro_monitor.normalization.units import UnitError
 # ---- FRED -------------------------------------------------------------------
 def test_fred_catalog_covers_required_series():
     required = {"GDP", "M2SL", "M2V", "WALCL", "FEDFUNDS", "DGS10", "DGS2", "TOTBKCR", "CMDEBT", "BCNSDODNS",
-                "CPIAUCSL", "PCEPI"}
+                "TCMDO", "CPIAUCSL", "PCEPI"}
     assert required <= {k for k, v in FRED_CATALOG.items() if v.required}
     assert FRED_CATALOG["GDP"].annualized and FRED_CATALOG["GDP"].seasonal_adjustment == "SAAR"
 
@@ -62,6 +62,8 @@ def test_fred_catalog_units_match_live_metadata_labels():
     assert FRED_CATALOG["WRESBAL"].native_unit == "millions_usd"
     assert FRED_CATALOG["CMDEBT"].native_unit == "millions_usd"
     assert FRED_CATALOG["BCNSDODNS"].native_unit == "millions_usd"
+    assert FRED_CATALOG["TCMDO"].native_unit == "millions_usd"
+    assert FRED_CATALOG["CMDEBT"].description.startswith("household_debt")
     assert unit_from_fred_label("Billions of US Dollars") == "billions_usd"
     assert unit_from_fred_label("Millions of U.S. Dollars") == "millions_usd"
     assert unit_from_fred_label("Index 1982-1984=100") == "index"
@@ -191,16 +193,19 @@ def test_bea_ambiguous_line_raises():
         resolve_line(spec, TableLines("T10105", [("1", "Something else")], "t"), "x")
 
 
-def test_bea_t11200_duplicate_dividends_resolve_to_after_tax_basis():
-    # Live T11200 repeats 'Net dividends' (16, 46) under two after-tax bases. Priority-ordered
-    # anchors must keep after-tax, dividends and undistributed on the SAME basis block.
+def test_bea_t11200_resolves_to_economic_basis_block():
+    # Live T11200 repeats 'Corporate profits with IVA and CCAdj' (13, 41) and 'Net dividends'
+    # (16, 46) across the economic and book blocks. All four profit keys must resolve to the
+    # ECONOMIC basis block (13-17), never mixing bases.
     lines = [(ln, d) for ln, d, _ in BEA_LAYOUT["T11200"]]
     tl = TableLines("T11200", lines, "test")
-    got = {s.key: resolve_line(s, tl, "x").line_number for s in SEMANTIC_LINES if s.table == "T11200"}
-    assert got["corporate_profits_pretax"] == "43"
-    assert got["corporate_profits_aftertax"] == "45"
-    assert got["corporate_dividends_paid"] == "46"
-    assert got["undistributed_profits"] == "47"
+    got = {s.key: resolve_line(s, tl, "x") for s in SEMANTIC_LINES if s.table == "T11200"}
+    assert {k: r.line_number for k, r in got.items()} == {
+        "corporate_profits_pretax": "13", "corporate_profits_aftertax": "15",
+        "corporate_dividends_paid": "16", "undistributed_profits": "17"}
+    assert got["corporate_profits_aftertax"].description == "Profits after tax with IVA and CCAdj"
+    assert got["undistributed_profits"].description == "Undistributed profits with IVA and CCAdj"
+    assert all("without" not in r.description for r in got.values())
 
 
 def test_bea_layout_has_rd_inside_ipp():

@@ -79,12 +79,19 @@ def test_dsb_components_and_gdp_matching():
                  kind=SeriesKind.FLOW, annualized=True)
     gdp = series("GDP", [20 + 0.2 * i for i in range(q)], freq=Frequency.QUARTERLY, unit="trillions_usd",
                  kind=SeriesKind.FLOW, annualized=True)
-    cm = series("CMDEBT", [15 + 0.1 * i + math.sin(i) for i in range(q)], freq=Frequency.QUARTERLY,
+    tc = series("TCMDO", [60 + 0.3 * i + math.sin(i) for i in range(q)], freq=Frequency.QUARTERLY,
                 unit="trillions_usd", kind=SeriesKind.STOCK)
-    out = rg.debt_service_burden(fib, ian, gdp, cm)
+    hh = series("CMDEBT", [15 + 0.1 * i for i in range(q)], freq=Frequency.QUARTERLY,
+                unit="trillions_usd", kind=SeriesKind.STOCK)
+    out = rg.debt_service_burden(fib, ian, gdp, tc, household_debt=hh)
     last = out[-1]
     assert last.score is not None and last.lookback == 40
-    assert last.components["DebtToGDP"]["value"] == pytest.approx(cm.points[-1][1] / gdp.points[-1][1] * 100)
+    # weighted leverage component is ECONOMY-WIDE debt; household debt is explanatory only
+    assert last.components["EconomyWideDebtToGDP"]["value"] == pytest.approx(
+        tc.points[-1][1] / gdp.points[-1][1] * 100)
+    assert "DebtToGDP" not in last.components
+    # without TCMDO the composite is not scored (no silent fallback to household debt)
+    assert rg.debt_service_burden(fib, ian, gdp, None, household_debt=hh)[-1].score is None
 
 
 def test_sppi_proxy_and_dpr_null():
