@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import exports, refresh
+from . import company, exports, refresh
 from . import services as svc
 from .db import DataUnavailable, db_signature, open_store
 from .schemas import (BalanceSheetsResponse, FlowsResponse, GaugesResponse, OverviewResponse,
@@ -38,6 +38,8 @@ app = FastAPI(
 _cors = [o.strip() for o in os.environ.get("MACRO_RADAR_CORS", "*").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=_cors, allow_methods=["GET"], allow_headers=["*"],
                    allow_credentials=False, max_age=600)
+
+app.include_router(company.router)
 
 _CACHE: "OrderedDict[tuple, Any]" = OrderedDict()
 _CACHE_MAX = 64

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { SNAPSHOT } from "@/lib/snapshot";
 import type { Reconciliation, SnapshotKey } from "@/lib/types";
@@ -13,11 +13,12 @@ const SOURCES: { key: string; label: string }[] = [
   { key: "BEA", label: "BEA" },
 ];
 
-export function TelemetryHeader({ recon, snapshot, onSnapshot, snapshots }: {
+export function TelemetryHeader({ recon, snapshot, onSnapshot, snapshots, nav }: {
   recon: Reconciliation | null;
   snapshot: SnapshotKey;
   onSnapshot: (s: SnapshotKey) => void;
   snapshots: Record<SnapshotKey, string | null> | null;
+  nav?: ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -44,6 +45,8 @@ export function TelemetryHeader({ recon, snapshot, onSnapshot, snapshots }: {
             </p>
           </div>
         </div>
+
+        {nav}
 
         <ul className="flex items-center gap-2.5" aria-label="Data source status">
           {SOURCES.map((s) => {

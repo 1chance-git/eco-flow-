@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { coverageLabel, fmtPct, fmtSide, fmtT, humanize, isNum, sectorLabel, shortDate } from "@/lib/format";
-import { buildEdges, CHANNELS, type Edge, type Layout, type NodeId, placeEdges, STOCK_COLORS, TALL, WIDE } from "@/lib/radar";
+import { badgeText, buildEdges, CHANNELS, type Edge, type Layout, type NodeId, placeEdges, STOCK_COLORS, TALL, WIDE } from "@/lib/radar";
 import type { BalanceSheets, Flows, Gauges, Overview, SectorSheet } from "@/lib/types";
 import { useMedia } from "@/lib/useMedia";
 
@@ -203,7 +203,7 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
   const [sel, setSel] = useState<Sel>(null);
   const close = useCallback(() => setSel(null), []);
   const edges = useMemo(() => (flows ? buildEdges(flows, showStock) : []), [flows, showStock]);
-  const placed = useMemo(() => placeEdges(edges, L), [edges, L]);
+  const placed = useMemo(() => placeEdges(edges, L, badgeText), [edges, L]);
   const views = useMemo(() => (flows ? nodeViews(sheets, flows, overview, gauges) : null), [sheets, flows, overview, gauges]);
   const selNode = sel?.type === "node" ? sel.id : null;
   const selEdge = sel?.type === "edge" ? sel.edge.key : null;

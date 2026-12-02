@@ -10,6 +10,7 @@ ROOT="$PWD"
 DEV=0; [[ "${1:-}" == "--dev" ]] && DEV=1
 
 python -c "import fastapi, uvicorn, httpx, requests" 2>/dev/null || python -m pip install -q -r requirements.txt
+python -c "import yfinance" 2>/dev/null || python -m pip install -q -r requirements-market.txt || echo "WARN: yfinance unavailable -- company radar market quotes will show Not measured" >&2
 
 LIVE_DB="data/us_macro_monitor.sqlite"
 DB="${MACRO_RADAR_DB:-$LIVE_DB}"

@@ -4,6 +4,8 @@
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_API_TOKEN  token with Account > Cloudflare Pages: Edit
 #   FRED_API_KEY, BEA_API_KEY
+#   SEC_USER_AGENT        "Your Name your@email" -- SEC's required contact for the company radar's
+#                         EDGAR proxy (functions/sec); copied into the Pages project's encrypted env
 # Scheduled runs only fire from the default branch (main); pushes to the listed branches deploy too.
 name: Deploy macro radar
 
@@ -51,7 +53,22 @@ jobs:
       - name: Show data sources for this build
         run: python -c "import json;r=json.load(open('reports/live/block01_report.json'));print('sources:',r['sources']);print('errors:',r['errors'])"
 
-      - name: Deploy to Cloudflare Pages
+      - name: Sync SEC_USER_AGENT into the Pages project (company radar EDGAR proxy)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          if [ -z "$SEC_USER_AGENT" ]; then
+            echo "::warning::SEC_USER_AGENT secret not set -- company radar ticker search will fail (SEC requires a declared contact)"; exit 0
+          fi
+          body=$(jq -n --arg ua "$SEC_USER_AGENT" '{deployment_configs: {production: {env_vars: {SEC_USER_AGENT: {type: "secret_text", value: $ua}}}, preview: {env_vars: {SEC_USER_AGENT: {type: "secret_text", value: $ua}}}}}')
+          code=$(curl -s -o cf.json -w '%{http_code}' -X PATCH \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT" --data "$body")
+          if [ "$code" = 200 ]; then echo "SEC_USER_AGENT set on $PAGES_PROJECT"; else echo "::warning::Could not set SEC_USER_AGENT (HTTP $code)"; jq -c '.errors' cf.json || true; fi
+          rm -f cf.json
+
+      - name: Deploy to Cloudflare Pages (static site + functions/)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WRANGLER_SEND_METRICS: "false"

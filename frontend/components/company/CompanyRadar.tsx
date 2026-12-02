@@ -1,0 +1,529 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { Sparkline } from "@/components/Sparkline";
+import { InspectorSheet } from "@/components/InspectorSheet";
+import { KV, Loading } from "@/components/ui";
+import {
+  type Check, checksOf, type CompanyModel, CONCEPTS, type ConceptId, filingUrl, type Flows, flowsOf, fmtUsd, gaugesOf, type Measure,
+  type MicroGauge, searchTickers, type Spoke, spokesOf,
+} from "@/lib/company";
+import { MARKET_AVAILABLE, type MarketQuote, useCompany, useMarket, useTickers } from "@/lib/companyApi";
+import { useMedia } from "@/lib/useMedia";
+
+import { C_TALL, C_WIDE, CompanyGraph, type CSel } from "./CompanyGraph";
+
+const QUICK = ["AAPL", "MSFT", "NVDA", "JPM", "XOM", "MCD"];
+
+export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: string | null) => void }) {
+  const company = useCompany(ticker);
+  const market = useMarket(company.model ? ticker : null);
+  const [yearIdx, setYearIdx] = useState<number | null>(null);
+  useEffect(() => setYearIdx(null), [ticker]);
+  const model = company.model;
+  const usable = model && !model.unsupported && model.years.length > 0;
+
+  return (
+    <div className="space-y-5">
+      <SearchBar ticker={ticker} onTicker={onTicker} />
+      {!ticker && <Intro onTicker={onTicker} />}
+      {company.loading && (
+        <div className="glass rounded-3xl p-6">
+          <Loading label={`Fetching ${ticker} XBRL company facts from SEC EDGAR`} />
+        </div>
+      )}
+      {company.error && <Problem title={`Could not load ${ticker}`} detail={company.error} />}
+      {model?.unsupported && <Problem title={model.name} detail={model.unsupported} />}
+      {usable && <CompanyBody model={model} yearIdx={yearIdx ?? model.years.length - 1} onYear={setYearIdx} market={market} />}
+    </div>
+  );
+}
+
+function Problem({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="glass rounded-3xl border-rose-900/60 p-5">
+      <div className="text-[14px] font-semibold text-slate-100">{title}</div>
+      <p className="mt-1 font-mono text-[11.5px] text-rose-300 [overflow-wrap:anywhere]">{detail}</p>
+    </div>
+  );
+}
+
+function Intro({ onTicker }: { onTicker: (t: string) => void }) {
+  return (
+    <section className="glass rounded-3xl p-5 sm:p-6">
+      <h2 className="eyebrow text-violet-300/90">Company micro-radar</h2>
+      <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-slate-300">
+        Search any US-listed SEC filer. The radar puts the company at the hub and draws where its money came from and went in each fiscal year:
+        customers, suppliers and operations, government, lenders, shareholders and capital assets. Every figure is read from the company&apos;s 10-K
+        filings (SEC EDGAR XBRL), with the source tag and filing linked; anything a company does not report is shown as Not reported, never estimated.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {QUICK.map((t) => (
+          <button key={t} type="button" onClick={() => onTicker(t)}
+            className="rounded-full border border-line px-3 py-1 font-mono text-[11px] text-slate-300 hover:border-violet-400/60 hover:text-violet-200">
+            {t}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SearchBar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: string | null) => void }) {
+  const tickers = useTickers();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const wrap = useRef<HTMLDivElement>(null);
+  const results = useMemo(() => (tickers.data ? searchTickers(tickers.data, q) : []), [tickers.data, q]);
+  useEffect(() => setHi(0), [q]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  const choose = (t: string) => {
+    onTicker(t);
+    setQ("");
+    setOpen(false);
+  };
+  return (
+    <div ref={wrap} className="relative">
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const pick = results[hi]?.ticker ?? q.trim().toUpperCase();
+          if (pick) choose(pick);
+        }}
+        className="glass flex items-center gap-2 rounded-full px-4 py-2"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-violet-300" aria-hidden>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setHi((h) => Math.min(results.length - 1, h + 1));
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setHi((h) => Math.max(0, h - 1));
+            }
+            if (e.key === "Escape") setOpen(false);
+          }}
+          placeholder={ticker ? `Showing ${ticker} · search another ticker or company` : "Search ticker or company (e.g. AAPL, Costco)"}
+          aria-label="Search ticker or company name"
+          role="combobox"
+          aria-expanded={open && results.length > 0}
+          aria-controls="ticker-results"
+          aria-autocomplete="list"
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 bg-transparent font-mono text-[14px] text-slate-100 placeholder:text-slate-500 focus:outline-none"
+        />
+        {tickers.error && <span className="shrink-0 font-mono text-[10px] text-rose-300" title={tickers.error}>ticker list unavailable</span>}
+        <button type="submit" className="shrink-0 rounded-full bg-violet-400 px-3 py-1 font-mono text-[11px] font-semibold text-ink">Go</button>
+      </form>
+      {open && results.length > 0 && (
+        <ul id="ticker-results" role="listbox" className="glass absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-2xl p-1" style={{ background: "rgba(10,16,30,0.97)" }}>
+          {results.map((r, i) => (
+            <li key={r.ticker} role="option" aria-selected={i === hi}>
+              <button type="button" onMouseEnter={() => setHi(i)} onClick={() => choose(r.ticker)}
+                className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-2 text-left ${i === hi ? "bg-white/[0.06]" : ""}`}>
+                <span className="w-16 shrink-0 font-mono text-[12px] font-semibold text-violet-200">{r.ticker}</span>
+                <span className="min-w-0 truncate text-[12px] text-slate-300">{r.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------
+function CompanyBody({ model, yearIdx, onYear, market }: {
+  model: CompanyModel;
+  yearIdx: number;
+  onYear: (i: number) => void;
+  market: { data: MarketQuote | null; error: string | null };
+}) {
+  const wide = useMedia("(min-width: 768px)", true);
+  const year = model.years[yearIdx];
+  const flows = useMemo(() => flowsOf(year), [year]);
+  const spokes = useMemo(() => spokesOf(flows), [flows]);
+  const checks = useMemo(() => checksOf(year, flows), [year, flows]);
+  const gauges = useMemo(() => gaugesOf(model), [model]);
+  const history = useMemo(() => model.years.map((y) => ({ y, f: flowsOf(y) })), [model]);
+  const [sel, setSel] = useState<CSel>(null);
+  const close = useCallback(() => setSel(null), []);
+  const latest = yearIdx === model.years.length - 1;
+  const recent = model.years.slice(-8);
+  const offset = model.years.length - recent.length;
+
+  return (
+    <>
+      <section aria-label={`${model.name} money-flow radar`} className="glass relative overflow-hidden rounded-3xl">
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="eyebrow text-violet-300/90">Company money-flow radar</h2>
+            <p className="mt-0.5 text-[12px] text-slate-400">
+              {model.name} · CIK {model.cik} · fiscal year ended {year.end} · USD per year, from 10-K filings
+            </p>
+          </div>
+          <div role="radiogroup" aria-label="Fiscal year" className="flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-panel/80 p-0.5">
+            {recent.map((y, i) => (
+              <button key={y.end} type="button" role="radio" aria-checked={offset + i === yearIdx} onClick={() => onYear(offset + i)}
+                className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
+                  offset + i === yearIdx ? "bg-violet-400 text-ink" : "text-slate-400 hover:text-slate-100"
+                }`}>
+                {y.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <MarketStrip market={market} flows={flows} latest={latest} fy={year.label} />
+        <div className="px-1 pb-2 sm:px-3">
+          <CompanyGraph L={wide ? C_WIDE : C_TALL} spokes={spokes} flows={flows} name={model.name} ticker={model.ticker} fy={year.label} sel={sel} onSelect={setSel} />
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-3 pb-2 pt-1 text-[11px] text-slate-400 sm:px-4">
+            {spokes.map((s) => (
+              <span key={s.id} className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-4 rounded-full" style={{ background: s.color }} />
+                {s.title}
+              </span>
+            ))}
+            <span className="w-full text-[10.5px] text-slate-500">
+              Width and particle speed scale with √(USD/yr). REPORTED = a single 10-K value; DERIVED (*) = arithmetic on reported values, shown in the inspector;
+              dashed grey = Not reported. Tap any node or pipe to inspect sources.
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <MicroGauges gauges={gauges} />
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <Checks checks={checks} fy={year.label} />
+        <Statements model={model} history={history} yearIdx={yearIdx} />
+      </div>
+
+      <footer className="border-t border-line pt-4 font-mono text-[10.5px] leading-relaxed text-slate-500">
+        Source: SEC EDGAR XBRL company facts (10-K, latest filing per period, so restatements replace originals) · tags fall back through an ordered us-gaap list
+        year by year · nothing is imputed · {MARKET_AVAILABLE ? "market quote: Yahoo Finance via yfinance (unofficial, personal use)" : "no market prices on the public site"} ·
+        not investment advice, no forecasts.
+      </footer>
+
+      <InspectorSheet
+        open={!!sel}
+        onClose={close}
+        title={sel ? (sel.type === "node" && sel.id === "company" ? model.name : spokes.find((s) => s.id === sel.id)?.title) : ""}
+        subtitle={`${year.label} · fiscal year ended ${year.end}`}
+      >
+        {sel && sel.id === "company" && <HubDetail model={model} yearIdx={yearIdx} flows={flows} checks={checks} />}
+        {sel && sel.id !== "company" && (
+          <SpokeDetail model={model} spoke={spokes.find((s) => s.id === sel.id)!} revenue={flows.revenue.value} history={history.map(({ y, f }) => ({ label: y.label, end: y.end, m: spokesOf(f).find((s) => s.id === sel.id)!.measure }))} />
+        )}
+      </InspectorSheet>
+    </>
+  );
+}
+
+function MarketStrip({ market, flows, latest, fy }: { market: { data: MarketQuote | null; error: string | null }; flows: Flows; latest: boolean; fy: string }) {
+  const q = market.data;
+  const cap = q?.market_cap ?? null;
+  const ni = flows.netIncome.value;
+  const fcf = flows.fcf.value;
+  const pe = cap && ni && ni > 0 ? cap / ni : null;
+  const fcfY = cap && fcf !== null ? (fcf / cap) * 100 : null;
+  const cell = (k: string, v: string, title?: string) => (
+    <div className="min-w-0" title={title}>
+      <div className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-slate-500">{k}</div>
+      <div className="truncate font-mono text-[14px] font-semibold text-slate-100">{v}</div>
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-white/[0.015] px-4 py-2.5 sm:px-5">
+      {!MARKET_AVAILABLE ? (
+        <span className="font-mono text-[10.5px] text-slate-500">Market price · Not measured on the public site (SEC filings carry no prices; run ./start.sh locally for an unofficial quote)</span>
+      ) : market.error ? (
+        <span className="font-mono text-[10.5px] text-slate-500" title={market.error}>Market price · Not measured ({market.error})</span>
+      ) : !q ? (
+        <Loading label="Loading unofficial market quote" />
+      ) : (
+        <>
+          {cell("Last close", q.price !== null ? `${q.currency === "USD" || !q.currency ? "$" : q.currency + " "}${q.price.toFixed(2)}` : "Not measured", `as of ${q.price_date}`)}
+          {cell("Market cap", fmtUsd(cap))}
+          {cell(`Mkt cap ÷ ${fy} net income`, pe ? `${pe.toFixed(1)}×` : "n/m", latest ? undefined : "Today's market cap against an older fiscal year")}
+          {cell(`${fy} FCF ÷ mkt cap`, fcfY !== null ? `${fcfY.toFixed(1)}%` : "n/m")}
+          <span className="ml-auto rounded-full border border-amber-500/50 px-2 py-0.5 font-mono text-[9.5px] tracking-wider text-amber-300" title={q.source}>
+            UNOFFICIAL · YAHOO {q.price_date}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---- gauges ------------------------------------------------------------------------------------------
+function gaugeTone(g: MicroGauge): string {
+  if (g.percentile === null) return "#64748B";
+  if (g.higherIs === "neutral") return "#A78BFA";
+  const good = g.higherIs === "healthier" ? g.percentile : 100 - g.percentile;
+  return good >= 66 ? "#34D399" : good >= 33 ? "#F59E0B" : "#FB7185";
+}
+const fmtG = (g: MicroGauge, x: number | null) => (x === null ? "Not reported" : g.unit === "%" ? `${x.toFixed(0)}%` : `${x.toFixed(2)}×`);
+
+function MicroGauges({ gauges }: { gauges: MicroGauge[] }) {
+  return (
+    <section aria-label="Micro gauges" className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
+        <h2 className="eyebrow text-violet-300/90">Micro gauges · vs the company&apos;s own history</h2>
+        <span className="font-mono text-[10px] text-slate-500">Marker = where the latest fiscal year sits between this company&apos;s own lowest and highest year. No external thresholds.</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {gauges.map((g) => {
+          const tone = gaugeTone(g);
+          return (
+            <article key={g.id} className="glass min-w-0 rounded-2xl p-3.5" data-gauge={g.id}>
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-[12.5px] font-semibold text-slate-100">{g.title}</h3>
+                <span className="font-mono text-[9.5px] text-slate-500">{g.n} FY</span>
+              </div>
+              <p className="mt-0.5 min-h-[28px] text-[10.5px] leading-snug text-slate-400">{g.metric}</p>
+              <div className="mt-1 font-mono text-[22px] font-semibold" style={{ color: g.latest === null ? "#64748B" : tone }}>{fmtG(g, g.latest)}</div>
+              <Sparkline points={g.history.map((h) => ({ date: h.label, value: h.value }))} color={tone} height={30} label={g.title} />
+              <div className="mt-2">
+                <div className="relative h-1.5 rounded-full bg-gradient-to-r from-slate-700 via-slate-600 to-slate-500">
+                  {g.percentile !== null && (
+                    <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink" style={{ left: `${g.percentile}%`, background: tone }} />
+                  )}
+                </div>
+                <div className="mt-1 flex justify-between font-mono text-[9.5px] text-slate-500">
+                  <span>own low</span>
+                  <span>{g.percentile === null ? (g.n < 3 ? "needs 3+ years" : "latest not reported") : `${g.percentile.toFixed(0)}th pct`}</span>
+                  <span>own high</span>
+                </div>
+              </div>
+              <p className="mt-2 text-[10px] leading-snug text-slate-500">{g.note}</p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ---- checks + statements ---------------------------------------------------------------------------------
+const CHECK_STYLE: Record<Check["status"], [string, string]> = {
+  pass: ["PASS", "border-emerald-700/60 text-emerald-300 bg-emerald-950/40"],
+  gap: ["GAP", "border-amber-700/60 text-amber-300 bg-amber-950/30"],
+  not_checkable: ["NOT CHECKABLE", "border-slate-600 border-dashed text-slate-400 bg-white/5"],
+};
+
+function Checks({ checks, fy }: { checks: Check[]; fy: string }) {
+  return (
+    <section className="glass min-w-0 rounded-2xl" aria-label="Integrity checks">
+      <header className="border-b border-line px-4 py-3">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Integrity checks · {fy}</h2>
+        <p className="mt-0.5 text-xs text-slate-500">Accounting identities recomputed from the reported totals.</p>
+      </header>
+      <ul className="space-y-3 p-4">
+        {checks.map((c) => (
+          <li key={c.id} className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] text-slate-200">{c.label}</span>
+              <span className={`shrink-0 rounded-sm border px-1.5 py-px font-mono text-[10px] tracking-wider ${CHECK_STYLE[c.status][1]}`}>{CHECK_STYLE[c.status][0]}</span>
+            </div>
+            {c.status !== "not_checkable" && (
+              <div className="font-mono text-[11px] text-slate-400">
+                {fmtUsd(c.lhs, { signed: c.id === "cash" })} vs {fmtUsd(c.rhs, { signed: c.id === "cash" })}
+                {c.lhs !== null && c.rhs !== null && <span className="text-slate-500"> · diff {fmtUsd(c.lhs - c.rhs, { signed: true })}</span>}
+              </div>
+            )}
+            <p className="text-[10.5px] leading-snug text-slate-500">{c.detail}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const STATEMENT_ROWS: [string, (f: Flows, m: Record<ConceptId, Measure>) => Measure][] = [
+  ["Revenue", (f) => f.revenue],
+  ["Operating income", (_f, m) => m.operatingIncome],
+  ["Net income", (f) => f.netIncome],
+  ["Cash from operations", (f) => f.cfo],
+  ["Capital expenditures", (f) => f.capex],
+  ["Free cash flow*", (f) => f.fcf],
+  ["Dividends paid", (f) => f.dividends],
+  ["Share repurchases", (f) => f.buybacks],
+  ["Income taxes (to government)", (f) => f.government],
+  ["Interest (to lenders)", (f) => f.lenders],
+  ["Cash & equivalents", (_f, m) => m.cash],
+  ["Measured debt*", (f) => f.totalDebt],
+  ["Total assets", (_f, m) => m.assets],
+  ["Total equity", (_f, m) => m.equity],
+];
+
+function Statements({ model, history, yearIdx }: { model: CompanyModel; history: { y: CompanyModel["years"][number]; f: Flows }[]; yearIdx: number }) {
+  const cols = history.slice(-6);
+  const first = history.length - cols.length;
+  return (
+    <section className="glass min-w-0 rounded-2xl" aria-label="Reported statements">
+      <header className="border-b border-line px-4 py-3">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} fiscal years</h2>
+        <p className="mt-0.5 text-xs text-slate-500">Hover a value for its us-gaap tag and filing. — = not reported. * = derived.</p>
+      </header>
+      <div className="overflow-x-auto p-3">
+        <table className="w-full min-w-[560px] font-mono text-[11px]">
+          <thead>
+            <tr className="text-slate-500">
+              <th className="py-1 pr-2 text-left font-normal">USD</th>
+              {cols.map(({ y }, i) => (
+                <th key={y.end} className={`py-1 text-right font-normal ${first + i === yearIdx ? "text-violet-300" : ""}`}>{y.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {STATEMENT_ROWS.map(([label, get]) => (
+              <tr key={label} className="border-t border-line">
+                <td className="py-1 pr-2 text-slate-300">{label}</td>
+                {cols.map(({ y, f }, i) => {
+                  const m = get(f, y.m);
+                  const src = m.sources[0];
+                  return (
+                    <td key={y.end} className={`py-1 text-right tabular-nums ${first + i === yearIdx ? "bg-violet-400/[0.06]" : ""} ${m.value === null ? "text-slate-600" : m.value < 0 ? "text-rose-300" : "text-slate-200"}`}
+                      title={m.value === null ? `${m.label}: not reported${m.note ? " — " + m.note : ""}` : `${m.label} · ${m.sources.map((s) => s.tag).join(" + ")}${src ? ` · ${src.form} filed ${src.filed}` : ""}${m.note ? " · " + m.note : ""}`}>
+                      {m.value === null ? "—" : fmtUsd(m.value)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="px-4 pb-3 font-mono text-[10px] text-slate-500">CIK {model.cik} · {model.years.length} fiscal years available in XBRL</div>
+    </section>
+  );
+}
+
+// ---- inspector ------------------------------------------------------------------------------------------
+function Sources({ m, cik }: { m: Measure; cik: number }) {
+  if (!m.sources.length) return <p className="text-[11px] text-slate-500">No us-gaap tag reported for this period.</p>;
+  return (
+    <ul className="space-y-1.5">
+      {m.sources.map((s) => (
+        <li key={`${s.tag}-${s.accn}`} className="rounded-lg border border-line p-2 font-mono text-[10.5px]">
+          <div className="text-slate-200 [overflow-wrap:anywhere]">us-gaap:{s.tag}</div>
+          <div className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-slate-400">
+            <span>{fmtUsd(s.value)}</span>
+            <span>{s.start ? `${s.start} → ` : "at "}{s.end}</span>
+          </div>
+          <a href={filingUrl(cik, s.accn)} target="_blank" rel="noreferrer" className="mt-0.5 inline-block text-cyan-300 underline-offset-2 hover:underline">
+            {s.form} filed {s.filed} · {s.accn} ↗
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MeasureBlock({ m, cik, revenue }: { m: Measure; cik: number; revenue?: number | null }) {
+  return (
+    <div className="space-y-1.5">
+      <KV k={m.label} v={fmtUsd(m.value)} />
+      <KV k="Basis" v={m.basis.replace("_", " ")} />
+      {revenue && m.value !== null && revenue > 0 && <KV k="Share of revenue" v={`${((m.value / revenue) * 100).toFixed(1)}%`} />}
+      {m.note && <p className="text-[11px] leading-snug text-slate-400">{m.note}</p>}
+      <Sources m={m} cik={cik} />
+    </div>
+  );
+}
+
+function SpokeDetail({ model, spoke, revenue, history }: { model: CompanyModel; spoke: Spoke; revenue: number | null; history: { label: string; end: string; m: Measure }[] }) {
+  const parts = spoke.breakdown.filter((b) => b !== spoke.measure);
+  return (
+    <div className="space-y-4">
+      <p className="text-[11.5px] leading-relaxed text-slate-400">
+        {spoke.direction === "in" ? "Money in from" : "Money out to"} {spoke.title.toLowerCase()} during the fiscal year, as reported in the 10-K.
+      </p>
+      <MeasureBlock m={spoke.measure} cik={model.cik} revenue={spoke.id === "customers" ? null : revenue} />
+      {parts.length > 0 && (
+        <div className="space-y-3">
+          <div className="eyebrow">Components</div>
+          {parts.map((p) => (
+            <MeasureBlock key={p.label} m={p} cik={model.cik} />
+          ))}
+        </div>
+      )}
+      <div>
+        <div className="eyebrow mb-1">History</div>
+        <Sparkline points={history.map((h) => ({ date: h.label, value: h.m.value }))} color={spoke.color} height={42} label={spoke.title} zero />
+        <table className="mt-2 w-full font-mono text-[10.5px]">
+          <tbody>
+            {history.map((h) => (
+              <tr key={h.end} className="border-t border-line">
+                <td className="py-0.5 text-slate-400">{h.label}</td>
+                <td className="py-0.5 text-right text-slate-200">{h.m.value === null ? "Not reported" : fmtUsd(h.m.value)}</td>
+                <td className="py-0.5 pl-2 text-right text-slate-500">{h.m.basis === "derived" ? "derived" : h.m.sources[0]?.tag.slice(0, 26) ?? ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function HubDetail({ model, yearIdx, flows, checks }: { model: CompanyModel; yearIdx: number; flows: Flows; checks: Check[] }) {
+  const m = model.years[yearIdx].m;
+  const bs: [string, Measure][] = [
+    [CONCEPTS.assets.label, m.assets], [flows.liabilities.label, flows.liabilities], [CONCEPTS.equity.label, m.equity],
+    [CONCEPTS.cash.label, m.cash], ["Measured debt", flows.totalDebt],
+    [CONCEPTS.assetsCurrent.label, m.assetsCurrent], [CONCEPTS.liabilitiesCurrent.label, m.liabilitiesCurrent],
+  ];
+  const cf: Measure[] = [flows.cfo, m.cfi, m.cff, m.fxEffect, m.cashChange, flows.fcf, flows.netIncome, m.da];
+  return (
+    <div className="space-y-4">
+      <div>
+        <div className="eyebrow mb-1">Balance sheet at fiscal year end</div>
+        {bs.map(([k, x]) => (
+          <KV key={k} k={k} v={<span title={x.sources.map((s) => s.tag).join(" + ")}>{fmtUsd(x.value)}{x.basis === "derived" ? "*" : ""}</span>} />
+        ))}
+      </div>
+      <div>
+        <div className="eyebrow mb-1">Cash flow</div>
+        {cf.map((x) => (
+          <KV key={x.label} k={x.label} v={<span title={x.sources.map((s) => s.tag).join(" + ")}>{fmtUsd(x.value, { signed: true })}{x.basis === "derived" ? "*" : ""}</span>} />
+        ))}
+      </div>
+      <div>
+        <div className="eyebrow mb-1">Integrity</div>
+        {checks.map((c) => (
+          <KV key={c.id} k={c.label} v={CHECK_STYLE[c.status][0]} />
+        ))}
+      </div>
+      <div className="space-y-3">
+        <div className="eyebrow">Sources</div>
+        {[flows.cfo, m.assets, flows.liabilities, m.equity].map((x) => (
+          <div key={x.label}>
+            <div className="mb-1 text-[11px] text-slate-300">{x.label}</div>
+            <Sources m={x} cik={model.cik} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

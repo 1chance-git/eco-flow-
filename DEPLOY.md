@@ -26,6 +26,27 @@ GitHub repo → **Settings** → **Secrets and variables** → **Actions** → *
 Each run: pipeline (`--mode live`) → `frontend/snapshot/build.sh` (standalone) → `wrangler pages deploy dist`.
 The run log prints which sources connected; a failed source shows as Awaiting Data on the site, never as invented numbers.
 
+## Company micro-radar (`#/company/TICKER`)
+
+The Company view reads each company's 10-K figures from SEC EDGAR XBRL. On the public site the browser
+calls a small Cloudflare Pages Function (`functions/sec/[[path]].js`, deployed with the static files) that
+passes through exactly two SEC resources: the ticker list and `companyfacts/CIK##########.json`. It does no
+computation; parsing happens in the browser (`frontend/lib/company.ts`).
+
+SEC requires automated clients to declare a contact. Add one repository secret:
+
+| Secret | Value |
+|---|---|
+| `SEC_USER_AGENT` | `Your Name your@email.com` (any contact you are happy to send to SEC) |
+
+The deploy workflow copies it into the Pages project's encrypted environment variables before each
+deploy. Without it SEC refuses the ticker list (HTTP 403) and the search box shows "ticker list unavailable".
+
+Market prices are **not** on the public site (SEC filings carry none, and Yahoo data may not be
+redistributed). Locally, `./start.sh` installs `requirements-market.txt` (yfinance) and the Company view
+shows an unofficial quote, market cap and two valuation ratios, labelled UNOFFICIAL · YAHOO. For local SEC
+calls, export `SEC_USER_AGENT` in your shell before `./start.sh`.
+
 ## Optional: keep it private
 
 `*.pages.dev` sites are public by default (the page sets `noindex`, so search engines skip it).

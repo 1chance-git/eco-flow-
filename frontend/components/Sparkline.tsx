@@ -3,13 +3,13 @@ import type { TSPoint } from "@/lib/types";
 
 /** Tiny area sparkline from persisted points (nulls skipped, never filled). */
 export function Sparkline({ points, color, height = 34, zero = false, label }: {
-  points: TSPoint[] | undefined;
+  points: Pick<TSPoint, "date" | "value">[] | undefined;
   color: string;
   height?: number;
   zero?: boolean;
   label: string;
 }) {
-  const pts = (points ?? []).filter((p) => isNum(p.value)) as (TSPoint & { value: number })[];
+  const pts = (points ?? []).filter((p) => isNum(p.value)) as { date: string; value: number }[];
   if (pts.length < 2) return <div style={{ height }} className="font-mono text-[10px] text-slate-600">no history</div>;
   const step = Math.max(1, Math.ceil(pts.length / 140));
   const s = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);

@@ -75,11 +75,19 @@ export function buildEdges(flows: Flows, showStock: boolean): Edge[] {
 }
 
 // ---- layouts ----------------------------------------------------------------------------------------
-export interface Layout {
+/** Anything the layout engine can route: the macro channels and the company radar both use it. */
+export interface GraphEdge {
+  key: string;
+  from: string;
+  to: string;
+  value: number;
+}
+
+export interface Layout<K extends string = NodeId> {
   name: "wide" | "tall";
   w: number;
   h: number;
-  node: Record<NodeId, { x: number; y: number; w: number; h: number }>;
+  node: Record<K, { x: number; y: number; w: number; h: number }>;
   pipeScale: number;
   badgeH: number;
   badgeFont: number;
@@ -142,8 +150,8 @@ function exitPoint(n: { x: number; y: number; w: number; h: number }, toward: Pt
   return { x: n.x + dx * t + (dx / len) * gap, y: n.y + dy * t + (dy / len) * gap };
 }
 
-export interface PlacedEdge {
-  edge: Edge;
+export interface PlacedEdge<E extends GraphEdge = Edge> {
+  edge: E;
   d: string;
   width: number;
   duration: number;
@@ -156,10 +164,10 @@ export function badgeText(e: Edge): string {
   return e.kind === "stock" ? `Δ ${s}/yr` : `${s}/yr`;
 }
 
-export function placeEdges(edges: Edge[], L: Layout): PlacedEdge[] {
+export function placeEdges<E extends GraphEdge>(edges: E[], L: Layout<string>, label: (e: E) => string): PlacedEdge<E>[] {
   const vmax = Math.max(1e-9, ...edges.map((e) => e.value));
-  const nodeRects = Object.fromEntries(Object.entries(L.node).map(([k, n]) => [k, rectOf(n, 8)])) as Record<NodeId, Rect>;
-  const groups = new Map<string, Edge[]>();
+  const nodeRects = Object.fromEntries(Object.entries(L.node).map(([k, n]) => [k, rectOf(n, 8)])) as Record<string, Rect>;
+  const groups = new Map<string, E[]>();
   for (const e of edges) {
     const k = [e.from, e.to].sort().join("|");
     groups.set(k, [...(groups.get(k) ?? []), e]);
@@ -169,10 +177,10 @@ export function placeEdges(edges: Edge[], L: Layout): PlacedEdge[] {
   // crosses a third node's rectangle
   const offsets = new Map<string, number>();
   for (const [k, g] of groups) {
-    const [ia, ib] = k.split("|") as [NodeId, NodeId];
+    const [ia, ib] = k.split("|") as [string, string];
     const A = L.node[ia];
     const B = L.node[ib];
-    const others = (Object.keys(L.node) as NodeId[]).filter((n) => n !== ia && n !== ib).map((n) => nodeRects[n]);
+    const others = Object.keys(L.node).filter((n) => n !== ia && n !== ib).map((n) => nodeRects[n]);
     const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
     const nx = -(B.y - A.y) / len;
     const ny = (B.x - A.x) / len;
@@ -197,23 +205,23 @@ export function placeEdges(edges: Edge[], L: Layout): PlacedEdge[] {
   }
 
   const placedBadges: Rect[] = [];
-  const out: PlacedEdge[] = [];
+  const out: PlacedEdge<E>[] = [];
   const bounds: Rect = { x0: 4, y0: 4, x1: L.w - 4, y1: L.h - 4 };
   for (const e of [...edges].sort((a, b) => b.value - a.value)) {
     const A = L.node[e.from];
     const B = L.node[e.to];
     const [ka, kb] = [e.from, e.to].sort();
-    const P = L.node[ka as NodeId];
-    const Q = L.node[kb as NodeId];
+    const P = L.node[ka];
+    const Q = L.node[kb];
     const len = Math.hypot(Q.x - P.x, Q.y - P.y) || 1;
     const nx = -(Q.y - P.y) / len;
     const ny = (Q.x - P.x) / len;
-    const others = (Object.keys(L.node) as NodeId[]).filter((n) => n !== e.from && n !== e.to).map((n) => nodeRects[n]);
+    const others = Object.keys(L.node).filter((n) => n !== e.from && n !== e.to).map((n) => nodeRects[n]);
     const baseOff = (offsets.get(e.key) ?? 0) * 2;
     const rel = Math.sqrt(e.value / vmax);
     const width = Math.max(1.6, (2 + 12 * rel) * L.pipeScale);
     const duration = Math.max(0.9, 4.6 - 3.6 * rel);
-    const text = badgeText(e);
+    const text = label(e);
     const bw = text.length * L.badgeFont * 0.62 + 16;
     const bh = L.badgeH;
     const geom = (off: number) => {

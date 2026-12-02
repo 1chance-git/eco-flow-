@@ -9,6 +9,8 @@ import { StockFlowRadar } from "@/components/StockFlowRadar";
 import { StormGauges } from "@/components/StormGauges";
 import { TelemetryHeader } from "@/components/TelemetryHeader";
 import { TimeSeriesExplorer } from "@/components/TimeSeriesExplorer";
+import { CompanyRadar } from "@/components/company/CompanyRadar";
+import { CompanyHeader, useView, ViewNav } from "@/components/ViewNav";
 import { useApi } from "@/lib/api";
 import type { BalanceSheets, Flows, Gauges, Overview, Reconciliation, SnapshotKey } from "@/lib/types";
 
@@ -20,6 +22,22 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export default function RadarPage() {
+  const [view, setView] = useView();
+  const nav = <ViewNav view={view} onView={setView} />;
+  if (view.kind === "company") {
+    return (
+      <>
+        <CompanyHeader nav={nav} />
+        <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
+          <CompanyRadar ticker={view.ticker} onTicker={(t) => setView({ kind: "company", ticker: t })} />
+        </main>
+      </>
+    );
+  }
+  return <MacroPage nav={nav} />;
+}
+
+function MacroPage({ nav }: { nav: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<SnapshotKey>("quarter_end");
   const [tab, setTab] = useState<Tab>("flows");
   const overview = useApi<Overview>("/macro/overview");
@@ -30,7 +48,7 @@ export default function RadarPage() {
 
   return (
     <>
-      <TelemetryHeader recon={recon.data} snapshot={snapshot} onSnapshot={setSnapshot} snapshots={sheets.data?.available_snapshots ?? null} />
+      <TelemetryHeader recon={recon.data} snapshot={snapshot} onSnapshot={setSnapshot} snapshots={sheets.data?.available_snapshots ?? null} nav={nav} />
       <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
         <PulseStrip data={overview.data} error={overview.error} />
         <StockFlowRadar flows={flows.data} flowsError={flows.error} sheets={sheets.data} sheetsError={sheets.error} overview={overview.data} gauges={gauges.data} />
