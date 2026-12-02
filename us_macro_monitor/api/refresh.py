@@ -8,6 +8,7 @@ environment and redacted from any captured output.
 """
 from __future__ import annotations
 
+import hmac
 import os
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from ..config import ROOT
 from .db import db_path
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
+FORWARDING_HEADERS = ("x-forwarded-for", "x-forwarded-host", "forwarded", "x-real-ip")
 _lock = threading.Lock()
 _state: dict[str, Any] = {"status": "idle", "started_at": None, "finished_at": None, "mode": None,
                           "returncode": None, "output_tail": None}
@@ -26,6 +28,14 @@ _state: dict[str, Any] = {"status": "idle", "started_at": None, "finished_at": N
 
 def enabled() -> bool:
     return os.environ.get("MACRO_RADAR_ENABLE_REFRESH") == "1"
+
+
+def token_ok(supplied: str | None) -> bool:
+    """If MACRO_RADAR_ADMIN_TOKEN is set, the request must present it (constant-time compare)."""
+    expected = os.environ.get("MACRO_RADAR_ADMIN_TOKEN")
+    if not expected:
+        return True
+    return supplied is not None and hmac.compare_digest(supplied.encode(), expected.encode())
 
 
 def state() -> dict[str, Any]:

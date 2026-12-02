@@ -116,29 +116,29 @@ function ChartPanel({ spec, win }: { spec: PanelSpec; win: Window }) {
 
   const hasRight = spec.series.some((s) => s.axis === "right");
   return (
-    <div className="border border-zinc-800 bg-zinc-950 p-3">
+    <div className="rounded-xl border border-line bg-ink/40 p-3">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-[12px] font-semibold text-zinc-200">{spec.title}</h3>
+        <h3 className="text-[12px] font-semibold text-slate-200">{spec.title}</h3>
         <ExportLink
           label="CSV"
           params={{ dataset: "timeseries", series: ids, window: win }}
           className="font-mono text-[10px] uppercase tracking-wider text-cyan-300 hover:text-cyan-200"
         />
       </div>
-      <p className="mb-2 text-[10.5px] text-zinc-500">
+      <p className="mb-2 text-[10.5px] text-slate-500">
         {spec.note}
         {thinned && " Display thinned to ≤1,200 points per series."}
       </p>
       {error && <ErrorBox error={error} />}
       {loading && !data && <Loading />}
       {data && data.missing_series.length > 0 && (
-        <p className="mb-1 font-mono text-[10px] text-zinc-500">Awaiting data: {data.missing_series.join(", ")}</p>
+        <p className="mb-1 font-mono text-[10px] text-slate-500">Awaiting data: {data.missing_series.join(", ")}</p>
       )}
       {rows.length > 0 && (
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} syncId="macro-radar" syncMethod="value" margin={{ top: 4, right: hasRight ? 4 : 12, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="#18181b" />
+              <CartesianGrid stroke="rgba(148,163,184,0.08)" />
               <XAxis
                 dataKey="t"
                 type="number"
@@ -168,7 +168,7 @@ function ChartPanel({ spec, win }: { spec: PanelSpec; win: Window }) {
               )}
               {spec.zeroLine && <ReferenceLine yAxisId={hasRight ? "right" : "left"} y={0} stroke="#3f3f46" />}
               <Tooltip
-                contentStyle={{ background: "#09090b", border: "1px solid #27272a", fontSize: 11, fontFamily: "var(--font-mono)" }}
+                contentStyle={{ background: "#0D1424", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 10, fontSize: 11, fontFamily: "var(--font-mono)" }}
                 labelFormatter={(t) => new Date(Number(t)).toISOString().slice(0, 10)}
                 formatter={(v, name) => {
                   const id = String(name);
@@ -178,7 +178,7 @@ function ChartPanel({ spec, win }: { spec: PanelSpec; win: Window }) {
                 }}
               />
               <Legend
-                formatter={(id) => <span className="text-[10.5px] text-zinc-400">{meta[String(id)]?.label ?? String(id)}</span>}
+                formatter={(id) => <span className="text-[10.5px] text-slate-400">{meta[String(id)]?.label ?? String(id)}</span>}
                 wrapperStyle={{ fontSize: 10 }}
               />
               {spec.series.map((s) => (

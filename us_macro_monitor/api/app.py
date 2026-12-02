@@ -31,9 +31,13 @@ app = FastAPI(
                 "No forecasts, no policy controls. Missing inputs are returned as null with an "
                 "awaiting_data status -- never imputed.",
 )
-app.add_middleware(CORSMiddleware,
-                   allow_origins=os.environ.get("MACRO_RADAR_CORS", "http://localhost:3000,http://127.0.0.1:3000")
-                   .split(","), allow_methods=["GET", "POST"], allow_headers=["*"])
+# Read-only GETs are safe to share across preview / tunnel / mobile hosts: CORS allows any origin
+# (no credentials) for GET only. Override with MACRO_RADAR_CORS="https://a.example,https://b.example".
+# The mutating refresh endpoint is NOT exposed to cross-origin browsers (POST not in allow_methods)
+# and is additionally guarded server-side (see ingest_refresh).
+_cors = [o.strip() for o in os.environ.get("MACRO_RADAR_CORS", "*").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=_cors, allow_methods=["GET"], allow_headers=["*"],
+                   allow_credentials=False, max_age=600)
 
 _CACHE: "OrderedDict[tuple, Any]" = OrderedDict()
 _CACHE_MAX = 64
@@ -163,6 +167,12 @@ def ingest_refresh(request: Request, mode: Literal["live", "fixture"] = "live") 
     host = request.client.host if request.client else ""
     if host not in refresh.LOOPBACK:
         raise HTTPException(403, "refresh is restricted to loopback clients")
+    # A request relayed by a proxy (Next.js rewrite, tunnel, preview host) arrives from 127.0.0.1 too,
+    # so loopback alone is not proof of a local admin: refuse anything carrying forwarding headers.
+    if any(h in request.headers for h in refresh.FORWARDING_HEADERS):
+        raise HTTPException(403, "refresh is not available through a proxy; call the API directly on the host")
+    if not refresh.token_ok(request.headers.get("x-admin-token")):
+        raise HTTPException(403, "refresh requires the X-Admin-Token header (MACRO_RADAR_ADMIN_TOKEN is set)")
     return refresh.start(mode)
 
 

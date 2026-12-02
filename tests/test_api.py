@@ -318,3 +318,51 @@ def test_live_payloads(live_client):
     assert tsy["net_financial_position_trillions"] < -30  # ~ -$38.5T: debt >> cash, sign preserved
     f = live_client.get("/api/v1/macro/flows").json()
     assert f["conservation"]["treasury_cash_identity"]["status"] == "validated"
+
+
+# ---- BLOCK 02B: preview/proxy access ----------------------------------------------------------------
+PREVIEW = "https://abc123-3000.preview.example.app"
+
+
+def test_read_only_gets_allowed_from_any_preview_origin(client):
+    for url in ("/api/v1/macro/overview", "/api/v1/macro/gauges", "/api/v1/macro/flows"):
+        r = client.get(url, headers={"Origin": PREVIEW, "Host": "abc123-8000.preview.example.app",
+                                     "X-Forwarded-Host": "abc123-3000.preview.example.app",
+                                     "X-Forwarded-For": "203.0.113.9", "X-Forwarded-Proto": "https"})
+        assert r.status_code == 200
+        assert r.headers["access-control-allow-origin"] == "*"
+    pre = client.options("/api/v1/macro/overview",
+                         headers={"Origin": PREVIEW, "Access-Control-Request-Method": "GET"})
+    assert pre.status_code == 200
+
+
+def test_cross_origin_browser_cannot_preflight_refresh(client):
+    pre = client.options("/api/v1/ingest/refresh",
+                         headers={"Origin": PREVIEW, "Access-Control-Request-Method": "POST"})
+    assert pre.status_code == 400  # POST is not a CORS-allowed method
+
+
+def test_refresh_refuses_proxied_requests_even_from_loopback(client, monkeypatch):
+    monkeypatch.setenv("MACRO_RADAR_ENABLE_REFRESH", "1")
+    monkeypatch.setattr(refresh, "_run", lambda mode: None)
+    for h in ({"X-Forwarded-For": "203.0.113.9"}, {"X-Forwarded-Host": "x.example"}, {"Forwarded": "for=1.2.3.4"}):
+        assert client.post("/api/v1/ingest/refresh?mode=fixture", headers=h).status_code == 403
+
+
+def test_refresh_admin_token(client, monkeypatch):
+    monkeypatch.setenv("MACRO_RADAR_ENABLE_REFRESH", "1")
+    monkeypatch.setenv("MACRO_RADAR_ADMIN_TOKEN", "s3cret")
+    monkeypatch.setattr(refresh, "_run", lambda mode: None)
+    monkeypatch.setitem(refresh._state, "status", "idle")
+    assert client.post("/api/v1/ingest/refresh?mode=fixture").status_code == 403
+    assert client.post("/api/v1/ingest/refresh?mode=fixture", headers={"X-Admin-Token": "nope"}).status_code == 403
+    assert client.post("/api/v1/ingest/refresh?mode=fixture", headers={"X-Admin-Token": "s3cret"}).status_code == 202
+    refresh._state["status"] = "idle"
+
+
+def test_budget_balance_series_matches_overview_deficit(client):
+    o = {k["id"]: k for k in client.get("/api/v1/macro/overview").json()["kpis"]}
+    ts = client.get("/api/v1/macro/timeseries?series=derived:BUDGET_BALANCE_T12M&window=max").json()["series"][0]
+    last = ts["points"][-1]
+    assert last["date"] == o["deficit_t12m"]["observation_date"]
+    assert last["value"] == pytest.approx(-o["deficit_t12m"]["value"])  # balance = -deficit, sign kept

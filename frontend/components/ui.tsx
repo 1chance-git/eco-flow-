@@ -10,11 +10,11 @@ export function Panel({ title, subtitle, actions, children, className = "" }: {
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 border border-zinc-800 bg-zinc-950 ${className}`}>
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-800 px-4 py-2.5">
+    <section className={`glass min-w-0 rounded-2xl ${className}`}>
+      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>}
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">{title}</h2>
+          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
@@ -26,9 +26,9 @@ export function Panel({ title, subtitle, actions, children, className = "" }: {
 const QUALITY_STYLE: Record<string, string> = {
   validated: "border-emerald-700/60 text-emerald-300 bg-emerald-950/40",
   provisional: "border-amber-700/60 text-amber-300 bg-amber-950/30",
-  unallocated: "border-zinc-600 text-zinc-300 bg-zinc-900",
-  awaiting_data: "border-zinc-600 border-dashed text-zinc-400 bg-zinc-900/60",
-  missing: "border-zinc-600 border-dashed text-zinc-400 bg-zinc-900/60",
+  unallocated: "border-slate-600 text-slate-300 bg-white/5",
+  awaiting_data: "border-slate-600 border-dashed text-slate-400 bg-white/5",
+  missing: "border-slate-600 border-dashed text-slate-400 bg-white/5",
   reconciliation_failed: "border-rose-700/70 text-rose-300 bg-rose-950/40",
   revised: "border-sky-700/60 text-sky-300 bg-sky-950/30",
   verified: "border-emerald-700/60 text-emerald-300 bg-emerald-950/40",
@@ -49,7 +49,7 @@ export function QualityBadge({ status }: { status: Quality | null | undefined })
   return (
     <span
       className={`inline-flex items-center whitespace-nowrap rounded-sm border px-1.5 py-px font-mono text-[10px] uppercase tracking-wider ${
-        QUALITY_STYLE[s] ?? "border-zinc-700 text-zinc-400"
+        QUALITY_STYLE[s] ?? "border-line text-slate-400"
       }`}
     >
       {QUALITY_LABEL[s] ?? s.replace(/_/g, " ")}
@@ -59,7 +59,7 @@ export function QualityBadge({ status }: { status: Quality | null | undefined })
 
 export function AwaitingData({ note }: { note?: string }) {
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-500" title={note}>
+    <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-500" title={note}>
       <QualityBadge status="awaiting_data" />
     </span>
   );
@@ -68,12 +68,12 @@ export function AwaitingData({ note }: { note?: string }) {
 /** Signed value: rose when negative, emerald when positive. Never strips the sign. */
 export function Signed({ value, children, className = "" }: { value: number | null | undefined; children: ReactNode; className?: string }) {
   const tone =
-    value == null || !Number.isFinite(value) ? "text-zinc-500" : value < 0 ? "text-rose-400" : value > 0 ? "text-emerald-400" : "text-zinc-300";
+    value == null || !Number.isFinite(value) ? "text-slate-500" : value < 0 ? "text-rose-400" : value > 0 ? "text-emerald-400" : "text-slate-300";
   return <span className={`font-mono tabular-nums ${tone} ${className}`}>{children}</span>;
 }
 
 export function Loading({ label = "Loading" }: { label?: string }) {
-  return <div className="animate-pulse font-mono text-xs text-zinc-500">{label}…</div>;
+  return <div className="animate-pulse font-mono text-xs text-slate-500">{label}…</div>;
 }
 
 export function ErrorBox({ error }: { error: string }) {
@@ -94,7 +94,7 @@ export function Segmented<T extends string>({ value, options, onChange, ariaLabe
   ariaLabel: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="inline-flex border border-zinc-700">
+    <div role="radiogroup" aria-label={ariaLabel} className="inline-flex overflow-hidden rounded-full border border-line bg-ink/60">
       {options.map((o) => (
         <button
           key={o.value}
@@ -102,7 +102,7 @@ export function Segmented<T extends string>({ value, options, onChange, ariaLabe
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={`px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors ${
-            value === o.value ? "bg-zinc-200 text-zinc-950" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+            value === o.value ? "bg-cyan-400/90 text-ink" : "text-slate-400 hover:bg-white/5 hover:text-slate-100"
           }`}
         >
           {o.label}
@@ -114,9 +114,9 @@ export function Segmented<T extends string>({ value, options, onChange, ariaLabe
 
 export function KV({ k, v }: { k: ReactNode; v: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-zinc-900 py-1 text-xs">
-      <span className="shrink-0 text-zinc-500">{k}</span>
-      <span className="min-w-0 text-right font-mono tabular-nums text-zinc-200 [overflow-wrap:anywhere]">{v}</span>
+    <div className="flex items-baseline justify-between gap-3 border-b border-line py-1 text-xs">
+      <span className="shrink-0 text-slate-500">{k}</span>
+      <span className="min-w-0 text-right font-mono tabular-nums text-slate-200 [overflow-wrap:anywhere]">{v}</span>
     </div>
   );
 }

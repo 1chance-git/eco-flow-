@@ -72,11 +72,11 @@ function CsvPanel({ title, url, onClose }: { title: string; url: string; onClose
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={onClose}
     >
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col border border-zinc-700 bg-zinc-950" onClick={(e) => e.stopPropagation()}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2">
+      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col border border-line bg-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
           <div className="min-w-0">
-            <div className="text-[12px] font-semibold text-zinc-100">{title} · CSV</div>
-            <div className="font-mono text-[10px] text-zinc-500">
+            <div className="text-[12px] font-semibold text-slate-100">{title} · CSV</div>
+            <div className="font-mono text-[10px] text-slate-500">
               {text ? `${rows.toLocaleString()} rows · ${(text.length / 1024).toFixed(0)} KB · ${url}` : url}
             </div>
           </div>
@@ -89,7 +89,7 @@ function CsvPanel({ title, url, onClose }: { title: string; url: string; onClose
             >
               {copied === "copied" ? "Copied" : copied === "selected" ? "Selected — press Ctrl/⌘+C" : "Copy CSV"}
             </button>
-            <button type="button" onClick={onClose} className="border border-zinc-700 px-2.5 py-1 font-mono text-[11px] uppercase text-zinc-300 hover:bg-zinc-800">
+            <button type="button" onClick={onClose} className="border border-line px-2.5 py-1 font-mono text-[11px] uppercase text-slate-300 hover:bg-white/5">
               Close
             </button>
           </div>
@@ -102,7 +102,7 @@ function CsvPanel({ title, url, onClose }: { title: string; url: string; onClose
             readOnly
             value={text ?? "Loading…"}
             spellCheck={false}
-            className="min-h-[50vh] w-full flex-1 resize-none bg-zinc-950 p-3 font-mono text-[11px] leading-snug text-zinc-300 outline-none"
+            className="min-h-[50vh] w-full flex-1 resize-none bg-panel p-3 font-mono text-[11px] leading-snug text-slate-300 outline-none"
           />
         )}
       </div>

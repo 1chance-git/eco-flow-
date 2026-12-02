@@ -94,3 +94,40 @@ no `NaN`/`Infinity`/`undefined` in the DOM before or after interaction, no conso
 - Latest-month ×12 deficit (14.7% GDP) is seasonal; the UI headlines the trailing-12-month figure (6.4%).
 - The radar's flow categories (taxes, benefits, debt financing…) are derived from BLOCK 01 classification rules for presentation.
 - No auth on the API (read-only, intended for localhost); refresh is loopback-only and off by default.
+
+---
+
+## BLOCK 02B — preview-access hardening, one-command launcher, visual radar redesign (2026-12-02)
+
+### 403 investigation (reproduced before fixing)
+Requests with preview-style headers (`Host`/`Origin`/`X-Forwarded-*` of `abc123-3000.preview.*`) to both servers returned **200**
+for pages and every `GET /api/v1/macro/*`; no read-only route in this stack returns 403 (`pages.dev` returned 522 — no deploy yet).
+Found and fixed instead:
+
+| Issue | Fix |
+|---|---|
+| Direct cross-origin GETs to :8000 got no CORS header; unknown-origin preflight → 400 | `GET` CORS open to any origin, no credentials (`MACRO_RADAR_CORS` overrides); POST never CORS-enabled |
+| Next dev blocks/warns cross-origin `/_next/*` (tunnels, phones on LAN) | `allowedDevOrigins` incl. common tunnel hosts + `MACRO_RADAR_DEV_ORIGINS` |
+| **Refresh guard bypass**: the Next proxy relays every remote user from 127.0.0.1 | refresh refuses any request with forwarding headers; optional `MACRO_RADAR_ADMIN_TOKEN` (`X-Admin-Token`, constant-time) |
+
+`./start.sh` populates the store if empty (live with keys, otherwise clearly labelled fixture DB), builds the frontend when stale,
+and serves FastAPI on `0.0.0.0:8000` + Next.js on `0.0.0.0:3000` (`--dev` for the dev server); stopping either stops both.
+
+### Visual redesign (`/frontend`)
+- `TelemetryHeader` (beacon, FRED/TREASURY/BEA dots, Q-End|Latest pill, CSV menu), `PulseStrip` (GDP, M2 & velocity,
+  rates & curve, deficit pace — sparklines from `/timeseries`, new `derived:BUDGET_BALANCE_T12M` = −ΣMTS deficit, test-matched to the KPI).
+- `StockFlowRadar`: pure-SVG network (no `foreignObject`, which iOS mis-renders), glow nodes, animated particle pipes
+  (width/speed ∝ √$T/yr), dashed stock-change channels, fixed-size arrows, collision-free value badges (placement search +
+  per-pipe re-routing that must still clear every third node and stay in frame), desktop hub-and-spoke and a phone-specific
+  portrait topology; tap → bottom sheet (phone) / slide-over (desktop) with double-entry line items and source IDs.
+- `StormGauges`: semicircular gauges with zones = BLOCK 01 percentile bands, animated arc + needle, z-bars, context pills,
+  expandable breakdown; Capital X-Ray as comparison bars (CapEx/GDP percentile, economic-basis retained vs dividends, SPPI).
+- Tabs: Money-Flow Radar (channel ledger, conservation, Treasury cash identity) · Historical Regimes · Ledgers & Audit.
+
+Data notes: the brief's example figures "Fed Funds 4.00%" and "M2V 1.37x" are not what the store holds; the UI shows the
+persisted values (EFFR 3.88% for 2026-11, M2V 1.419 for 2026Q3). Budget balance is shown signed (−$2.11T/yr).
+
+### Verification
+pytest **133 passed**; tsc / eslint 0; `next build` OK; snapshot build OK. Playwright via a preview-style host
+(`abc123-3000.preview.test`) at 1440 px and iPhone 13 (390 px): 12/12 API calls 200, 0 badge/node/text collisions,
+0 horizontal overflow, 0 console errors, Treasury `-$38.54T` (Latest `-$38.43T`), inspector + tabs exercised.

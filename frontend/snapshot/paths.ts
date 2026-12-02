@@ -1,5 +1,6 @@
 // Emits every API path and CSV export the snapshot UI will request, computed from the UI's own
 // code (PANELS, windows, snapshot keys) so the exported file names can never drift from it.
+import { PULSE_PATH } from "../components/PulseStrip";
 import { PANELS } from "../components/TimeSeriesExplorer";
 import { snapshotCsvFile, snapshotDataFile } from "../lib/snapshot";
 
@@ -11,6 +12,7 @@ const data = [
   "/macro/gauges",
   "/macro/balance-sheets?as_of=quarter_end",
   "/macro/balance-sheets?as_of=latest",
+  PULSE_PATH,
 ];
 const csv: Record<string, string>[] = [
   { dataset: "balance_sheets", as_of: "quarter_end" },

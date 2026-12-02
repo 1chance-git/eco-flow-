@@ -640,6 +640,19 @@ def derived_series(s: ReadOnlyStore, sid: str) -> Optional[dict]:
         "derived:NONFIN_DEBT_TO_GDP": (["TCMDODNS", "GDP"], lambda a, g: a / g * 100 if g else None, "percent",
                                        "quarterly"),
     }
+    if sid == "derived:BUDGET_BALANCE_T12M":
+        # receipts - outlays over the trailing 12 contiguous months = -sum(MTS_DEFICIT); <0 is a deficit
+        rows = [r for r in s.latest_series("MTS_DEFICIT") if fin(r["normalized_value"]) is not None]
+        pts = []
+        for i in range(11, len(rows)):
+            win = rows[i - 11:i + 1]
+            ms = [parse_date(r["observation_date"]) for r in win]
+            if all((b.year * 12 + b.month) - (a.year * 12 + a.month) == 1 for a, b in zip(ms, ms[1:])):
+                pts.append({"date": rows[i]["observation_date"],
+                            "value": -sum(r["normalized_value"] for r in win),
+                            "vintage_date": rows[i]["vintage_date"], "quality_status": "validated"})
+        return {"id": sid, "label": SERIES_LABELS[sid], "unit": "trillions_usd_per_year", "frequency": "monthly",
+                "source": "derived", "inputs": ["MTS_DEFICIT"], "points": pts}
     if sid == "derived:BCNSDODNS_YOY_CHANGE":
         rows = s.latest_series("BCNSDODNS")
         vals = _values(rows)
