@@ -1,5 +1,6 @@
 "use client";
 
+import { SNAPSHOT } from "@/lib/snapshot";
 import type { Reconciliation, SnapshotKey } from "@/lib/types";
 
 import { Segmented } from "./ui";
@@ -12,8 +13,8 @@ export function HeaderBar({ recon, snapshot, onSnapshot, snapshots }: {
 }) {
   const vintage = recon?.meta.data_vintage;
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
+    <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
+      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-2 py-2.5 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
         <div className="flex items-center gap-3">
           <span className="h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]" aria-hidden />
           <div>
@@ -43,6 +44,14 @@ export function HeaderBar({ recon, snapshot, onSnapshot, snapshots }: {
         <div className="font-mono text-[11px] text-zinc-400">
           <span className="text-zinc-600">DATA VINTAGE </span>
           {vintage ? vintage.replace("T", " ").replace("+00:00", " UTC") : "—"}
+          {SNAPSHOT && (
+            <span
+              className="ml-2 border border-sky-700 px-1 text-sky-300"
+              title="Static snapshot of the live BLOCK 01 store; the API refresh is not available here"
+            >
+              STATIC SNAPSHOT
+            </span>
+          )}
           {recon?.meta.mode && recon.meta.mode !== "live" && (
             <span className="ml-2 border border-amber-700 px-1 text-amber-300">{recon.meta.mode.toUpperCase()} DATA</span>
           )}

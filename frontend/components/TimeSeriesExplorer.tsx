@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { exportUrl, useApi } from "@/lib/api";
+import { useApi } from "@/lib/api";
 import { fmtNum, fmtUnitValue } from "@/lib/format";
 import type { Timeseries } from "@/lib/types";
 
+import { ExportLink } from "./ExportLink";
 import { ErrorBox, Loading, Panel, Segmented } from "./ui";
 
-type Window = "1y" | "5y" | "10y" | "max";
+export type Window = "1y" | "5y" | "10y" | "max";
 interface SeriesSpec {
   id: string;
   color: string;
@@ -26,7 +27,7 @@ interface PanelSpec {
   zeroLine?: boolean;
 }
 
-const PANELS: PanelSpec[] = [
+export const PANELS: PanelSpec[] = [
   {
     id: "plumbing",
     title: "Monetary & Liquidity Plumbing",
@@ -118,12 +119,11 @@ function ChartPanel({ spec, win }: { spec: PanelSpec; win: Window }) {
     <div className="border border-zinc-800 bg-zinc-950 p-3">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-[12px] font-semibold text-zinc-200">{spec.title}</h3>
-        <a
-          href={exportUrl({ dataset: "timeseries", series: ids, window: win })}
+        <ExportLink
+          label="CSV"
+          params={{ dataset: "timeseries", series: ids, window: win }}
           className="font-mono text-[10px] uppercase tracking-wider text-cyan-300 hover:text-cyan-200"
-        >
-          ↓ CSV
-        </a>
+        />
       </div>
       <p className="mb-2 text-[10.5px] text-zinc-500">
         {spec.note}

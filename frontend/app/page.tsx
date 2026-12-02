@@ -27,7 +27,7 @@ export default function RadarPage() {
         onSnapshot={setSnapshot}
         snapshots={sheets.data?.available_snapshots ?? null}
       />
-      <main className="mx-auto max-w-[1600px] space-y-4 px-4 py-4">
+      <main className="mx-auto max-w-[1600px] space-y-4 py-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
         <KpiStrip data={overview.data} error={overview.error} />
         <FlowRadar flows={flows.data} flowsError={flows.error} sheets={sheets.data} sheetsError={sheets.error} />
         <GaugeGrid data={gauges.data} error={gauges.error} />

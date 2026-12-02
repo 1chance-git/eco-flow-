@@ -1,0 +1,33 @@
+// Emits every API path and CSV export the snapshot UI will request, computed from the UI's own
+// code (PANELS, windows, snapshot keys) so the exported file names can never drift from it.
+import { PANELS } from "../components/TimeSeriesExplorer";
+import { snapshotCsvFile, snapshotDataFile } from "../lib/snapshot";
+
+const windows = ["1y", "5y", "10y", "max"];
+const data = [
+  "/macro/overview",
+  "/macro/reconciliation",
+  "/macro/flows",
+  "/macro/gauges",
+  "/macro/balance-sheets?as_of=quarter_end",
+  "/macro/balance-sheets?as_of=latest",
+];
+const csv: Record<string, string>[] = [
+  { dataset: "balance_sheets", as_of: "quarter_end" },
+  { dataset: "balance_sheets", as_of: "latest" },
+  { dataset: "gauges" },
+  { dataset: "flows" },
+];
+for (const p of PANELS) {
+  const ids = p.series.map((s) => s.id).join(",");
+  for (const w of windows) {
+    data.push(`/macro/timeseries?series=${encodeURIComponent(ids)}&window=${w}`);
+    csv.push({ dataset: "timeseries", series: ids, window: w });
+  }
+}
+console.log(
+  JSON.stringify({
+    data: data.map((path) => ({ path, file: snapshotDataFile(path) })),
+    csv: csv.map((params) => ({ params, file: snapshotCsvFile(params) })),
+  }),
+);

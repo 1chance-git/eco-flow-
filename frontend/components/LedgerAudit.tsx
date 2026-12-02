@@ -2,20 +2,19 @@
 
 import { useState } from "react";
 
-import { exportUrl } from "@/lib/api";
 import { coverageLabel, fmtSide, fmtT, humanize, isNum, shortDate } from "@/lib/format";
 import type { BalanceSheets, Reconciliation, SnapshotKey } from "@/lib/types";
 
+import { ExportLink } from "./ExportLink";
 import { ErrorBox, KV, Loading, Panel, QualityBadge, Signed } from "./ui";
 
 function CsvButton({ label, params }: { label: string; params: Record<string, string> }) {
   return (
-    <a
-      href={exportUrl(params)}
+    <ExportLink
+      label={label}
+      params={params}
       className="inline-flex items-center gap-1 border border-zinc-700 px-2 py-1 font-mono text-[10.5px] uppercase tracking-wider text-zinc-300 hover:border-cyan-600 hover:text-cyan-200"
-    >
-      ↓ {label}
-    </a>
+    />
   );
 }
 

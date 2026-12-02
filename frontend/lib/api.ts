@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { SNAPSHOT, snapshotCsvFile, snapshotDataFile } from "./snapshot";
+
 // All requests are same-origin; next.config.mjs proxies /api/v1/* to the read-only FastAPI.
 export const API = "/api/v1";
 
@@ -18,7 +20,7 @@ export function useApi<T>(path: string | null): ApiState<T> {
     if (!path) return;
     const ctrl = new AbortController();
     setState((s) => ({ ...s, loading: true, error: null }));
-    fetch(`${API}${path}`, { signal: ctrl.signal, cache: "no-store" })
+    fetch(SNAPSHOT ? snapshotDataFile(path) : `${API}${path}`, { signal: ctrl.signal, cache: "no-store" })
       .then(async (r) => {
         const body = await r.json().catch(() => null);
         if (!r.ok) {
@@ -39,4 +41,4 @@ export function useApi<T>(path: string | null): ApiState<T> {
 }
 
 export const exportUrl = (params: Record<string, string>) =>
-  `${API}/macro/export.csv?${new URLSearchParams(params).toString()}`;
+  SNAPSHOT ? snapshotCsvFile(params) : `${API}/macro/export.csv?${new URLSearchParams(params).toString()}`;
