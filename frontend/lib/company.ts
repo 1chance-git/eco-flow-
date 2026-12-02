@@ -137,16 +137,20 @@ function annualSeries(p: CompanyFactsPayload, tag: string, kind: Kind): Map<stri
   return out;
 }
 
+/** One reporting period: a fiscal year (10-K) or a fiscal quarter (10-Q; Q4 derived from the 10-K). */
 export interface FiscalYear {
-  end: string; // period end date (fiscal year end)
-  label: string; // "FY2025"
+  kind: "FY" | "Q";
+  start?: string;
+  end: string; // period end date
+  label: string; // "FY2025" or "Q3 FY2025"
   m: Record<ConceptId, Measure>;
 }
 export interface CompanyModel {
   cik: number;
   name: string;
   ticker: string;
-  years: FiscalYear[]; // oldest -> newest
+  years: FiscalYear[]; // fiscal years, oldest -> newest
+  quarters: FiscalYear[]; // fiscal quarters, oldest -> newest (may be empty)
   unsupported: string | null; // e.g. IFRS-only (20-F) filers
 }
 
@@ -178,14 +182,17 @@ export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 
   const years: FiscalYear[] = fyEnds.slice(-maxYears).map((end) => {
     const m = {} as Record<ConceptId, Measure>;
     for (const id of Object.keys(CONCEPTS) as ConceptId[]) m[id] = pick(id, end);
-    return { end, label: `FY${fiscalYearLabel(end)}`, m };
+    const start = (["netIncome", "revenue", "cfo"] as ConceptId[]).map((id) => m[id].sources[0]?.start).find(Boolean);
+    return { kind: "FY" as const, start, end, label: `FY${fiscalYearLabel(end)}`, m };
   });
+  const quarters = buildQuarters(p, years.slice(-5));
   const hasUsGaap = !!p.facts["us-gaap"];
   return {
     cik: p.cik,
     name: p.entityName,
     ticker,
     years,
+    quarters,
     unsupported: !hasUsGaap
       ? p.facts["ifrs-full"]
         ? "This company files under IFRS (Form 20-F); the radar reads US-GAAP 10-K filings only."
@@ -201,13 +208,138 @@ function fiscalYearLabel(end: string): string {
   return end.slice(0, 4);
 }
 
+
+// ---- quarters (10-Q) -----------------------------------------------------------------------------------
+// 10-Q income statements usually carry 3-month values; 10-Q cash-flow statements are year-to-date only;
+// no filing carries Q4 alone. So, per concept and tag, a quarter is taken as:
+//   1. the reported 3-month value, else
+//   2. YTD(to this quarter end) − YTD(to the previous quarter end), with Q4 = 10-K full year − 9-month YTD.
+// Both terms of a difference must come from the same tag. Derived quarters are labelled with the formula.
+const isQuarterlyForm = (f: string) => f === "10-Q" || f === "10-Q/A" || isAnnualForm(f);
+const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
+const near = (a: string, b: string, tol = 4) => Math.abs(days(a, b)) <= tol;
+
+interface DurFact extends Value { start: string }
+
+export function buildQuarters(p: CompanyFactsPayload, fys: FiscalYear[]): FiscalYear[] {
+  const gaap = p.facts["us-gaap"] ?? {};
+  const durs = new Map<string, DurFact[]>();
+  const inst = new Map<string, Map<string, Value>>();
+  const allTags = new Set(Object.values(CONCEPTS).flatMap((c) => c.tags));
+  for (const tag of allTags) {
+    const usd = gaap[tag]?.units?.["USD"];
+    if (!usd) continue;
+    const d: DurFact[] = [];
+    const i = new Map<string, Value>();
+    for (const f of usd) {
+      if (!isQuarterlyForm(f.form) || !Number.isFinite(f.val)) continue;
+      const val: Value = { value: f.val, tag, accn: f.accn, form: f.form, filed: f.filed, start: f.start, end: f.end };
+      if (f.start) d.push(val as DurFact);
+      else {
+        const prev = i.get(f.end);
+        if (!prev || f.filed > prev.filed) i.set(f.end, val);
+      }
+    }
+    durs.set(tag, d);
+    inst.set(tag, i);
+  }
+  /** latest-filed duration fact of `tag` spanning ~[start, end] */
+  const dur = (tag: string, start: string, end: string): Value | null => {
+    let best: Value | null = null;
+    for (const f of durs.get(tag) ?? []) {
+      if (near(f.start, start) && near(f.end, end, 3) && (!best || f.filed > best.filed)) best = f;
+    }
+    return best;
+  };
+  const keyTags = (["revenue", "netIncome", "cfo"] as ConceptId[]).flatMap((id) => CONCEPTS[id].tags);
+  /** most common end among 10-Q facts starting ~`start` whose length is within [lo, hi] days */
+  const commonEnd = (start: string, lo: number, hi: number): string | null => {
+    const count = new Map<string, number>();
+    for (const t of keyTags) for (const f of durs.get(t) ?? []) {
+      if (!f.form.startsWith("10-Q") || !near(f.start, start)) continue;
+      const len = days(f.start, f.end);
+      if (len >= lo && len <= hi) count.set(f.end, (count.get(f.end) ?? 0) + 1);
+    }
+    return [...count.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? null;
+  };
+
+  // fiscal-year spine: closed years from the 10-Ks, plus the year in progress after the last 10-K
+  const spine: { start: string; end: string | null; fy: string }[] = fys.map((y) => ({
+    start: y.start ?? addDays(y.end, -364), end: y.end, fy: fiscalYearLabel(y.end),
+  }));
+  if (fys.length) {
+    const last = fys[fys.length - 1].end;
+    spine.push({ start: addDays(last, 1), end: null, fy: fiscalYearLabel(addDays(last, 364)) });
+  }
+
+  const out: FiscalYear[] = [];
+  for (const y of spine) {
+    // quarter ends: Q1 from 3-month facts; Q2/Q3 from 6/9-month YTD or chained 3-month facts; Q4 = FY end
+    const ends: (string | null)[] = [commonEnd(y.start, 75, 105)];
+    for (const [lo, hi] of [[165, 195], [250, 285]]) {
+      const prev = ends[ends.length - 1];
+      ends.push(commonEnd(y.start, lo, hi) ?? (prev ? commonEnd(addDays(prev, 1), 75, 105) : null));
+    }
+    ends.push(y.end);
+    let prevEnd: string | null = null;
+    ends.forEach((qe, qi) => {
+      if (!qe || (qi > 0 && !prevEnd)) {
+        prevEnd = qe;
+        return;
+      }
+      const qs = qi === 0 ? y.start : addDays(prevEnd!, 1);
+      const q = qi + 1;
+      const m = {} as Record<ConceptId, Measure>;
+      for (const [id, def] of Object.entries(CONCEPTS) as [ConceptId, ConceptDef][]) {
+        m[id] = notReported(def.label);
+        for (const tag of def.tags) {
+          if (def.kind === "instant") {
+            const iv = inst.get(tag)?.get(qe) ?? [...(inst.get(tag)?.values() ?? [])].find((x) => near(x.end, qe, 3));
+            if (iv) {
+              m[id] = { value: iv.value, basis: "reported", label: def.label, sources: [iv] };
+              break;
+            }
+            continue;
+          }
+          const direct = dur(tag, qs, qe);
+          if (direct && days(direct.start!, direct.end) <= 105) {
+            m[id] = { value: direct.value, basis: "reported", label: def.label, sources: [direct] };
+            break;
+          }
+          if (q === 1) continue;
+          const ytd = dur(tag, y.start, qe);
+          const prior = dur(tag, y.start, prevEnd!);
+          if (ytd && prior) {
+            const months = (x: Value) => Math.round(days(x.start!, x.end) / 30.4);
+            m[id] = {
+              value: ytd.value - prior.value, basis: "derived", label: def.label, sources: [ytd, prior],
+              note: q === 4
+                ? `Q4 is not filed separately: ${months(ytd)}-month 10-K total − ${months(prior)}-month year-to-date (${tag}).`
+                : `10-Q reports this year-to-date only: ${months(ytd)}-month YTD − ${months(prior)}-month YTD (${tag}).`,
+            };
+            break;
+          }
+        }
+      }
+      out.push({ kind: "Q", start: qs, end: qe, label: `Q${q} FY${y.fy}`, m });
+      prevEnd = qe;
+    });
+  }
+  // keep quarters that carry at least revenue, net income or operating cash flow
+  return out.filter((x) => [x.m.revenue, x.m.netIncome, x.m.cfo].some((mm) => num(mm.value)));
+}
+
 // ---- derived measures -------------------------------------------------------------------------------
 const v = (m: Measure) => m.value;
 const num = (x: number | null): x is number => x !== null && Number.isFinite(x);
 
+const joinNotes = (...n: (string | undefined)[]) => n.filter(Boolean).join(" ");
+
 function derived(label: string, value: number | null, note: string, parts: Measure[]): Measure {
   if (!num(value)) return notReported(label, note);
-  return { value, basis: "derived", label, note, sources: parts.flatMap((p) => p.sources) };
+  // carry each part's own derivation (e.g. a quarter computed from year-to-date figures)
+  const partNotes = parts.map((p) => p.note).filter((x): x is string => !!x && x !== note);
+  return { value, basis: "derived", label, note: joinNotes(note, ...partNotes), sources: parts.flatMap((p) => p.sources) };
 }
 
 export interface Flows {
@@ -233,10 +365,10 @@ export function flowsOf(y: FiscalYear): Flows {
   const opCosts = num(v(m.revenue)) && num(v(m.operatingIncome))
     ? derived("Operating costs (incl. D&A)", v(m.revenue)! - v(m.operatingIncome)!, "Revenue − operating income, both as reported", [m.revenue, m.operatingIncome])
     : num(v(m.costsAndExpenses))
-      ? { ...m.costsAndExpenses, label: "Costs and expenses (reported total)", note: "Company reports no operating-income subtotal; reported total costs and expenses shown instead." }
+      ? { ...m.costsAndExpenses, label: "Costs and expenses (reported total)", note: joinNotes("Company reports no operating-income subtotal; reported total costs and expenses shown instead.", m.costsAndExpenses.note) }
       : notReported("Operating costs", "Neither operating income nor a total costs-and-expenses line is reported (typical for banks and insurers).");
-  const government = num(v(m.taxesPaid)) ? m.taxesPaid : num(v(m.taxExpense)) ? { ...m.taxExpense, note: "Cash taxes paid not reported; accrual income-tax expense shown." } : m.taxesPaid;
-  const lenders = num(v(m.interestPaid)) ? m.interestPaid : num(v(m.interestExpense)) ? { ...m.interestExpense, note: "Cash interest paid not reported; accrual interest expense shown." } : m.interestPaid;
+  const government = num(v(m.taxesPaid)) ? m.taxesPaid : num(v(m.taxExpense)) ? { ...m.taxExpense, note: joinNotes("Cash taxes paid not reported; accrual income-tax expense shown.", m.taxExpense.note) } : m.taxesPaid;
+  const lenders = num(v(m.interestPaid)) ? m.interestPaid : num(v(m.interestExpense)) ? { ...m.interestExpense, note: joinNotes("Cash interest paid not reported; accrual interest expense shown.", m.interestExpense.note) } : m.interestPaid;
   const payout = [m.dividends, m.buybacks].filter((x) => num(x.value));
   const shareholders = payout.length
     ? derived("Dividends + buybacks", payout.reduce((a, x) => a + x.value!, 0), payout.length === 2 ? "Dividends paid + share repurchases (cash flow statement)" : `${payout[0].label} only; the other is not reported`, payout)
@@ -275,6 +407,10 @@ export interface Check {
   rhs: number | null;
 }
 const rel = (a: number, b: number) => Math.abs(a - b) / Math.max(1, Math.abs(a), Math.abs(b));
+/** Filers round to $1M or $1K; a sum of n rounded terms may be off by up to n half-units. */
+const roundingTol = (terms: number[]) =>
+  terms.every((x) => x % 1e6 === 0) ? terms.length * 5e5 : terms.every((x) => x % 1e3 === 0) ? terms.length * 500 : 0;
+const ties = (a: number, b: number, terms: number[]) => rel(a, b) < 0.005 || Math.abs(a - b) <= roundingTol(terms);
 
 export function checksOf(y: FiscalYear, f: Flows): Check[] {
   const m = y.m;
@@ -283,7 +419,7 @@ export function checksOf(y: FiscalYear, f: Flows): Check[] {
   const L = v(f.liabilities);
   const E = v(m.equity);
   if (num(A) && num(L) && num(E) && f.liabilities.basis === "reported") {
-    const ok = rel(A, L + E) < 0.005;
+    const ok = ties(A, L + E, [A, L, E]);
     out.push({ id: "ale", label: "Assets = Liabilities + Equity", lhs: A, rhs: L + E, status: ok ? "pass" : "gap",
       detail: ok ? "Balance-sheet identity holds within 0.5%." : "Gap is usually temporary (mezzanine) equity or redeemable non-controlling interests, which have no common us-gaap tag." });
   } else if (num(A) && num(v(m.liabilitiesAndEquity))) {
@@ -298,9 +434,10 @@ export function checksOf(y: FiscalYear, f: Flows): Check[] {
     const fx = v(m.fxEffect) ?? 0;
     const sum = (parts as number[]).reduce((a, b) => a + b, 0) + fx;
     // some filers tag the change in cash excluding FX: accept either
-    const ok = rel(sum, dc) < 0.005 || rel(sum - fx, dc) < 0.005;
+    const terms = [...(parts as number[]), fx, dc];
+    const ok = ties(sum, dc, terms) || ties(sum - fx, dc, terms);
     out.push({ id: "cash", label: "CFO + CFI + CFF + FX = Δ cash", lhs: sum, rhs: dc, status: ok ? "pass" : "gap",
-      detail: ok ? "Cash-flow statement ties out." : "Gap usually reflects discontinued operations or cash reclassifications tagged outside the three sections." });
+      detail: ok ? "Cash-flow statement ties out (within filer rounding)." : "Gap usually reflects discontinued operations or cash reclassifications tagged outside the three sections." });
   } else out.push({ id: "cash", label: "CFO + CFI + CFF + FX = Δ cash", lhs: null, rhs: dc, status: "not_checkable", detail: "A cash-flow section total is not reported." });
   return out;
 }

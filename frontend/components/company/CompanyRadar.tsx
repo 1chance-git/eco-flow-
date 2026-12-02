@@ -15,12 +15,15 @@ import { useMedia } from "@/lib/useMedia";
 import { C_TALL, C_WIDE, CompanyGraph, type CSel } from "./CompanyGraph";
 
 const QUICK = ["AAPL", "MSFT", "NVDA", "JPM", "XOM", "MCD"];
+type Mode = "annual" | "quarterly";
+type Period = CompanyModel["years"][number];
 
 export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: string | null) => void }) {
   const company = useCompany(ticker);
   const market = useMarket(company.model ? ticker : null);
-  const [yearIdx, setYearIdx] = useState<number | null>(null);
-  useEffect(() => setYearIdx(null), [ticker]);
+  const [mode, setMode] = useState<Mode>("annual");
+  const [idx, setIdx] = useState<number | null>(null);
+  useEffect(() => setIdx(null), [ticker, mode]);
   const model = company.model;
   const usable = model && !model.unsupported && model.years.length > 0;
 
@@ -35,7 +38,10 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
       )}
       {company.error && <Problem title={`Could not load ${ticker}`} detail={company.error} />}
       {model?.unsupported && <Problem title={model.name} detail={model.unsupported} />}
-      {usable && <CompanyBody model={model} yearIdx={yearIdx ?? model.years.length - 1} onYear={setYearIdx} market={market} />}
+      {usable && (
+        <CompanyBody model={model} mode={model.quarters.length ? mode : "annual"} onMode={setMode} market={market}
+          idx={idx ?? (model.quarters.length && mode === "quarterly" ? model.quarters.length : model.years.length) - 1} onIdx={setIdx} />
+      )}
     </div>
   );
 }
@@ -54,8 +60,8 @@ function Intro({ onTicker }: { onTicker: (t: string) => void }) {
     <section className="glass rounded-3xl p-5 sm:p-6">
       <h2 className="eyebrow text-violet-300/90">Company micro-radar</h2>
       <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-slate-300">
-        Search any US-listed SEC filer. The radar puts the company at the hub and draws where its money came from and went in each fiscal year:
-        customers, suppliers and operations, government, lenders, shareholders and capital assets. Every figure is read from the company&apos;s 10-K
+        Search any US-listed SEC filer. The radar puts the company at the hub and draws where its money came from and went in each fiscal year or quarter:
+        customers, suppliers and operations, government, lenders, shareholders and capital assets. Every figure is read from the company&apos;s 10-K and 10-Q
         filings (SEC EDGAR XBRL), with the source tag and filing linked; anything a company does not report is shown as Not reported, never estimated.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -153,24 +159,35 @@ function SearchBar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: 
 }
 
 // ---------------------------------------------------------------------------------------------------
-function CompanyBody({ model, yearIdx, onYear, market }: {
+function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
   model: CompanyModel;
-  yearIdx: number;
-  onYear: (i: number) => void;
+  mode: Mode;
+  onMode: (m: Mode) => void;
+  idx: number;
+  onIdx: (i: number) => void;
   market: { data: MarketQuote | null; error: string | null };
 }) {
   const wide = useMedia("(min-width: 768px)", true);
-  const year = model.years[yearIdx];
+  const periods = mode === "annual" ? model.years : model.quarters;
+  const yearIdx = Math.min(idx, periods.length - 1);
+  const year = periods[yearIdx];
+  const q = mode === "quarterly";
+  const per = q ? "qtr" : "yr";
   const flows = useMemo(() => flowsOf(year), [year]);
   const spokes = useMemo(() => spokesOf(flows), [flows]);
   const checks = useMemo(() => checksOf(year, flows), [year, flows]);
   const gauges = useMemo(() => gaugesOf(model), [model]);
-  const history = useMemo(() => model.years.map((y) => ({ y, f: flowsOf(y) })), [model]);
+  const history = useMemo(() => periods.map((y) => ({ y, f: flowsOf(y) })), [periods]);
+  const valuation = useMemo(() => valuationBasis(model), [model]);
+  const chips = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chips.current; // keep the selected (usually latest) period chip in view
+    el?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [mode, yearIdx]);
   const [sel, setSel] = useState<CSel>(null);
   const close = useCallback(() => setSel(null), []);
-  const latest = yearIdx === model.years.length - 1;
-  const recent = model.years.slice(-8);
-  const offset = model.years.length - recent.length;
+  const recent = periods.slice(q ? -12 : -8);
+  const offset = periods.length - recent.length;
 
   return (
     <>
@@ -179,23 +196,40 @@ function CompanyBody({ model, yearIdx, onYear, market }: {
           <div className="min-w-0">
             <h2 className="eyebrow text-violet-300/90">Company money-flow radar</h2>
             <p className="mt-0.5 text-[12px] text-slate-400">
-              {model.name} · CIK {model.cik} · fiscal year ended {year.end} · USD per year, from 10-K filings
+              {model.name} · CIK {model.cik} · {q ? `${year.label}, quarter ended ${year.end} · USD per quarter, from 10-Q filings (Q4 from the 10-K)` : `fiscal year ended ${year.end} · USD per year, from 10-K filings`}
             </p>
           </div>
-          <div role="radiogroup" aria-label="Fiscal year" className="flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-panel/80 p-0.5">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          {model.quarters.length > 0 && (
+            <div role="radiogroup" aria-label="Period type" className="flex shrink-0 overflow-hidden rounded-full border border-line bg-panel/80 p-0.5">
+              {(
+                [
+                  ["annual", "Annual"],
+                  ["quarterly", "Quarterly"],
+                ] as [Mode, string][]
+              ).map(([k, label]) => (
+                <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => onMode(k)}
+                  className={`rounded-full px-3 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${mode === k ? "bg-slate-100 text-ink" : "text-slate-400 hover:text-slate-100"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div ref={chips} role="radiogroup" aria-label={q ? "Fiscal quarter" : "Fiscal year"} className="flex min-w-0 max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-panel/80 p-0.5 [scrollbar-width:none]">
             {recent.map((y, i) => (
-              <button key={y.end} type="button" role="radio" aria-checked={offset + i === yearIdx} onClick={() => onYear(offset + i)}
+              <button key={y.end} type="button" role="radio" aria-checked={offset + i === yearIdx} onClick={() => onIdx(offset + i)}
                 className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
                   offset + i === yearIdx ? "bg-violet-400 text-ink" : "text-slate-400 hover:text-slate-100"
                 }`}>
-                {y.label}
+                {q ? y.label.replace(" FY", " ’").replace(/’20(\d\d)/, "’$1") : y.label}
               </button>
             ))}
           </div>
+          </div>
         </div>
-        <MarketStrip market={market} flows={flows} latest={latest} fy={year.label} />
+        <MarketStrip market={market} basis={valuation} />
         <div className="px-1 pb-2 sm:px-3">
-          <CompanyGraph L={wide ? C_WIDE : C_TALL} spokes={spokes} flows={flows} name={model.name} ticker={model.ticker} fy={year.label} sel={sel} onSelect={setSel} />
+          <CompanyGraph L={wide ? C_WIDE : C_TALL} spokes={spokes} flows={flows} name={model.name} ticker={model.ticker} fy={year.label} per={per} sel={sel} onSelect={setSel} />
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-3 pb-2 pt-1 text-[11px] text-slate-400 sm:px-4">
             {spokes.map((s) => (
               <span key={s.id} className="inline-flex items-center gap-1.5">
@@ -204,7 +238,7 @@ function CompanyBody({ model, yearIdx, onYear, market }: {
               </span>
             ))}
             <span className="w-full text-[10.5px] text-slate-500">
-              Width and particle speed scale with √(USD/yr). REPORTED = a single 10-K value; DERIVED (*) = arithmetic on reported values, shown in the inspector;
+              Width and particle speed scale with √(USD/{per}).{q && " Quarterly DERIVED values come from year-to-date or full-year filings (formula in the inspector)."} REPORTED = a single filed value; DERIVED (*) = arithmetic on reported values, shown in the inspector;
               dashed grey = Not reported. Tap any node or pipe to inspect sources.
             </span>
           </div>
@@ -215,11 +249,11 @@ function CompanyBody({ model, yearIdx, onYear, market }: {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <Checks checks={checks} fy={year.label} />
-        <Statements model={model} history={history} yearIdx={yearIdx} />
+        <Statements model={model} history={history} yearIdx={yearIdx} q={q} />
       </div>
 
       <footer className="border-t border-line pt-4 font-mono text-[10.5px] leading-relaxed text-slate-500">
-        Source: SEC EDGAR XBRL company facts (10-K, latest filing per period, so restatements replace originals) · tags fall back through an ordered us-gaap list
+        Source: SEC EDGAR XBRL company facts (10-K and 10-Q, latest filing per period, so restatements replace originals) · tags fall back through an ordered us-gaap list
         year by year · nothing is imputed · {MARKET_AVAILABLE ? "market quote: Yahoo Finance via yfinance (unofficial, personal use)" : "no market prices on the public site"} ·
         not investment advice, no forecasts.
       </footer>
@@ -228,24 +262,43 @@ function CompanyBody({ model, yearIdx, onYear, market }: {
         open={!!sel}
         onClose={close}
         title={sel ? (sel.type === "node" && sel.id === "company" ? model.name : spokes.find((s) => s.id === sel.id)?.title) : ""}
-        subtitle={`${year.label} · fiscal year ended ${year.end}`}
+        subtitle={`${year.label} · ${q ? "quarter" : "fiscal year"} ended ${year.end}`}
       >
-        {sel && sel.id === "company" && <HubDetail model={model} yearIdx={yearIdx} flows={flows} checks={checks} />}
+        {sel && sel.id === "company" && <HubDetail period={year} flows={flows} checks={checks} cik={model.cik} />}
         {sel && sel.id !== "company" && (
-          <SpokeDetail model={model} spoke={spokes.find((s) => s.id === sel.id)!} revenue={flows.revenue.value} history={history.map(({ y, f }) => ({ label: y.label, end: y.end, m: spokesOf(f).find((s) => s.id === sel.id)!.measure }))} />
+          <SpokeDetail model={model} q={q} spoke={spokes.find((s) => s.id === sel.id)!} revenue={flows.revenue.value} history={history.map(({ y, f }) => ({ label: y.label, end: y.end, m: spokesOf(f).find((s) => s.id === sel.id)!.measure }))} />
         )}
       </InspectorSheet>
     </>
   );
 }
 
-function MarketStrip({ market, flows, latest, fy }: { market: { data: MarketQuote | null; error: string | null }; flows: Flows; latest: boolean; fy: string }) {
+interface Valuation {
+  label: string; // "TTM to Q3 FY2026" or "FY2025"
+  ni: number | null;
+  fcf: number | null;
+}
+
+/** Earnings basis for valuation: trailing four reported/derived quarters when all exist, else latest FY. */
+function valuationBasis(model: CompanyModel): Valuation {
+  const last4 = model.quarters.slice(-4);
+  const fy = model.years[model.years.length - 1];
+  if (last4.length === 4 && days(last4[0].start ?? last4[0].end, last4[3].end) < 380) {
+    const fl = last4.map(flowsOf);
+    const sum = (g: (f: Flows) => number | null) => (fl.every((f) => g(f) !== null) ? fl.reduce((a, f) => a + g(f)!, 0) : null);
+    const ni = sum((f) => f.netIncome.value);
+    if (ni !== null && last4[3].end > fy.end) return { label: `TTM to ${last4[3].label}`, ni, fcf: sum((f) => f.fcf.value) };
+  }
+  const f = flowsOf(fy);
+  return { label: fy.label, ni: f.netIncome.value, fcf: f.fcf.value };
+}
+const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+
+function MarketStrip({ market, basis }: { market: { data: MarketQuote | null; error: string | null }; basis: Valuation }) {
   const q = market.data;
   const cap = q?.market_cap ?? null;
-  const ni = flows.netIncome.value;
-  const fcf = flows.fcf.value;
-  const pe = cap && ni && ni > 0 ? cap / ni : null;
-  const fcfY = cap && fcf !== null ? (fcf / cap) * 100 : null;
+  const pe = cap && basis.ni && basis.ni > 0 ? cap / basis.ni : null;
+  const fcfY = cap && basis.fcf !== null ? (basis.fcf / cap) * 100 : null;
   const cell = (k: string, v: string, title?: string) => (
     <div className="min-w-0" title={title}>
       <div className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-slate-500">{k}</div>
@@ -264,8 +317,8 @@ function MarketStrip({ market, flows, latest, fy }: { market: { data: MarketQuot
         <>
           {cell("Last close", q.price !== null ? `${q.currency === "USD" || !q.currency ? "$" : q.currency + " "}${q.price.toFixed(2)}` : "Not measured", `as of ${q.price_date}`)}
           {cell("Market cap", fmtUsd(cap))}
-          {cell(`Mkt cap ÷ ${fy} net income`, pe ? `${pe.toFixed(1)}×` : "n/m", latest ? undefined : "Today's market cap against an older fiscal year")}
-          {cell(`${fy} FCF ÷ mkt cap`, fcfY !== null ? `${fcfY.toFixed(1)}%` : "n/m")}
+          {cell(`Mkt cap ÷ net income (${basis.label})`, pe ? `${pe.toFixed(1)}×` : "n/m", "Earnings basis: trailing four quarters when all are available, else the latest fiscal year")}
+          {cell(`FCF ÷ mkt cap (${basis.label})`, fcfY !== null ? `${fcfY.toFixed(1)}%` : "n/m")}
           <span className="ml-auto rounded-full border border-amber-500/50 px-2 py-0.5 font-mono text-[9.5px] tracking-wider text-amber-300" title={q.source}>
             UNOFFICIAL · YAHOO {q.price_date}
           </span>
@@ -288,7 +341,7 @@ function MicroGauges({ gauges }: { gauges: MicroGauge[] }) {
   return (
     <section aria-label="Micro gauges" className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-        <h2 className="eyebrow text-violet-300/90">Micro gauges · vs the company&apos;s own history</h2>
+        <h2 className="eyebrow text-violet-300/90">Micro gauges · fiscal years vs the company&apos;s own history</h2>
         <span className="font-mono text-[10px] text-slate-500">Marker = where the latest fiscal year sits between this company&apos;s own lowest and highest year. No external thresholds.</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -376,13 +429,13 @@ const STATEMENT_ROWS: [string, (f: Flows, m: Record<ConceptId, Measure>) => Meas
   ["Total equity", (_f, m) => m.equity],
 ];
 
-function Statements({ model, history, yearIdx }: { model: CompanyModel; history: { y: CompanyModel["years"][number]; f: Flows }[]; yearIdx: number }) {
+function Statements({ model, history, yearIdx, q }: { model: CompanyModel; history: { y: Period; f: Flows }[]; yearIdx: number; q: boolean }) {
   const cols = history.slice(-6);
   const first = history.length - cols.length;
   return (
     <section className="glass min-w-0 rounded-2xl" aria-label="Reported statements">
       <header className="border-b border-line px-4 py-3">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} fiscal years</h2>
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} {q ? "fiscal quarters" : "fiscal years"}</h2>
         <p className="mt-0.5 text-xs text-slate-500">Hover a value for its us-gaap tag and filing. — = not reported. * = derived.</p>
       </header>
       <div className="overflow-x-auto p-3">
@@ -414,7 +467,7 @@ function Statements({ model, history, yearIdx }: { model: CompanyModel; history:
           </tbody>
         </table>
       </div>
-      <div className="px-4 pb-3 font-mono text-[10px] text-slate-500">CIK {model.cik} · {model.years.length} fiscal years available in XBRL</div>
+      <div className="px-4 pb-3 font-mono text-[10px] text-slate-500">CIK {model.cik} · {model.years.length} fiscal years and {model.quarters.length} quarters in XBRL (last five fiscal years shown quarterly)</div>
     </section>
   );
 }
@@ -452,12 +505,12 @@ function MeasureBlock({ m, cik, revenue }: { m: Measure; cik: number; revenue?: 
   );
 }
 
-function SpokeDetail({ model, spoke, revenue, history }: { model: CompanyModel; spoke: Spoke; revenue: number | null; history: { label: string; end: string; m: Measure }[] }) {
+function SpokeDetail({ model, q, spoke, revenue, history }: { model: CompanyModel; q: boolean; spoke: Spoke; revenue: number | null; history: { label: string; end: string; m: Measure }[] }) {
   const parts = spoke.breakdown.filter((b) => b !== spoke.measure);
   return (
     <div className="space-y-4">
       <p className="text-[11.5px] leading-relaxed text-slate-400">
-        {spoke.direction === "in" ? "Money in from" : "Money out to"} {spoke.title.toLowerCase()} during the fiscal year, as reported in the 10-K.
+        {spoke.direction === "in" ? "Money in from" : "Money out to"} {spoke.title.toLowerCase()} during the {q ? "fiscal quarter, from the 10-Q (Q4 from the 10-K)" : "fiscal year, as reported in the 10-K"}.
       </p>
       <MeasureBlock m={spoke.measure} cik={model.cik} revenue={spoke.id === "customers" ? null : revenue} />
       {parts.length > 0 && (
@@ -487,8 +540,8 @@ function SpokeDetail({ model, spoke, revenue, history }: { model: CompanyModel; 
   );
 }
 
-function HubDetail({ model, yearIdx, flows, checks }: { model: CompanyModel; yearIdx: number; flows: Flows; checks: Check[] }) {
-  const m = model.years[yearIdx].m;
+function HubDetail({ period, flows, checks, cik }: { period: Period; flows: Flows; checks: Check[]; cik: number }) {
+  const m = period.m;
   const bs: [string, Measure][] = [
     [CONCEPTS.assets.label, m.assets], [flows.liabilities.label, flows.liabilities], [CONCEPTS.equity.label, m.equity],
     [CONCEPTS.cash.label, m.cash], ["Measured debt", flows.totalDebt],
@@ -498,7 +551,7 @@ function HubDetail({ model, yearIdx, flows, checks }: { model: CompanyModel; yea
   return (
     <div className="space-y-4">
       <div>
-        <div className="eyebrow mb-1">Balance sheet at fiscal year end</div>
+        <div className="eyebrow mb-1">Balance sheet at period end</div>
         {bs.map(([k, x]) => (
           <KV key={k} k={k} v={<span title={x.sources.map((s) => s.tag).join(" + ")}>{fmtUsd(x.value)}{x.basis === "derived" ? "*" : ""}</span>} />
         ))}
@@ -520,7 +573,7 @@ function HubDetail({ model, yearIdx, flows, checks }: { model: CompanyModel; yea
         {[flows.cfo, m.assets, flows.liabilities, m.equity].map((x) => (
           <div key={x.label}>
             <div className="mb-1 text-[11px] text-slate-300">{x.label}</div>
-            <Sources m={x} cik={model.cik} />
+            <Sources m={x} cik={cik} />
           </div>
         ))}
       </div>

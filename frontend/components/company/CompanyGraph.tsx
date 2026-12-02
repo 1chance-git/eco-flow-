@@ -51,7 +51,6 @@ export function companyEdges(spokes: Spoke[]): CEdge[] {
   });
 }
 
-const edgeLabel = (e: CEdge) => (e.missing ? "Not reported" : `${fmtUsd(e.value)}/yr`);
 
 const BASIS: Record<Measure["basis"], { text: string; tone: string }> = {
   reported: { text: "REPORTED", tone: "#34D399" },
@@ -63,18 +62,19 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…`
 
 export type CSel = { type: "node"; id: CNodeId } | { type: "edge"; id: SpokeId } | null;
 
-export function CompanyGraph({ L, spokes, flows, name, ticker, fy, sel, onSelect }: {
+export function CompanyGraph({ L, spokes, flows, name, ticker, fy, per = "yr", sel, onSelect }: {
   L: Layout<CNodeId>;
   spokes: Spoke[];
   flows: Flows;
   name: string;
   ticker: string;
   fy: string;
+  per?: "yr" | "qtr";
   sel: CSel;
   onSelect: (s: CSel) => void;
 }) {
   const edges = useMemo(() => companyEdges(spokes), [spokes]);
-  const placed = useMemo(() => placeEdges(edges, L, edgeLabel), [edges, L]);
+  const placed = useMemo(() => placeEdges(edges, L, (e: CEdge) => (e.missing ? "Not reported" : `${fmtUsd(e.value)}/${per}`)), [edges, L, per]);
   const compact = L.name === "tall";
   const rev = flows.revenue.value;
   const selSpoke = sel?.type === "edge" ? sel.id : sel?.type === "node" && sel.id !== "company" ? sel.id : null;
@@ -212,7 +212,7 @@ function HubCard({ L, flows, name, ticker, fy, selected, dim, onSelect }: {
   return (
     <g {...cardProps(onSelect, `${name} ${fy}: cash from operations ${fmtUsd(cfo)}`, "company")} opacity={dim ? 0.55 : 1}>
       <Frame x0={x0} y0={y0} w={n.w} h={n.h} accent="#A78BFA" selected={selected} />
-      <text x={x0 + pad} y={y0 + 22} fill="#F1F5F9" fontSize={compact ? 13 : 14.5} fontWeight="600">{clip(name, compact ? 20 : 26)}</text>
+      <text x={x0 + pad} y={y0 + 22} fill="#F1F5F9" fontSize={compact ? 13 : 14.5} fontWeight="600">{clip(name, compact ? 20 : Math.max(12, Math.floor((n.w - 2 * pad - `${ticker} · ${fy}`.length * 6.4 - 12) / 8.4)))}</text>
       <text x={x0 + n.w - pad} y={y0 + 22} textAnchor="end" fill="#A78BFA" fontSize="10.5" fontFamily="var(--font-mono)" letterSpacing="0.06em">{compact ? ticker : `${ticker} · ${fy}`}</text>
       <text x={x0 + pad} y={y0 + 44} fill="#94A3B8" fontSize="10" fontFamily="var(--font-mono)" letterSpacing="0.04em">CASH FROM OPERATIONS</text>
       <text x={x0 + pad} y={y0 + 70} fill={cfo === null ? "#64748B" : cfo < 0 ? "#FB7185" : "#E2E8F0"} fontSize={compact ? 20 : 23} fontWeight="600" fontFamily="var(--font-mono)">

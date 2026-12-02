@@ -66,7 +66,7 @@ export function CompanyHeader({ nav }: { nav: React.ReactNode }) {
           <span className="beacon relative h-2.5 w-2.5 shrink-0 rounded-full bg-violet-400" aria-hidden />
           <div className="min-w-0">
             <h1 className="truncate font-mono text-[13px] font-semibold tracking-[0.14em] text-slate-50">COMPANY MICRO-RADAR</h1>
-            <p className="truncate font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-500">Read-only · SEC EDGAR 10-K XBRL</p>
+            <p className="truncate font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-500">Read-only · SEC EDGAR 10-K / 10-Q XBRL</p>
           </div>
         </div>
         {nav}
