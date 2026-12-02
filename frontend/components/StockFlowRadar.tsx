@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { coverageLabel, fmtPct, fmtSide, fmtT, humanize, isNum, sectorLabel, shortDate } from "@/lib/format";
 import { buildEdges, CHANNELS, type Edge, type Layout, type NodeId, placeEdges, STOCK_COLORS, TALL, WIDE } from "@/lib/radar";
@@ -174,7 +174,31 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
   gauges: Gauges | null;
 }) {
   const wide = useMedia("(min-width: 768px)", true);
-  const L = wide ? WIDE : TALL;
+  // Phones choose between the desktop hub-and-spoke (pannable/zoomable) and the portrait layout.
+  const [mode, setMode] = useState<"hub" | "portrait">("hub");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("radar-layout");
+      if (saved === "hub" || saved === "portrait") setMode(saved);
+    } catch {
+      /* storage unavailable: keep default */
+    }
+  }, []);
+  const chooseMode = (m: "hub" | "portrait") => {
+    setMode(m);
+    try {
+      localStorage.setItem("radar-layout", m);
+    } catch {
+      /* ignore */
+    }
+  };
+  const hubOnPhone = !wide && mode === "hub";
+  const L = wide || mode === "hub" ? WIDE : TALL;
+  const ZOOMS = [820, 1000, 1240];
+  const [zoom, setZoom] = useState(0);
+  const zoomW = ZOOMS[zoom];
+  const scroller = useRef<HTMLDivElement>(null);
+  const centerFrac = useRef<number | null>(null); // keeps the view centred across zoom steps
   const [showStock, setShowStock] = useState(true);
   const [sel, setSel] = useState<Sel>(null);
   const close = useCallback(() => setSel(null), []);
@@ -184,6 +208,26 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
   const selNode = sel?.type === "node" ? sel.id : null;
   const selEdge = sel?.type === "edge" ? sel.edge.key : null;
   const related = (e: Edge) => (selNode ? e.from === selNode || e.to === selNode : selEdge ? e.key === selEdge : true);
+  const hasData = !!(flows && views);
+
+  // Centre the pannable hub view on Commercial Banks on load / mode switch, and keep the
+  // current centre when zooming.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!hubOnPhone || !el || !hasData) return;
+    const frac = centerFrac.current ?? WIDE.node.commercial_banks.x / WIDE.w;
+    el.scrollLeft = Math.max(0, frac * zoomW - el.clientWidth / 2);
+    centerFrac.current = null;
+  }, [hubOnPhone, zoomW, hasData]);
+  const stepZoom = (d: number) => {
+    const el = scroller.current;
+    if (el) centerFrac.current = (el.scrollLeft + el.clientWidth / 2) / zoomW;
+    setZoom((z) => Math.max(0, Math.min(ZOOMS.length - 1, z + d)));
+  };
+  const recenter = () => {
+    const el = scroller.current;
+    if (el) el.scrollTo({ left: Math.max(0, (WIDE.node.commercial_banks.x / WIDE.w) * zoomW - el.clientWidth / 2), behavior: "smooth" });
+  };
 
   return (
     <section aria-label="Stock-and-flow radar" className="glass relative overflow-hidden rounded-3xl">
@@ -195,21 +239,52 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
             {sheets?.snapshot_date ? ` · balance sheets ${sheets.snapshot_date}` : ""}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowStock((v) => !v)}
-          aria-pressed={showStock}
-          className={`rounded-full border px-3 py-1 font-mono text-[10.5px] tracking-wide ${showStock ? "border-cyan-500/50 text-cyan-300" : "border-line text-slate-500"}`}
-        >
-          {showStock ? "◉" : "○"} Stock-change channels
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!wide && (
+            <div role="radiogroup" aria-label="Radar layout" className="flex overflow-hidden rounded-full border border-line bg-panel/80 p-0.5">
+              {(
+                [
+                  ["hub", "Hub & Spoke"],
+                  ["portrait", "Portrait"],
+                ] as ["hub" | "portrait", string][]
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === k}
+                  onClick={() => chooseMode(k)}
+                  className={`rounded-full px-3 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
+                    mode === k ? "bg-cyan-400 text-ink" : "text-slate-400 hover:text-slate-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowStock((v) => !v)}
+            aria-pressed={showStock}
+            className={`rounded-full border px-3 py-1 font-mono text-[10.5px] tracking-wide ${showStock ? "border-cyan-500/50 text-cyan-300" : "border-line text-slate-500"}`}
+          >
+            {showStock ? "◉" : "○"} Stock-change channels
+          </button>
+        </div>
       </div>
       {flowsError && <div className="p-4"><ErrorBox error={flowsError} /></div>}
       {sheetsError && <div className="p-4"><ErrorBox error={sheetsError} /></div>}
       {!flows && !flowsError && <div className="p-6"><Loading label="Loading sector flows" /></div>}
       {flows && views && (
         <div className="px-1 pb-2 sm:px-3">
-          <svg viewBox={`0 0 ${L.w} ${L.h}`} className="mx-auto block h-auto w-full" style={{ maxHeight: wide ? 720 : undefined }} role="img"
+          <div
+            ref={scroller}
+            data-radar-scroller={hubOnPhone ? "hub" : undefined}
+            className={hubOnPhone ? "touch-pan-x touch-pan-y touch-pinch-zoom overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-2xl [scrollbar-width:thin]" : ""}
+          >
+          <svg viewBox={`0 0 ${L.w} ${L.h}`} className={hubOnPhone ? "block h-auto max-w-none" : "mx-auto block h-auto w-full"}
+            style={hubOnPhone ? { width: zoomW } : { maxHeight: wide ? 720 : undefined }} role="img"
             aria-label="Animated network of money flows between the Federal Reserve, Treasury, banks, households and firms, and the foreign sector">
             <defs>
               <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
@@ -267,6 +342,26 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
               </g>
             ))}
           </svg>
+          </div>
+          {hubOnPhone && (
+            <div className="flex items-center justify-between gap-2 px-2 pt-2">
+              <span className="font-mono text-[10px] text-slate-500">Drag to pan · pinch or ± to zoom</span>
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    ["−", "Zoom out", () => stepZoom(-1), zoom === 0],
+                    ["+", "Zoom in", () => stepZoom(1), zoom === ZOOMS.length - 1],
+                    ["⌖", "Center on Commercial Banks", recenter, false],
+                  ] as [string, string, () => void, boolean][]
+                ).map(([g, label, fn, disabled]) => (
+                  <button key={label} type="button" aria-label={label} title={label} onClick={fn} disabled={disabled}
+                    className="grid h-8 w-8 place-items-center rounded-full border border-line bg-panel/80 font-mono text-[14px] text-slate-200 disabled:opacity-35">
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <Legend showStock={showStock} />
         </div>
       )}
