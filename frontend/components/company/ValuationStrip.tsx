@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoTip } from "@/components/guide/InfoTip";
 import { Sparkline } from "@/components/Sparkline";
 import { fmtUsd } from "@/lib/company";
 import {
@@ -129,10 +130,10 @@ function YieldTrack({ b, current, riskFree, label }: { b: Baseline; current: num
 
 function Card({ id, title, badge, children }: { id: string; title: string; badge: React.ReactNode; children: React.ReactNode }) {
   return (
-    <article className="glass relative min-w-0 overflow-hidden rounded-2xl p-3.5 pl-4" data-valuation={id}>
+    <article className="glass relative min-w-0 rounded-2xl p-3.5 pl-4" data-valuation={id}>
       <span aria-hidden className="absolute bottom-3.5 left-0 top-3.5 w-[2px] rounded-full bg-violet-400" />
       <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-        <h3 className="min-w-0 text-[12.5px] font-semibold text-slate-100">{title}</h3>
+        <h3 className="min-w-0 text-[12.5px] font-semibold text-slate-100">{title}<InfoTip tipKey={id} label={title} /></h3>
         {badge}
       </div>
       {children}

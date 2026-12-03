@@ -6,6 +6,7 @@ import { SNAPSHOT } from "@/lib/snapshot";
 import type { Reconciliation, SnapshotKey } from "@/lib/types";
 
 import { ExportLink } from "./ExportLink";
+import { GuideButton } from "./guide/RadarGuideDrawer";
 
 const SOURCES: { key: string; label: string }[] = [
   { key: "FRED", label: "FRED" },
@@ -69,6 +70,7 @@ export function TelemetryHeader({ recon, snapshot, onSnapshot, snapshots, nav }:
         </ul>
 
         <div className="ml-auto flex items-center gap-2">
+          <GuideButton view="macro" />
           <div role="radiogroup" aria-label="Balance-sheet snapshot" className="flex overflow-hidden rounded-full border border-line bg-panel/80 p-0.5">
             {(
               [

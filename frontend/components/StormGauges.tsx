@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { fmtNum, fmtOrdinal, fmtPct, fmtT, fmtUnitValue, humanize, isNum } from "@/lib/format";
 import type { Gauge, Gauges } from "@/lib/types";
 
+import { InfoTip } from "./guide/InfoTip";
 import { ErrorBox, Loading, QualityBadge } from "./ui";
 
 // Percentile bands exactly as BLOCK 01 classifies them (standardization.BANDS).
@@ -110,7 +111,7 @@ function CompositeCard({ g }: { g: Gauge }) {
   return (
     <article className="glass flex min-w-0 flex-col rounded-2xl p-4" data-gauge={g.gauge_id}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[14px] font-semibold text-slate-50">{g.label}</h3>
+        <h3 className="text-[14px] font-semibold text-slate-50">{g.label}<InfoTip tipKey={g.gauge_id} label={g.label} /></h3>
         <Pill color={color}>{g.band.toUpperCase()}</Pill>
       </div>
       <RadialGauge p={g.historical_percentile} score={g.score} color={color} />
@@ -209,7 +210,7 @@ function CapitalXRay({ g }: { g: Gauge }) {
   return (
     <article className="glass flex min-w-0 flex-col gap-4 rounded-2xl p-4" data-gauge={g.gauge_id}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[14px] font-semibold text-slate-50">{g.label}</h3>
+        <h3 className="text-[14px] font-semibold text-slate-50">{g.label}<InfoTip tipKey={g.gauge_id} label={g.label} /></h3>
         <Pill color="#94A3B8">NO COMPOSITE</Pill>
       </div>
       {pas && (

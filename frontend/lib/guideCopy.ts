@@ -1,0 +1,170 @@
+// Plain-English copy for the "How to read this radar" drawer and the ⓘ tooltips.
+// Describes what each element measures and how to read its baseline. Never a recommendation,
+// forecast or price target. Wording mirrors what the cards actually compute.
+export type GuideView = "macro" | "company";
+export type Block = { p: string } | { ul: [term: string, text: string][] };
+export interface GuideSection {
+  id: string;
+  title: string;
+  blocks: Block[];
+}
+
+const NO_ADVICE = "This radar is read-only: it explains what the numbers are. It never forecasts or tells you what to buy or sell.";
+
+const MACRO: GuideSection[] = [
+  {
+    id: "big-picture",
+    title: "1 · The big picture",
+    blocks: [
+      { p: "A price chart only shows what traders agreed on a moment ago. This radar looks under the hood instead: official accounts of where money comes from, where it goes next, and whether the machine is healthy." },
+      { p: "Every number comes from the US Treasury's daily statements, the Federal Reserve's data (FRED) or the Bureau of Economic Analysis, and each card says when it was last updated. " + NO_ADVICE },
+    ],
+  },
+  {
+    id: "pipes",
+    title: "2 · Reading the money-flow map",
+    blocks: [
+      {
+        ul: [
+          ["Boxes (the buckets)", "Each box is one sector's balance sheet: the Federal Reserve, US Treasury, Commercial Banks (the hub), Households & Firms, the Foreign Sector, and 'Unallocated' for Treasury cash the official data doesn't attribute to anyone."],
+          ["Minus signs", "−$38.54T on the Treasury means it owes more than the assets measured here: net position = assets − liabilities. A minus is a net amount owed, not an error."],
+          ["Awaiting Data / Not measured", "The official figure isn't published yet or isn't part of the data this radar reads. It stays blank rather than showing a made-up zero."],
+          ["Pipes (the cash flows)", "Each glowing pipe is money moving between two boxes over a year ($T/yr is trillions, $B/yr is billions). Thicker pipes and faster particles mean more dollars; the scale uses the square root so small flows stay visible."],
+          ["Solid vs dashed", "Solid pipes are real cash transactions from the Treasury's daily statements and national accounts: taxes, benefits, spending, debt sales, trade. Dashed pipes are changes in a stock, like the Fed's balance sheet or bank credit, which include valuation moves and not only transactions."],
+          ["Tap to inspect", "Tap any box or pipe for its exact numbers and sources. The Balance sheets strip picks which quarter-end the boxes describe; the layout buttons only move the boxes and never change the numbers."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "gauges",
+    title: "3 · Reading the gauges",
+    blocks: [
+      { p: "Each storm gauge scores a topic against its own recent history (about 10 years) as a percentile: 0 is the lowest it has been, 100 the highest. The bands are Low (under 25th), Moderate (25–50), Elevated (50–75), High (75–90) and Extreme (90+). Cool colours mean low versus its past, amber is elevated, red and rose are high. A high percentile means high compared with its own history, not that anything is right or wrong." },
+      {
+        ul: [
+          ["Inflation Heat", "How fast consumer prices are rising, blending CPI and PCE (yearly and 3-month pace)."],
+          ["Debt-Service Burden", "How heavy federal interest is against tax receipts and GDP, plus how indebted the domestic non-financial economy is."],
+          ["Yield Curve & Liquidity Stress", "How tight money-market conditions are: the 10-year minus 2-year yield gap, Fed balance-sheet change, Treasury cash drain and bank-credit growth."],
+          ["Capital Allocation X-Ray", "No single score by design. It shows productive investment as a share of GDP, how much corporate profit is kept versus paid out, and a leverage-versus-investment proxy, each against its own history."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "checks",
+    title: "4 · Reading the integrity checks",
+    blocks: [
+      { p: "Double-entry accounting means every dollar leaving one box arrives in another, and every balance sheet satisfies Assets = Liabilities + Equity. The radar recomputes these identities on every run: sector flows net to zero, Treasury deposits minus withdrawals equal the change in its cash account, the Fed's balance sheet balances, and the Treasury's month-to-date totals match its daily numbers." },
+      {
+        ul: [
+          ["PASS", "It balances within tolerance."],
+          ["FLAGGED", "Public figures disagree by more than tolerance, for example the Treasury's own month-to-date total versus the sum of its daily amounts on a few dates. It is a real discrepancy in published data, shown on purpose and kept exactly as published; it does not mean the radar is broken."],
+        ],
+      },
+    ],
+  },
+];
+
+const COMPANY: GuideSection[] = [
+  {
+    id: "big-picture",
+    title: "1 · The big picture",
+    blocks: [
+      { p: "A price chart only shows what traders agreed on a moment ago. This radar looks at the company's own filings instead: the cash that actually flows in from customers and out to suppliers, government, lenders, shareholders and investment, and whether that engine is healthy." },
+      { p: "Figures come from SEC 10-K (annual) and 10-Q (quarterly) filings. The share price is the only market input; it is labelled UNOFFICIAL and is delayed. " + NO_ADVICE },
+    ],
+  },
+  {
+    id: "pipes",
+    title: "2 · Reading the money-flow map",
+    blocks: [
+      {
+        ul: [
+          ["The hub", "The company sits in the middle with its cash from operations, net income, free cash flow and debt."],
+          ["The six boxes", "Customers (revenue in), Suppliers & operations (operating costs), Government (income tax), Lenders (interest), Shareholders (dividends + buybacks) and Capital assets (capex + acquisitions)."],
+          ["Pipes", "Each pipe is dollars for the chosen year or quarter ($B or $T). Thicker pipes and faster particles mean more money; the scale uses the square root so small flows stay visible."],
+          ["Solid vs dashed", "Solid pipes are amounts the company reported. A dashed grey pipe means Not reported: the company doesn't file that line (banks often have no operating costs), and the radar leaves it empty instead of showing a made-up zero."],
+          ["REPORTED vs DERIVED", "REPORTED is one value straight from a filing. DERIVED is simple arithmetic on reported values (for example, Q4 = full year minus the first nine months); tap a box to see the formula and the filing."],
+          ["Annual vs Quarterly", "Annual shows fiscal years as filed. Quarterly shows seasonality; each quarter is a reported 3-month figure or a stated subtraction."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "gauges",
+    title: "3 · Reading the gauges and the valuation check",
+    blocks: [
+      { p: "Each engine gauge places the latest fiscal year between the company's own lowest and highest year (up to 10 years). Green is the healthier end of its own range, amber the middle, rose the weaker end; violet means neither end is good or bad." },
+      {
+        ul: [
+          ["Liquidity", "Current assets ÷ current liabilities: can short-term assets cover bills due within a year?"],
+          ["Debt service", "Operating income ÷ interest: how many times profit covers interest."],
+          ["Capital allocation", "Dividends + buybacks ÷ operating cash flow: how much cash is handed back to shareholders. Neither good nor bad by itself."],
+          ["Earnings quality", "Operating cash flow ÷ net income: above 1× means reported profit is backed by cash."],
+          ["Leverage", "Debt ÷ operating cash flow: roughly how many years of operating cash it would take to repay the debt."],
+        ],
+      },
+      {
+        ul: [
+          ["Enterprise Value (EV)", "The price tag for the whole business: market cap + debt (+ any preferred stock and minority interest) − cash and short-term investments."],
+          ["FCF yield (FCF / EV)", "Free cash flow (operating cash flow − capex) over the last twelve months as a percent of EV: the yearly cash return on the whole price, before deducting stock-based pay."],
+          ["Owner earnings", "FCF − stock-based compensation (SBC): the cash left for outside owners after paying employees in shares. The SBC drag meter shows what share of FCF that is."],
+          ["Baselines", "5Y Avg and median are the company's own yield over about the last 20 quarters at the prices of those dates. The 10Y Treasury tick is what a risk-free 10-year bond pays now. Below the Treasury tick means today's cash return is lower than a risk-free bond; above it means higher. The spread is shown in basis points (100 bps = 1 percentage point)."],
+          ["ROIC", "After-tax operating profit ÷ average invested capital (equity + debt − cash): how much each dollar put into the business earns."],
+          ["Reference bands", "The band labels (Compressed / Decent / Wide for yield versus Treasuries; under 8% / 8–15% / over 15% for ROIC; under 10% / 10–25% / over 25% for SBC drag) are analytical reference benchmarks set by the radar owner. They are not data and not advice."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "checks",
+    title: "4 · Reading the integrity checks",
+    blocks: [
+      { p: "Every dollar has to balance. The radar recomputes the accounting identities from the reported totals: Assets = Liabilities + Equity, and operating + investing + financing cash flow + currency effect = change in cash. The valuation card adds two more: EV re-added from its parts, and SEC share count × close compared with Yahoo's market cap." },
+      {
+        ul: [
+          ["PASS", "It balances (statement checks allow for the rounding companies file in)."],
+          ["GAP / FLAGGED", "A real difference worth knowing about, for example temporary equity with no standard tag, or a share count that doesn't line up with the quote. It is shown rather than hidden."],
+          ["NOT CHECKABLE", "A needed figure isn't reported or no market quote is available."],
+        ],
+      },
+    ],
+  },
+];
+
+export const GUIDE: Record<GuideView, { title: string; subtitle: string; sections: GuideSection[] }> = {
+  macro: { title: "How to read the Macro Weather Radar", subtitle: "US sector money flows, gauges and integrity checks", sections: MACRO },
+  company: { title: "How to read the Company Micro-Radar", subtitle: "SEC filings: cash flows, engine gauges and valuation", sections: COMPANY },
+};
+
+/** Two-sentence ⓘ tooltips: what it measures, and what healthy vs stretched looks like. */
+export const TIPS: Record<string, string> = {
+  // macro storm gauges (keyed by gauge_id)
+  inflation_heat:
+    "Measures how fast consumer prices are rising, using CPI and PCE at a yearly and a 3-month pace. Against its own last 10 years, a low percentile means calm prices and a high one (amber or red) means prices are rising unusually fast.",
+  debt_service_burden:
+    "Measures how much federal interest costs relative to tax receipts and GDP, plus how indebted the domestic non-financial economy is. A low percentile is a light burden versus the past decade; a high one means interest is taking a stretched share.",
+  yield_curve_treasury_liquidity_stress:
+    "Measures how tight money-market conditions are, from the 10Y−2Y yield gap, Fed balance-sheet change, Treasury cash drain and bank-credit growth. Low means looser than usual over the past decade; high means tighter than usual.",
+  speculative_vs_productive_capital:
+    "Shows whether money goes into productive investment (buildings, equipment, software) or into payouts and leverage, with no single score. Read each bar against its own history: for example the 99th percentile means near the highest in the last decade.",
+  // company engine gauges (keyed by gauge id)
+  liquidity:
+    "Measures whether short-term assets cover bills due within a year (the current ratio). Above about 1× they do; a marker near the company's own low end is tighter than it has usually been.",
+  debt_service:
+    "Measures how many times operating income covers interest costs. Higher is a bigger cushion; a marker near the company's own low end means the cushion is thinner than usual.",
+  capital_allocation:
+    "Shows what share of operating cash flow is returned to shareholders through dividends and buybacks. It is neither good nor bad on its own; the marker only shows whether payouts are high or low versus the company's own history.",
+  earnings_quality:
+    "Compares operating cash flow with reported net income. Above 1× means profit is backed by real cash; staying below 1× means profit is running ahead of cash.",
+  leverage:
+    "Measures debt as years of operating cash flow needed to repay it. Lower is lighter; a marker near the company's own high end means debt is heavy relative to the cash it generates.",
+  // company valuation cards
+  fcf_ev:
+    "Measures the cash a business generates in a year (operating cash flow − capex) as a percent of the price of the whole business (EV). Above its 5Y average and the 10Y Treasury tick means more cash per dollar of price than usual and than a risk-free bond; below both means the price asks for more than today's cash delivers.",
+  oe_ev:
+    "Same idea as FCF / EV but after subtracting stock-based pay, so it shows the cash left for outside owners. A wide gap between this and FCF / EV means a large part of the cash flow is absorbed by employee share issuance.",
+  roic:
+    "Measures after-tax operating profit as a percent of the money invested in the business (equity + debt − cash). Under 8% is thin, 8–15% solid and over 15% strong, using reference bands set by the radar owner rather than data.",
+};

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { InfoTip } from "@/components/guide/InfoTip";
 import { Sparkline } from "@/components/Sparkline";
 import { InspectorSheet } from "@/components/InspectorSheet";
 import { KV, Loading } from "@/components/ui";
@@ -366,7 +367,7 @@ function MicroGauges({ gauges }: { gauges: MicroGauge[] }) {
           return (
             <article key={g.id} className="glass min-w-0 rounded-2xl p-3.5" data-gauge={g.id}>
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[12.5px] font-semibold text-slate-100">{g.title}</h3>
+                <h3 className="text-[12.5px] font-semibold text-slate-100">{g.title}<InfoTip tipKey={g.id} label={g.title} /></h3>
                 <span className="font-mono text-[9.5px] text-slate-500">{g.n} FY</span>
               </div>
               <p className="mt-0.5 min-h-[28px] text-[10.5px] leading-snug text-slate-400">{g.metric}</p>

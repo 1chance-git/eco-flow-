@@ -13,7 +13,7 @@ ESBUILD="${2:-$FE/node_modules/.bin/esbuild}"
 COMMON=(--bundle --format=iife --platform=browser --target=es2020 --tsconfig=tsconfig.json
   --jsx=transform --jsx-factory=React.createElement --jsx-fragment=React.Fragment
   --inject:snapshot/shims/react-inject.js
-  --alias:react=./snapshot/shims/react.js --alias:react-dom/client=./snapshot/shims/react-dom.js
+  --alias:react=./snapshot/shims/react.js --alias:react-dom/client=./snapshot/shims/react-dom.js --alias:react-dom=./snapshot/shims/react-dom.js
   --alias:recharts=./snapshot/shims/recharts.js
   "--define:process.env.NEXT_PUBLIC_RADAR_SNAPSHOT=\"1\"" "--define:process.env.NODE_ENV=\"production\"")
 # 1. request list straight from the UI code, 2. export data through the read-only API

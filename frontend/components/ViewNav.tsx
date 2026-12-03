@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { GuideButton } from "./guide/RadarGuideDrawer";
+
 export type View = { kind: "macro" } | { kind: "company"; ticker: string | null };
 
 const TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
@@ -70,6 +72,9 @@ export function CompanyHeader({ nav }: { nav: React.ReactNode }) {
           </div>
         </div>
         {nav}
+        <div className="ml-auto">
+          <GuideButton view="company" />
+        </div>
       </div>
     </header>
   );
