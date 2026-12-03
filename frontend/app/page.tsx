@@ -49,7 +49,6 @@ function MacroPage({ nav }: { nav: React.ReactNode }) {
   const gauges = useApi<Gauges>("/macro/gauges");
   const sheets = useApi<BalanceSheets>(`/macro/balance-sheets?as_of=${snapshot}`);
   const table = useApi<Timeseries>(TABLE_PATH);
-  const pasHistory = table.data?.series.find((s) => s.id === "derived:PAS")?.points;
   const snapDate = sheets.data?.snapshot_date ?? null;
   const aligned = useMemo(
     () => snapshot !== "latest" && snapDate && table.data
@@ -65,7 +64,7 @@ function MacroPage({ nav }: { nav: React.ReactNode }) {
         <QuarterStrip sheets={sheets.data} recon={recon.data} snapshot={snapshot} onSnapshot={setSnapshot} />
         <PulseStrip data={overview.data} error={overview.error} />
         <StockFlowRadar flows={flows.data} flowsError={flows.error} sheets={sheets.data} sheetsError={sheets.error} overview={overview.data} gauges={gauges.data} aligned={aligned} />
-        <StormGauges data={gauges.data} error={gauges.error} pasHistory={pasHistory} />
+        <StormGauges data={gauges.data} error={gauges.error} />
         <MacroAudit flows={flows.data} recon={recon.data} sheets={sheets.data} table={table.data} tableError={table.error} />
 
         <section aria-label="Detail views" className="space-y-3">

@@ -62,3 +62,11 @@ No input was stale-excluded at any of the six dates.
   390px without truncating labels.
 
 Screenshots: `reports/block03_screenshots/`.
+
+## Follow-up (2026-12-03)
+
+At the owner's request the Part 3 range-bar gauge cards were reverted to the original BLOCK 02B
+semicircular storm gauges (`frontend/components/StormGauges.tsx` restored from `bbccd09`). All other
+BLOCK 03 changes (header, quarter strip, snapshot-aligned node rows, audit grid, quarter table) remain.
+Later additions on the branch: Treasury Axis layout and holographic US map floor (`7080189`); the
+company radar's TTM view was removed (`4513438`).
