@@ -105,6 +105,7 @@ export interface ValuationSnapshot {
   oeYieldEv: VMetric;
   sbcDrag: VMetric;
   evToOe: VMetric;
+  evToFcf: VMetric;
   taxRate: VMetric;
   nopat: VMetric;
   investedCapital: VMetric;
@@ -163,6 +164,8 @@ export function valuationAt(model: CompanyModel, i: number, price: { date: strin
   const fcfYieldMcap = der("FCF / market cap", pct(fcf.value, mcap.value), "FCF_TTM ÷ market cap × 100");
   const oeYieldEv = der("Owner earnings / EV", pct(oe.value, ev.value), "owner earnings_TTM ÷ EV × 100");
   const sbcDrag = der("SBC drag", pct(sbc.value, fcf.value), "SBC_TTM ÷ FCF_TTM × 100", fin(fcf.value) && fcf.value <= 0 ? "FCF ≤ 0: not meaningful." : undefined);
+  const evToFcf = der("EV / FCF", fin(ev.value) && ev.value > 0 ? safeDiv(ev.value, fcf.value) : null, "EV ÷ FCF_TTM",
+    fin(fcf.value) && fcf.value <= 0 ? "FCF ≤ 0: not meaningful." : fin(ev.value) && ev.value <= 0 ? "EV ≤ 0: not meaningful." : undefined);
   const evToOe = der("EV / owner earnings", fin(ev.value) && ev.value > 0 ? safeDiv(ev.value, oe.value) : null, "EV ÷ owner earnings_TTM",
     fin(oe.value) && oe.value <= 0 ? "Owner earnings ≤ 0: not meaningful." : fin(ev.value) && ev.value <= 0 ? "EV ≤ 0: not meaningful." : undefined);
 
@@ -190,7 +193,7 @@ export function valuationAt(model: CompanyModel, i: number, price: { date: strin
 
   return {
     periodEnd: q.end, priceDate: price?.date ?? null, price: priceM, shares: sharesM, marketCap: mcap, totalDebt: debt, cashAndSti: cashSti,
-    preferred, minority, ev, cfo, capex, sbc, fcf, ownerEarnings: oe, fcfYieldEv, fcfYieldMcap, oeYieldEv, sbcDrag, evToOe,
+    preferred, minority, ev, cfo, capex, sbc, fcf, ownerEarnings: oe, fcfYieldEv, fcfYieldMcap, oeYieldEv, sbcDrag, evToOe, evToFcf,
     taxRate, nopat, investedCapital, avgInvestedCapital: avgIc, roic, spread10y,
   };
 }
@@ -222,7 +225,72 @@ export function rangeOf(points: HistoryPoint[], current: number | null): Range {
   return { points, n: vals.length, min, max, percentile };
 }
 
+// ---- baselines & reference bands -------------------------------------------------------------------------
+export interface Baseline {
+  avg: number | null;
+  median: number | null;
+  min: number | null;
+  max: number | null;
+  n: number;
+  percentile: number | null;
+  deltaVsAvg: number | null;
+  current: number | null;
+}
+
+/** Company's own trailing baseline: mean, median, range, percentile (≥ 8 values) and current − mean. */
+export function baselineOf(values: (number | null)[], current: number | null): Baseline {
+  const vals = values.filter(fin);
+  const n = vals.length;
+  const cur = fin(current) ? current : null;
+  if (n === 0) return { avg: null, median: null, min: null, max: null, n: 0, percentile: null, deltaVsAvg: null, current: cur };
+  const sorted = [...vals].sort((a, b) => a - b);
+  const avg = vals.reduce((a, b) => a + b, 0) / n;
+  const median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  let percentile: number | null = null;
+  if (cur !== null && n >= 8) {
+    const below = vals.filter((x) => x < cur).length;
+    const equal = vals.filter((x) => x === cur).length;
+    percentile = Math.max(0, Math.min(100, ((below + equal / 2) / n) * 100));
+  }
+  return { avg, median, min: sorted[0], max: sorted[n - 1], n, percentile, deltaVsAvg: cur === null ? null : cur - avg, current: cur };
+}
+
+export type BandTone = "rose" | "amber" | "emerald";
+export interface Band {
+  key: string;
+  label: string;
+  tone: BandTone;
+  rule: string;
+}
+export const BENCHMARK_NOTE = "Bands are analytical reference benchmarks set by the radar owner, not data or advice.";
+export const SP500_ROIC_REFERENCE = { low: 10, high: 12, note: "Owner-supplied reference (S&P 500 median ROIC ~10–12%); not computed from data." };
+
+/** Owner-earnings (or FCF) yield minus the 10Y Treasury, in percentage points. */
+export function yieldSpreadBand(yieldPct: number | null, riskFree: number | null): Band | null {
+  if (!fin(yieldPct) || !fin(riskFree)) return null;
+  const s = yieldPct - riskFree;
+  if (s < -1.5) return { key: "compressed", label: "Compressed vs Treasuries", tone: "rose", rule: "spread < −1.5 pp" };
+  if (s <= 1.0) return { key: "decent", label: "Decent / market-inline", tone: "amber", rule: "−1.5 pp ≤ spread ≤ +1.0 pp" };
+  return { key: "wide", label: "Wide cash-yield spread", tone: "emerald", rule: "spread > +1.0 pp" };
+}
+export function roicBand(roicPct: number | null): Band | null {
+  if (!fin(roicPct)) return null;
+  if (roicPct < 8) return { key: "below", label: "Below cost-of-capital hurdle", tone: "rose", rule: "ROIC < 8%" };
+  if (roicPct <= 15) return { key: "solid", label: "Decent / solid", tone: "amber", rule: "8% ≤ ROIC ≤ 15%" };
+  return { key: "high", label: "High compounder", tone: "emerald", rule: "ROIC > 15%" };
+}
+export function sbcBand(dragPct: number | null): Band | null {
+  if (!fin(dragPct)) return null;
+  if (dragPct < 10) return { key: "low", label: "Low / clean", tone: "emerald", rule: "SBC < 10% of FCF" };
+  if (dragPct <= 25) return { key: "moderate", label: "Moderate", tone: "amber", rule: "10% ≤ SBC ≤ 25% of FCF" };
+  return { key: "heavy", label: "Heavy dilution drag", tone: "rose", rule: "SBC > 25% of FCF" };
+}
+
+type BaselineKey = "fcfYieldEv" | "oeYieldEv" | "roic" | "evToOe" | "evToFcf";
+
 export interface ValuationReport {
+  riskFree: number | null;
+  baselines: Record<BaselineKey, Baseline>;
   current: ValuationSnapshot | null; // latest reported quarter, today's close
   history: ValuationSnapshot[]; // each of the last ≤20 quarters at its own period-end close
   fcfEvRange: Range;
@@ -233,7 +301,10 @@ export interface ValuationReport {
 export function valuationReport(model: CompanyModel, latestClose: { date: string; price: number } | null, history: PriceHistory | null,
   dgs10: number | null, yahooMarketCap: number | null = null): ValuationReport {
   const n = model.quarters.length;
-  if (n === 0) return { current: null, history: [], fcfEvRange: rangeOf([], null), oeEvRange: rangeOf([], null), checks: [] };
+  const emptyB = baselineOf([], null);
+  if (n === 0)
+    return { current: null, history: [], riskFree: fin(dgs10) ? dgs10 : null, fcfEvRange: rangeOf([], null), oeEvRange: rangeOf([], null), checks: [],
+      baselines: { fcfYieldEv: emptyB, oeYieldEv: emptyB, roic: emptyB, evToOe: emptyB, evToFcf: emptyB } };
   const first = Math.max(3, n - 20);
   const hist: ValuationSnapshot[] = [];
   for (let i = first; i < n; i++) hist.push(valuationAt(model, i, closeOn(history, model.quarters[i].end), dgs10));
@@ -252,7 +323,9 @@ export function valuationReport(model: CompanyModel, latestClose: { date: string
     checks.push({ id: "shares", label: "SEC shares × close ≈ Yahoo market cap", lhs: c.marketCap.value, rhs: yahooMarketCap, status: diff <= 0.05 ? "pass" : "flagged",
       detail: diff <= 0.05 ? `Within ${(diff * 100).toFixed(1)}%: share count and quote are aligned.` : `Off by ${(diff * 100).toFixed(1)}%: share classes, buybacks since the cover date, or a quote issue.` });
   } else checks.push({ id: "shares", label: "SEC shares × close ≈ Yahoo market cap", lhs: null, rhs: null, status: "not_checkable", detail: "Needs a market quote (local app)." });
-  return { current, history: hist, fcfEvRange: rangeOf(pts("fcfYieldEv"), c.fcfYieldEv.value), oeEvRange: rangeOf(pts("oeYieldEv"), c.oeYieldEv.value), checks };
+  const bl = (k: BaselineKey) => baselineOf(hist.map((h) => h[k].value), c[k].value);
+  const baselines = { fcfYieldEv: bl("fcfYieldEv"), oeYieldEv: bl("oeYieldEv"), roic: bl("roic"), evToOe: bl("evToOe"), evToFcf: bl("evToFcf") };
+  return { current, history: hist, riskFree: fin(dgs10) ? dgs10 : null, baselines, fcfEvRange: rangeOf(pts("fcfYieldEv"), c.fcfYieldEv.value), oeEvRange: rangeOf(pts("oeYieldEv"), c.oeYieldEv.value), checks };
 }
 
 /** Valuation snapshot for a period end shown in the statements table (annual or quarterly column). */

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, parseTickers, type TickerEntry } from "./company";
-import { SNAPSHOT } from "./snapshot";
+import { SNAPSHOT, snapshotDataFile } from "./snapshot";
 
 // Public site (static snapshot on Cloudflare Pages): the Pages Function at /sec/* passes SEC EDGAR
 // through. Local app: the read-only FastAPI does the same at /api/v1/company/sec/*, and also serves
@@ -123,13 +123,15 @@ export function usePriceHistory(ticker: string | null) {
   return state;
 }
 
-/** Latest 10-year Treasury yield (FRED DGS10, %) from the macro store. Local app only. */
+export const DGS10_PATH = "/macro/timeseries?series=DGS10&window=1y";
+
+/** Latest 10-year Treasury yield (FRED DGS10, %) from the BLOCK 01 store: live API locally, the
+ *  pre-exported snapshot file on the public site (same persisted series, as of the last build). */
 export function useDgs10() {
   const [state, setState] = useState<{ value: number | null; date: string | null }>({ value: null, date: null });
   useEffect(() => {
-    if (!MARKET_AVAILABLE) return;
     const ctrl = new AbortController();
-    getJson<{ series: { points: { date: string; value: number | null }[] }[] }>("/api/v1/macro/timeseries?series=DGS10&window=1y", ctrl.signal)
+    getJson<{ series: { points: { date: string; value: number | null }[] }[] }>(SNAPSHOT ? snapshotDataFile(DGS10_PATH) : `/api/v1${DGS10_PATH}`, ctrl.signal)
       .then((d) => {
         const pts = (d.series[0]?.points ?? []).filter((p) => p.value !== null && Number.isFinite(p.value));
         const last = pts[pts.length - 1];

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { buildCompany, type CompanyFactsPayload, sharesOutstanding } from "../lib/company";
-import { closeOn, rangeOf, safeDiv, sharesFor, ttm, valuationAt, valuationReport, type VMetric } from "../lib/valuation";
+import { baselineOf, closeOn, rangeOf, roicBand, safeDiv, sbcBand, sharesFor, ttm, valuationAt, valuationReport, type VMetric, yieldSpreadBand } from "../lib/valuation";
 
 const FIX = join(process.cwd(), "tests", "fixtures");
 const facts = JSON.parse(readFileSync(join(FIX, "msft_companyfacts.min.json"), "utf8")) as CompanyFactsPayload;
@@ -138,4 +138,69 @@ test("shares: classes on one filing are summed; cover date after period end pref
   assert.equal(sc.length, 2);
   assert.equal(sharesFor(sc, "2024-06-30")?.shares, 150);
   assert.equal(sharesFor(sc, "2024-06-30")?.classes, 2);
+});
+
+// ---- baselines & bands -------------------------------------------------------------------------------
+test("baselineOf: avg, median, min, max, delta on known values", () => {
+  const b = baselineOf([1, 2, 3, 4, null, 5, 6, 7, 8], 6);
+  assert.equal(b.n, 8);
+  assert.equal(b.avg, 4.5);
+  assert.equal(b.median, 4.5);
+  assert.equal(b.min, 1);
+  assert.equal(b.max, 8);
+  assert.equal(b.deltaVsAvg, 1.5);
+  assert.ok(b.percentile! >= 0 && b.percentile! <= 100);
+  assert.equal(baselineOf([3, 1, 2], 2).median, 2);
+});
+
+test("baselineOf: n < 8 -> no percentile; all-null -> nulls; null current -> null delta", () => {
+  const s = baselineOf([1, 2, 3], 2);
+  assert.equal(s.percentile, null);
+  assert.equal(s.avg, 2);
+  const e = baselineOf([null, null, Number.NaN], 5);
+  assert.deepEqual([e.avg, e.median, e.min, e.max, e.n, e.percentile, e.deltaVsAvg], [null, null, null, null, 0, null, null]);
+  assert.equal(baselineOf([1, 2, 3, 4, 5, 6, 7, 8], null).deltaVsAvg, null);
+  assert.equal(baselineOf([1, 2, 3, 4, 5, 6, 7, 8], 100).percentile, 100);
+  assert.equal(baselineOf([1, 2, 3, 4, 5, 6, 7, 8], -1).percentile, 0);
+});
+
+test("yieldSpreadBand boundaries (middle band inclusive)", () => {
+  const k = (y: number) => yieldSpreadBand(y, 4)?.key;
+  assert.equal(k(2.4), "compressed"); // -1.6
+  assert.equal(k(2.5), "decent"); // -1.5
+  assert.equal(k(5.0), "decent"); // +1.0
+  assert.equal(k(5.01), "wide");
+  assert.equal(yieldSpreadBand(null, 4), null);
+  assert.equal(yieldSpreadBand(3, null), null);
+});
+
+test("roicBand and sbcBand boundaries", () => {
+  assert.deepEqual([7.99, 8, 15, 15.01].map((x) => roicBand(x)?.key), ["below", "solid", "solid", "high"]);
+  assert.deepEqual([9.99, 10, 25, 25.01].map((x) => sbcBand(x)?.key), ["low", "moderate", "moderate", "heavy"]);
+  assert.equal(roicBand(null), null);
+  assert.equal(sbcBand(Number.NaN), null);
+});
+
+test("EV / FCF null on non-positive EV or FCF", () => {
+  const neg = valuationAt(model, model.quarters.length - 1, { date: last[0], price: 0.000001 }, 4.1);
+  assert.equal(neg.evToFcf.value, null);
+  assert.ok(Math.abs(c.evToFcf.value! - c.ev.value! / c.fcf.value!) < 1e-9);
+});
+
+test("MSFT baselines: 8-20 quarters, avg within range, all finite", () => {
+  const b = report.baselines;
+  assert.ok(b.fcfYieldEv.n >= 8 && b.fcfYieldEv.n <= 20);
+  for (const x of Object.values(b)) {
+    for (const v of [x.avg, x.median, x.min, x.max, x.percentile, x.deltaVsAvg, x.current]) assert.ok(v === null || Number.isFinite(v));
+    if (x.n) assert.ok(x.min! <= x.avg! && x.avg! <= x.max!);
+  }
+  assert.equal(report.riskFree, 4.1);
+});
+
+test("ROIC baseline is computed without any market data", () => {
+  const r = valuationReport(model, null, null, null, null);
+  assert.ok(r.baselines.roic.n >= 8);
+  assert.ok(r.baselines.roic.avg !== null);
+  assert.equal(r.baselines.fcfYieldEv.n, 0);
+  assert.equal(r.riskFree, null);
 });

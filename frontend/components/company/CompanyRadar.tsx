@@ -444,14 +444,17 @@ function Checks({ checks, fy, extra = [] }: { checks: Check[]; fy: string; extra
 }
 
 /** Valuation rows (TTM basis at each column's period-end close). Values are null without market data. */
-const VALUATION_ROWS: [string, (r: ValuationReport, end: string) => VMetric | null, "usd" | "pct"][] = [
+const VALUATION_ROWS: [string, (r: ValuationReport, end: string) => VMetric | null, "usd" | "pct" | "x"][] = [
   ["Enterprise value*", (r, e) => snapshotForEnd(r, e)?.ev ?? null, "usd"],
   ["Stock-based comp. (TTM)", (r, e) => snapshotForEnd(r, e)?.sbc ?? null, "usd"],
   ["Owner earnings (TTM)*", (r, e) => snapshotForEnd(r, e)?.ownerEarnings ?? null, "usd"],
   ["FCF / EV*", (r, e) => snapshotForEnd(r, e)?.fcfYieldEv ?? null, "pct"],
   ["Owner earnings / EV*", (r, e) => snapshotForEnd(r, e)?.oeYieldEv ?? null, "pct"],
+  ["ROIC*", (r, e) => snapshotForEnd(r, e)?.roic ?? null, "pct"],
+  ["EV / FCF*", (r, e) => snapshotForEnd(r, e)?.evToFcf ?? null, "x"],
 ];
-const fmtV = (m: VMetric | null, kind: "usd" | "pct") => (m?.value == null ? "—" : kind === "pct" ? `${m.value.toFixed(2)}%` : fmtUsd(m.value));
+const fmtV = (m: VMetric | null, kind: "usd" | "pct" | "x") =>
+  m?.value == null ? "—" : kind === "pct" ? `${m.value.toFixed(2)}%` : kind === "x" ? `${m.value.toFixed(1)}×` : fmtUsd(m.value);
 
 function csvCell(x: string) {
   return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
@@ -486,7 +489,7 @@ function Statements({ model, history, yearIdx, mode, valuation }: { model: Compa
     }
     for (const [label, get, kind] of VALUATION_ROWS) {
       const ms = cols.map(({ y }) => get(valuation, y.end));
-      lines.push([label + (kind === "pct" ? " (%)" : " (USD)"), ...ms.map((m) => (m?.value == null ? "" : String(m.value))), ms.find((m) => m)?.basis ?? "AWAITING"].map(csvCell).join(","));
+      lines.push([label + (kind === "pct" ? " (%)" : kind === "x" ? " (x)" : " (USD)"), ...ms.map((m) => (m?.value == null ? "" : String(m.value))), ms.find((m) => m)?.basis ?? "AWAITING"].map(csvCell).join(","));
     }
     return `data:text/csv;charset=utf-8,${encodeURIComponent(lines.join("\n") + "\n")}`;
   }, [cols, valuation]);
