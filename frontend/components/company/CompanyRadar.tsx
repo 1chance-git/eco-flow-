@@ -15,7 +15,7 @@ import { useMedia } from "@/lib/useMedia";
 import { C_TALL, C_WIDE, CompanyGraph, type CSel } from "./CompanyGraph";
 
 const QUICK = ["AAPL", "MSFT", "NVDA", "JPM", "XOM", "MCD"];
-type Mode = "annual" | "quarterly" | "ttm";
+type Mode = "annual" | "quarterly";
 type Period = CompanyModel["years"][number];
 
 export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: string | null) => void }) {
@@ -39,8 +39,8 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
       {company.error && <Problem title={`Could not load ${ticker}`} detail={company.error} />}
       {model?.unsupported && <Problem title={model.name} detail={model.unsupported} />}
       {usable && (
-        <CompanyBody model={model} mode={(mode === "quarterly" && !model.quarters.length) || (mode === "ttm" && !model.ttm.length) ? "annual" : mode} onMode={setMode} market={market}
-          idx={idx ?? (mode === "quarterly" ? model.quarters.length : mode === "ttm" && model.ttm.length ? model.ttm.length : model.years.length) - 1} onIdx={setIdx} />
+        <CompanyBody model={model} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
+          idx={idx ?? (mode === "quarterly" && model.quarters.length ? model.quarters.length : model.years.length) - 1} onIdx={setIdx} />
       )}
     </div>
   );
@@ -168,11 +168,10 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
   market: { data: MarketQuote | null; error: string | null };
 }) {
   const wide = useMedia("(min-width: 768px)", true);
-  const periods = mode === "annual" ? model.years : mode === "ttm" ? model.ttm : model.quarters;
+  const periods = mode === "annual" ? model.years : model.quarters;
   const yearIdx = Math.min(idx, periods.length - 1);
   const year = periods[yearIdx];
   const q = mode === "quarterly";
-  const ttm = mode === "ttm";
   const per = q ? "qtr" : "yr";
   const flows = useMemo(() => flowsOf(year), [year]);
   const spokes = useMemo(() => spokesOf(flows), [flows]);
@@ -199,9 +198,7 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
             <p className="mt-0.5 text-[12px] text-slate-400">
               {model.name} · CIK {model.cik} · {q
                 ? `${year.label}, quarter ended ${year.end} · USD per quarter, from 10-Q filings (Q4 from the 10-K)`
-                : ttm
-                  ? `trailing twelve months to ${year.end} (${year.label.replace("TTM ", "through ")}) · USD per year, sum of four quarters`
-                  : `fiscal year ended ${year.end} · USD per year, from 10-K filings`}
+                : `fiscal year ended ${year.end} · USD per year, from 10-K filings`}
             </p>
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
@@ -211,9 +208,8 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
                 [
                   ["annual", "Annual"],
                   ["quarterly", "Quarterly"],
-                  ["ttm", "TTM"],
                 ] as [Mode, string][]
-              ).filter(([k]) => k !== "ttm" || model.ttm.length > 0).map(([k, label]) => (
+              ).map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => onMode(k)}
                   className={`rounded-full px-3 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${mode === k ? "bg-slate-100 text-ink" : "text-slate-400 hover:text-slate-100"}`}>
                   {label}
@@ -221,13 +217,13 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
               ))}
             </div>
           )}
-          <div ref={chips} role="radiogroup" aria-label={q ? "Fiscal quarter" : ttm ? "Trailing twelve months ending" : "Fiscal year"} className="flex min-w-0 max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-panel/80 p-0.5 [scrollbar-width:none]">
+          <div ref={chips} role="radiogroup" aria-label={q ? "Fiscal quarter" : "Fiscal year"} className="flex min-w-0 max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-panel/80 p-0.5 [scrollbar-width:none]">
             {recent.map((y, i) => (
               <button key={y.end} type="button" role="radio" aria-checked={offset + i === yearIdx} onClick={() => onIdx(offset + i)}
                 className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
                   offset + i === yearIdx ? "bg-violet-400 text-ink" : "text-slate-400 hover:text-slate-100"
                 }`}>
-                {mode === "annual" ? y.label : y.label.replace("TTM ", "").replace(" FY", " ’").replace(/’20(\d\d)/, "’$1")}
+                {mode === "annual" ? y.label : y.label.replace(" FY", " ’").replace(/’20(\d\d)/, "’$1")}
               </button>
             ))}
           </div>
@@ -244,7 +240,7 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
               </span>
             ))}
             <span className="w-full text-[10.5px] text-slate-500">
-              Width and particle speed scale with √(USD/{per}).{q && " Quarterly DERIVED values come from year-to-date or full-year filings (formula in the inspector)."}{ttm && " TTM = sum of the four quarters ending at the selected quarter; when that window is a fiscal year, the 10-K figure is used as reported."} REPORTED = a single filed value; DERIVED (*) = arithmetic on reported values, shown in the inspector;
+              Width and particle speed scale with √(USD/{per}).{q && " Quarterly DERIVED values come from year-to-date or full-year filings (formula in the inspector)."} REPORTED = a single filed value; DERIVED (*) = arithmetic on reported values, shown in the inspector;
               dashed grey = Not reported. Tap any node or pipe to inspect sources.
             </span>
           </div>
@@ -268,7 +264,7 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
         open={!!sel}
         onClose={close}
         title={sel ? (sel.type === "node" && sel.id === "company" ? model.name : spokes.find((s) => s.id === sel.id)?.title) : ""}
-        subtitle={`${year.label} · ${q ? "quarter" : ttm ? "twelve months" : "fiscal year"} ended ${year.end}`}
+        subtitle={`${year.label} · ${q ? "quarter" : "fiscal year"} ended ${year.end}`}
       >
         {sel && sel.id === "company" && <HubDetail period={year} flows={flows} checks={checks} cik={model.cik} />}
         {sel && sel.id !== "company" && (
@@ -441,7 +437,7 @@ function Statements({ model, history, yearIdx, mode }: { model: CompanyModel; hi
   return (
     <section className="glass min-w-0 rounded-2xl" aria-label="Reported statements">
       <header className="border-b border-line px-4 py-3">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} {mode === "quarterly" ? "fiscal quarters" : mode === "ttm" ? "trailing-twelve-month periods" : "fiscal years"}</h2>
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} {mode === "quarterly" ? "fiscal quarters" : "fiscal years"}</h2>
         <p className="mt-0.5 text-xs text-slate-500">Hover a value for its us-gaap tag and filing. — = not reported. * = derived.</p>
       </header>
       <div className="overflow-x-auto p-3">
@@ -450,7 +446,7 @@ function Statements({ model, history, yearIdx, mode }: { model: CompanyModel; hi
             <tr className="text-slate-500">
               <th className="py-1 pr-2 text-left font-normal">USD</th>
               {cols.map(({ y }, i) => (
-                <th key={y.end} className={`py-1 text-right font-normal ${first + i === yearIdx ? "text-violet-300" : ""}`}>{mode === "ttm" ? y.label.replace("FY20", "FY") : y.label}</th>
+                <th key={y.end} className={`py-1 text-right font-normal ${first + i === yearIdx ? "text-violet-300" : ""}`}>{y.label}</th>
               ))}
             </tr>
           </thead>
@@ -519,9 +515,7 @@ function SpokeDetail({ model, mode, spoke, revenue, history }: { model: CompanyM
         {spoke.direction === "in" ? "Money in from" : "Money out to"} {spoke.title.toLowerCase()} during the{" "}
         {mode === "quarterly"
           ? "fiscal quarter, from the 10-Q (Q4 from the 10-K)."
-          : mode === "ttm"
-            ? "trailing twelve months: the four quarters ending at the selected quarter."
-            : "fiscal year, as reported in the 10-K."}
+          : "fiscal year, as reported in the 10-K."}
       </p>
       <MeasureBlock m={spoke.measure} cik={model.cik} revenue={spoke.id === "customers" ? null : revenue} />
       {parts.length > 0 && (
