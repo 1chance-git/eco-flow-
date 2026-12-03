@@ -178,6 +178,20 @@ const CRYPTO: GuideSection[] = [
       },
     ],
   },
+  {
+    id: "search",
+    title: "5 · Searching any asset",
+    blocks: [
+      { p: "The search bar loads any coin or DeFi protocol straight from CoinGecko and DeFiLlama in your browser, so it needs no account and the figures are unofficial. Results are kept for five minutes, and if a free-tier rate limit is hit the card says so and shows the last copy it has." },
+      {
+        ul: [
+          ["Market cap vs FDV", "Market cap counts only coins already circulating, while fully diluted value (FDV) prices every coin that will ever exist. A low ratio means a large share of supply is still to be released."],
+          ["Velocity", "24-hour trading volume divided by market cap shows how much of the asset changed hands in a day. It describes activity, not direction."],
+          ["Fees & TVL", "Protocol fees are what users paid an on-chain app, and TVL is the value deposited in it. A coin with no linked protocol, such as Bitcoin, shows Base Layer / Non-Protocol Asset instead of a made-up zero."],
+        ],
+      },
+    ],
+  },
 ];
 
 export const GUIDE: Record<GuideView, { title: string; subtitle: string; sections: GuideSection[] }> = {
@@ -208,6 +222,14 @@ export const TIPS: Record<string, string> = {
     "Shows a 0–100 sentiment index where low is fear and high is greed. The 30-day average shows whether today's reading is unusual versus the recent mood.",
   crypto_liquidity_sentiment:
     "Places stablecoin growth, fee momentum and Fear & Greed against their own last 180 days as one percentile. Low means weaker than its recent range and high means stronger; the history is short, so it is a recent-range reading.",
+  crypto_xray_mcap:
+    "Measures the value of every coin currently circulating at the latest CoinGecko price, with its rank and 24-hour and 7-day change. It is unofficial market data, so read it as a size reference.",
+  crypto_xray_fdv:
+    "Compares market cap with fully diluted value, which prices all coins that will ever exist. A ratio near 100% means little supply is left to release; a low ratio means a large share of coins is still to enter circulation.",
+  crypto_xray_velocity:
+    "Divides 24-hour trading volume by market cap to show how much of the asset changed hands in a day. A higher share means busier trading relative to size; RSI-14 beside it is a descriptive momentum reading from daily closes.",
+  crypto_xray_fees:
+    "Shows what users paid an on-chain app over the last 30 days scaled to a year, its total value locked, and fees as a percent of that locked value. Assets with no DeFiLlama protocol show Base Layer / Non-Protocol Asset, and missing data stays Awaiting Data.",
   // company engine gauges (keyed by gauge id)
   liquidity:
     "Measures whether short-term assets cover bills due within a year (the current ratio). Above about 1× they do; a marker near the company's own low end is tighter than it has usually been.",

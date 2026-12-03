@@ -33,7 +33,7 @@ export default function RadarPage() {
       <>
         <CryptoHeader nav={nav} />
         <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
-          <CryptoRadar />
+          <CryptoRadar asset={view.asset} onAsset={(a) => setView({ kind: "crypto", asset: a })} />
         </main>
       </>
     );

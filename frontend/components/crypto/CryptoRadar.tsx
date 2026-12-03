@@ -8,6 +8,8 @@ import { ExportLink } from "../ExportLink";
 import { InfoTip } from "../guide/InfoTip";
 import { Sparkline } from "../Sparkline";
 import { ErrorBox, Loading } from "../ui";
+import { CryptoSearchBar } from "./CryptoSearchBar";
+import { CryptoXray } from "./CryptoXray";
 
 export const CRYPTO_OVERVIEW_PATH = "/crypto/overview";
 export const CRYPTO_GAUGE_PATH = "/crypto/gauge";
@@ -107,7 +109,7 @@ function GaugeCard({ data }: { data: CryptoGaugeResponse | null }) {
   );
 }
 
-export function CryptoRadar() {
+export function CryptoRadar({ asset, onAsset }: { asset: string | null; onAsset: (id: string | null) => void }) {
   const ov = useApi<CryptoOverview>(CRYPTO_OVERVIEW_PATH);
   const gg = useApi<CryptoGaugeResponse>(CRYPTO_GAUGE_PATH);
   const ts = useApi<Timeseries>(CRYPTO_SPARK_PATH);
@@ -125,6 +127,12 @@ export function CryptoRadar() {
   };
   return (
     <div className="space-y-5">
+      <CryptoSearchBar selectedId={asset} selectedLabel={asset} onSelect={onAsset} />
+      {asset ? <CryptoXray id={asset} /> : (
+        <p className="glass rounded-2xl px-4 py-3 font-mono text-[11.5px] text-slate-400">
+          Pick an asset above to see its market cap, supply dilution (market cap vs fully diluted value), trading velocity and, where a DeFiLlama protocol exists, its on-chain fees and TVL. Live in your browser from CoinGecko and DeFiLlama; unofficial data.
+        </p>
+      )}
       <div className="glass flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-2 font-mono text-[11px]" data-crypto-status>
         <span className={tone}>● {status}</span>
         <span className="rounded-full border border-amber-500/40 px-2 text-[9.5px] text-amber-300">UNOFFICIAL · PROVISIONAL</span>

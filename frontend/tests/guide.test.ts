@@ -27,8 +27,9 @@ test("no recommendation or prediction wording anywhere in tips or guide", () => 
       for (const b of s.blocks) for (const text of "p" in b ? [b.p] : b.ul.map((u) => u[1])) assert.doesNotMatch(text, ADVICE, `${s.id}: ${text.slice(0, 40)}`);
 });
 
-test("both radars have the four sections, in order", () => {
-  for (const g of Object.values(GUIDE)) assert.deepEqual(g.sections.map((s) => s.id), ["big-picture", "pipes", "gauges", "checks"]);
+test("every radar has the four sections, in order (Crypto adds a trailing search section)", () => {
+  const base = ["big-picture", "pipes", "gauges", "checks"];
+  for (const [view, g] of Object.entries(GUIDE)) assert.deepEqual(g.sections.map((s) => s.id), view === "crypto" ? [...base, "search"] : base);
 });
 
 test("copy matches what each radar actually shows", () => {

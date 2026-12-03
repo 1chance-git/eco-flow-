@@ -4,18 +4,18 @@ import { useEffect, useState } from "react";
 
 import { GuideButton } from "./guide/RadarGuideDrawer";
 
-export type View = { kind: "macro" } | { kind: "crypto" } | { kind: "company"; ticker: string | null };
+export type View = { kind: "macro" } | { kind: "crypto"; asset: string | null } | { kind: "company"; ticker: string | null };
 
 const TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
 
 export function parseHash(hash: string): View {
   const m = hash.replace(/^#\/?/, "").split("/");
-  if (m[0] === "crypto") return { kind: "crypto" };
+  if (m[0] === "crypto") return { kind: "crypto", asset: m[1] ? decodeURIComponent(m[1]) : null };
   if (m[0] !== "company") return { kind: "macro" };
   const t = decodeURIComponent(m[1] ?? "").toUpperCase();
   return { kind: "company", ticker: TICKER.test(t) ? t : null };
 }
-export const viewHash = (v: View) => (v.kind === "macro" ? "#/" : v.kind === "crypto" ? "#/crypto" : `#/company${v.ticker ? `/${v.ticker}` : ""}`);
+export const viewHash = (v: View) => (v.kind === "macro" ? "#/" : v.kind === "crypto" ? `#/crypto${v.asset ? `/${encodeURIComponent(v.asset)}` : ""}` : `#/company${v.ticker ? `/${v.ticker}` : ""}`);
 
 /** Hash routing (works in the Next app and in the static Cloudflare snapshot alike). */
 export function useView(): [View, (v: View) => void] {
@@ -50,7 +50,7 @@ export function ViewNav({ view, onView }: { view: View; onView: (v: View) => voi
           aria-current={view.kind === k ? "page" : undefined}
           onClick={(e) => {
             e.preventDefault();
-            onView(k === "macro" ? { kind: "macro" } : k === "crypto" ? { kind: "crypto" } : { kind: "company", ticker: view.kind === "company" ? view.ticker : null });
+            onView(k === "macro" ? { kind: "macro" } : k === "crypto" ? { kind: "crypto", asset: view.kind === "crypto" ? view.asset : null } : { kind: "company", ticker: view.kind === "company" ? view.ticker : null });
           }}
           className={`rounded-full px-3 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
             view.kind === k ? accent[k] : "text-slate-400 hover:text-slate-100"
