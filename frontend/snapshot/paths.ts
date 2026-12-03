@@ -2,6 +2,7 @@
 // code (PANELS, windows, snapshot keys) so the exported file names can never drift from it.
 import { PULSE_PATH } from "../components/PulseStrip";
 import { PANELS } from "../components/TimeSeriesExplorer";
+import { DGS10_PATH } from "../lib/companyApi";
 import { TABLE_CSV, TABLE_PATH } from "../lib/macroTable";
 import { snapshotCsvFile, snapshotDataFile } from "../lib/snapshot";
 
@@ -15,6 +16,7 @@ const data = [
   "/macro/balance-sheets?as_of=latest",
   PULSE_PATH,
   TABLE_PATH,
+  DGS10_PATH,
 ];
 const csv: Record<string, string>[] = [
   { dataset: "balance_sheets", as_of: "quarter_end" },

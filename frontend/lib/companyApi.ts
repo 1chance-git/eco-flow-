@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, parseTickers, type TickerEntry } from "./company";
-import { SNAPSHOT } from "./snapshot";
+import { SNAPSHOT, snapshotDataFile } from "./snapshot";
 
 // Public site (static snapshot on Cloudflare Pages): the Pages Function at /sec/* passes SEC EDGAR
 // through. Local app: the read-only FastAPI does the same at /api/v1/company/sec/*, and also serves
@@ -102,5 +102,43 @@ export function useMarket(ticker: string | null) {
       .catch((e: unknown) => !ctrl.signal.aborted && setState({ data: null, error: e instanceof Error ? e.message : String(e) }));
     return () => ctrl.abort();
   }, [ticker]);
+  return state;
+}
+
+/** As-traded daily closes (~6y) for period-end valuation. Local app only (Yahoo, unofficial). */
+export function usePriceHistory(ticker: string | null) {
+  const [state, setState] = useState<{ data: { closes: [string, number][]; splits: [string, number][]; retrieved_at: string } | null; error: string | null }>({ data: null, error: null });
+  useEffect(() => {
+    if (!ticker || !MARKET_AVAILABLE) {
+      setState({ data: null, error: null });
+      return;
+    }
+    const ctrl = new AbortController();
+    setState({ data: null, error: null });
+    getJson<{ closes: [string, number][]; splits: [string, number][]; retrieved_at: string }>(`/api/v1/company/market/${encodeURIComponent(ticker)}/history`, ctrl.signal)
+      .then((data) => setState({ data, error: null }))
+      .catch((e: unknown) => !ctrl.signal.aborted && setState({ data: null, error: e instanceof Error ? e.message : String(e) }));
+    return () => ctrl.abort();
+  }, [ticker]);
+  return state;
+}
+
+export const DGS10_PATH = "/macro/timeseries?series=DGS10&window=1y";
+
+/** Latest 10-year Treasury yield (FRED DGS10, %) from the BLOCK 01 store: live API locally, the
+ *  pre-exported snapshot file on the public site (same persisted series, as of the last build). */
+export function useDgs10() {
+  const [state, setState] = useState<{ value: number | null; date: string | null }>({ value: null, date: null });
+  useEffect(() => {
+    const ctrl = new AbortController();
+    getJson<{ series: { points: { date: string; value: number | null }[] }[] }>(SNAPSHOT ? snapshotDataFile(DGS10_PATH) : `/api/v1${DGS10_PATH}`, ctrl.signal)
+      .then((d) => {
+        const pts = (d.series[0]?.points ?? []).filter((p) => p.value !== null && Number.isFinite(p.value));
+        const last = pts[pts.length - 1];
+        setState(last ? { value: last.value, date: last.date } : { value: null, date: null });
+      })
+      .catch(() => setState({ value: null, date: null }));
+    return () => ctrl.abort();
+  }, []);
   return state;
 }

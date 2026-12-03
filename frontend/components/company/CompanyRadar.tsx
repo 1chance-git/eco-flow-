@@ -9,10 +9,12 @@ import {
   type Check, checksOf, type CompanyModel, CONCEPTS, type ConceptId, filingUrl, type Flows, flowsOf, fmtUsd, gaugesOf, type Measure,
   type MicroGauge, searchTickers, type Spoke, spokesOf,
 } from "@/lib/company";
-import { MARKET_AVAILABLE, type MarketQuote, useCompany, useMarket, useTickers } from "@/lib/companyApi";
+import { MARKET_AVAILABLE, type MarketQuote, useCompany, useDgs10, useMarket, usePriceHistory, useTickers } from "@/lib/companyApi";
+import { snapshotForEnd, type ValuationReport, valuationReport, type VMetric } from "@/lib/valuation";
 import { useMedia } from "@/lib/useMedia";
 
 import { C_TALL, C_WIDE, CompanyGraph, type CSel } from "./CompanyGraph";
+import { ValuationStrip } from "./ValuationStrip";
 
 const QUICK = ["AAPL", "MSFT", "NVDA", "JPM", "XOM", "MCD"];
 type Mode = "annual" | "quarterly";
@@ -21,6 +23,8 @@ type Period = CompanyModel["years"][number];
 export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: string | null) => void }) {
   const company = useCompany(ticker);
   const market = useMarket(company.model ? ticker : null);
+  const prices = usePriceHistory(company.model ? ticker : null);
+  const dgs10 = useDgs10();
   const [mode, setMode] = useState<Mode>("annual");
   const [idx, setIdx] = useState<number | null>(null);
   useEffect(() => setIdx(null), [ticker, mode]);
@@ -39,7 +43,7 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
       {company.error && <Problem title={`Could not load ${ticker}`} detail={company.error} />}
       {model?.unsupported && <Problem title={model.name} detail={model.unsupported} />}
       {usable && (
-        <CompanyBody model={model} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
+        <CompanyBody model={model} prices={prices} dgs10={dgs10} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
           idx={idx ?? (mode === "quarterly" && model.quarters.length ? model.quarters.length : model.years.length) - 1} onIdx={setIdx} />
       )}
     </div>
@@ -159,8 +163,10 @@ function SearchBar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: 
 }
 
 // ---------------------------------------------------------------------------------------------------
-function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
+function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }: {
   model: CompanyModel;
+  prices: { data: { closes: [string, number][] } | null; error: string | null };
+  dgs10: { value: number | null; date: string | null };
   mode: Mode;
   onMode: (m: Mode) => void;
   idx: number;
@@ -179,6 +185,11 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
   const gauges = useMemo(() => gaugesOf(model), [model]);
   const history = useMemo(() => periods.map((y) => ({ y, f: flowsOf(y) })), [periods]);
   const valuation = useMemo(() => valuationBasis(model), [model]);
+  const quote = market.data;
+  const vreport = useMemo(
+    () => valuationReport(model, quote?.price ? { date: quote.price_date, price: quote.price } : null, prices.data, dgs10.value, quote?.market_cap ?? null),
+    [model, quote, prices.data, dgs10.value],
+  );
   const chips = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = chips.current; // keep the selected (usually latest) period chip in view
@@ -249,9 +260,11 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
 
       <MicroGauges gauges={gauges} />
 
+      <ValuationStrip report={vreport} marketOn={MARKET_AVAILABLE && !!quote} dgs10={dgs10} />
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <Checks checks={checks} fy={year.label} />
-        <Statements model={model} history={history} yearIdx={yearIdx} mode={mode} />
+        <Checks checks={checks} fy={year.label} extra={vreport.checks} />
+        <Statements model={model} history={history} yearIdx={yearIdx} mode={mode} valuation={vreport} />
       </div>
 
       <footer className="border-t border-line pt-4 font-mono text-[10.5px] leading-relaxed text-slate-500">
@@ -380,13 +393,14 @@ function MicroGauges({ gauges }: { gauges: MicroGauge[] }) {
 }
 
 // ---- checks + statements ---------------------------------------------------------------------------------
-const CHECK_STYLE: Record<Check["status"], [string, string]> = {
+const CHECK_STYLE: Record<Check["status"] | "flagged", [string, string]> = {
   pass: ["PASS", "border-emerald-700/60 text-emerald-300 bg-emerald-950/40"],
+  flagged: ["FLAGGED", "border-amber-700/60 text-amber-300 bg-amber-950/30"],
   gap: ["GAP", "border-amber-700/60 text-amber-300 bg-amber-950/30"],
   not_checkable: ["NOT CHECKABLE", "border-slate-600 border-dashed text-slate-400 bg-white/5"],
 };
 
-function Checks({ checks, fy }: { checks: Check[]; fy: string }) {
+function Checks({ checks, fy, extra = [] }: { checks: Check[]; fy: string; extra?: ValuationReport["checks"] }) {
   return (
     <section className="glass min-w-0 rounded-2xl" aria-label="Integrity checks">
       <header className="border-b border-line px-4 py-3">
@@ -409,9 +423,41 @@ function Checks({ checks, fy }: { checks: Check[]; fy: string }) {
             <p className="text-[10.5px] leading-snug text-slate-500">{c.detail}</p>
           </li>
         ))}
+        {extra.map((c) => (
+          <li key={`v-${c.id}`} className="space-y-1" data-vcheck={c.id}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] text-slate-200">{c.label}</span>
+              <span className={`shrink-0 rounded-sm border px-1.5 py-px font-mono text-[10px] tracking-wider ${CHECK_STYLE[c.status][1]}`}>{CHECK_STYLE[c.status][0]}</span>
+            </div>
+            {c.status !== "not_checkable" && (
+              <div className="font-mono text-[11px] text-slate-400">
+                {fmtUsd(c.lhs)} vs {fmtUsd(c.rhs)}
+                {c.lhs !== null && c.rhs !== null && <span className="text-slate-500"> · diff {fmtUsd(c.lhs - c.rhs, { signed: true })}</span>}
+              </div>
+            )}
+            <p className="text-[10.5px] leading-snug text-slate-500">{c.detail} Valuation check (latest quarter, today&apos;s close).</p>
+          </li>
+        ))}
       </ul>
     </section>
   );
+}
+
+/** Valuation rows (TTM basis at each column's period-end close). Values are null without market data. */
+const VALUATION_ROWS: [string, (r: ValuationReport, end: string) => VMetric | null, "usd" | "pct" | "x"][] = [
+  ["Enterprise value*", (r, e) => snapshotForEnd(r, e)?.ev ?? null, "usd"],
+  ["Stock-based comp. (TTM)", (r, e) => snapshotForEnd(r, e)?.sbc ?? null, "usd"],
+  ["Owner earnings (TTM)*", (r, e) => snapshotForEnd(r, e)?.ownerEarnings ?? null, "usd"],
+  ["FCF / EV*", (r, e) => snapshotForEnd(r, e)?.fcfYieldEv ?? null, "pct"],
+  ["Owner earnings / EV*", (r, e) => snapshotForEnd(r, e)?.oeYieldEv ?? null, "pct"],
+  ["ROIC*", (r, e) => snapshotForEnd(r, e)?.roic ?? null, "pct"],
+  ["EV / FCF*", (r, e) => snapshotForEnd(r, e)?.evToFcf ?? null, "x"],
+];
+const fmtV = (m: VMetric | null, kind: "usd" | "pct" | "x") =>
+  m?.value == null ? "—" : kind === "pct" ? `${m.value.toFixed(2)}%` : kind === "x" ? `${m.value.toFixed(1)}×` : fmtUsd(m.value);
+
+function csvCell(x: string) {
+  return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
 }
 
 const STATEMENT_ROWS: [string, (f: Flows, m: Record<ConceptId, Measure>) => Measure][] = [
@@ -431,14 +477,31 @@ const STATEMENT_ROWS: [string, (f: Flows, m: Record<ConceptId, Measure>) => Meas
   ["Total equity", (_f, m) => m.equity],
 ];
 
-function Statements({ model, history, yearIdx, mode }: { model: CompanyModel; history: { y: Period; f: Flows }[]; yearIdx: number; mode: Mode }) {
+function Statements({ model, history, yearIdx, mode, valuation }: { model: CompanyModel; history: { y: Period; f: Flows }[]; yearIdx: number; mode: Mode; valuation: ValuationReport }) {
   const cols = history.slice(-6);
   const first = history.length - cols.length;
+  const csvHref = useMemo(() => {
+    const head = ["metric", ...cols.map(({ y }) => `${y.label} (${y.end})`), "basis_or_tag"];
+    const lines = [head.map(csvCell).join(",")];
+    for (const [label, get] of STATEMENT_ROWS) {
+      const ms = cols.map(({ y, f }) => get(f, y.m));
+      lines.push([label, ...ms.map((m) => (m.value === null ? "" : String(m.value))), ms.find((m) => m.sources[0])?.sources[0].tag ?? ""].map(csvCell).join(","));
+    }
+    for (const [label, get, kind] of VALUATION_ROWS) {
+      const ms = cols.map(({ y }) => get(valuation, y.end));
+      lines.push([label + (kind === "pct" ? " (%)" : kind === "x" ? " (x)" : " (USD)"), ...ms.map((m) => (m?.value == null ? "" : String(m.value))), ms.find((m) => m)?.basis ?? "AWAITING"].map(csvCell).join(","));
+    }
+    return `data:text/csv;charset=utf-8,${encodeURIComponent(lines.join("\n") + "\n")}`;
+  }, [cols, valuation]);
   return (
     <section className="glass min-w-0 rounded-2xl" aria-label="Reported statements">
       <header className="border-b border-line px-4 py-3">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} {mode === "quarterly" ? "fiscal quarters" : "fiscal years"}</h2>
-        <p className="mt-0.5 text-xs text-slate-500">Hover a value for its us-gaap tag and filing. — = not reported. * = derived.</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} {mode === "quarterly" ? "fiscal quarters" : "fiscal years"}</h2>
+          <a href={csvHref} download={`${model.ticker}_${mode}_figures.csv`}
+            className="shrink-0 rounded-full border border-line px-3 py-0.5 font-mono text-[10.5px] text-slate-300 hover:border-violet-400/60 hover:text-violet-200">↓ CSV</a>
+        </div>
+        <p className="mt-0.5 text-xs text-slate-500">Hover a value for its us-gaap tag and filing. — = not reported. * = derived. Valuation rows: TTM at each period-end close.</p>
       </header>
       <div className="overflow-x-auto p-3">
         <table className="w-full min-w-[560px] font-mono text-[11px]">
@@ -461,6 +524,20 @@ function Statements({ model, history, yearIdx, mode }: { model: CompanyModel; hi
                     <td key={y.end} className={`py-1 text-right tabular-nums ${first + i === yearIdx ? "bg-violet-400/[0.06]" : ""} ${m.value === null ? "text-slate-600" : m.value < 0 ? "text-rose-300" : "text-slate-200"}`}
                       title={m.value === null ? `${m.label}: not reported${m.note ? " — " + m.note : ""}` : `${m.label} · ${m.sources.map((s) => s.tag).join(" + ")}${src ? ` · ${src.form} filed ${src.filed}` : ""}${m.note ? " · " + m.note : ""}`}>
                       {m.value === null ? "—" : fmtUsd(m.value)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {VALUATION_ROWS.map(([label, get, kind], ri) => (
+              <tr key={label} className={`border-t ${ri === 0 ? "border-violet-500/30" : "border-line"}`} data-vrow={label}>
+                <td className="py-1 pr-2 text-violet-200/90">{label}</td>
+                {cols.map(({ y }, i) => {
+                  const m = get(valuation, y.end);
+                  return (
+                    <td key={y.end} className={`py-1 text-right tabular-nums ${first + i === yearIdx ? "bg-violet-400/[0.06]" : ""} ${m?.value == null ? "text-slate-600" : m.value < 0 ? "text-rose-300" : "text-slate-200"}`}
+                      title={m ? `${m.label} · ${m.basis}${m.formula ? " · " + m.formula : ""}${m.note ? " · " + m.note : ""}` : "Awaiting Data: no market price for this period"}>
+                      {fmtV(m, kind)}
                     </td>
                   );
                 })}

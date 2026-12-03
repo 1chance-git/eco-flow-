@@ -154,3 +154,58 @@ def market(ticker: str) -> dict:
     val = fetch_market(tk)
     _cache_put(key, TTL_SECONDS["market"], val)
     return val
+
+
+def unadjust_for_splits(rows: list[tuple[str, float]], splits: list[tuple[str, float]]) -> list[list]:
+    """Yahoo closes are split-adjusted. Multiply each close by every split ratio that took effect AFTER
+    that date so prices are as-traded and line up with the as-reported SEC share counts."""
+    sp = sorted((d, r) for d, r in splits if r and r > 0)
+    out = []
+    for d, c in rows:
+        f = 1.0
+        for sd, r in sp:
+            if sd > d:
+                f *= r
+        out.append([d, round(c * f, 6)])
+    return out
+
+
+def fetch_price_history(ticker: str) -> dict:
+    """~6 years of daily closes, as traded (split-unadjusted), plus the split events used."""
+    try:
+        import yfinance as yf
+    except ImportError as e:
+        raise HTTPException(503, "yfinance is not installed (pip install -r requirements-market.txt)") from e
+    try:
+        h = yf.Ticker(ticker).history(period="6y", auto_adjust=False, actions=True)
+    except Exception as e:
+        raise HTTPException(502, f"Yahoo Finance request failed: {type(e).__name__}") from e
+    if h is None or len(h) == 0:
+        raise HTTPException(404, f"Yahoo Finance returned no price history for {ticker}")
+    rows, splits = [], []
+    for idx, r in h.iterrows():
+        d = str(getattr(idx, "date", lambda: idx)())
+        c = _finite(r.get("Close"))
+        if c is not None:
+            rows.append((d, c))
+        s = _finite(r.get("Stock Splits"))
+        if s:
+            splits.append((d, s))
+    return {"ticker": ticker, "closes": unadjust_for_splits(rows, splits), "splits": [[d, r] for d, r in splits],
+            "basis": "as-traded daily close (Yahoo split adjustment removed)",
+            "source": "Yahoo Finance via yfinance (unofficial, not for redistribution)",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
+@router.get("/market/{ticker}/history")
+def market_history(ticker: str) -> dict:
+    tk = ticker.upper()
+    if not TICKER_RE.match(tk):
+        raise HTTPException(422, "ticker must be 1-10 characters: letters, digits, '.' or '-'")
+    key = ("history", tk)
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    val = fetch_price_history(tk)
+    _cache_put(key, 3600, val)
+    return val

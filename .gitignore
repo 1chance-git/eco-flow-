@@ -5,3 +5,4 @@ data/
 reports/*/exports/
 dist/
 .wrangler/
+frontend/.test-build/
