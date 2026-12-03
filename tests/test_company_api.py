@@ -95,3 +95,35 @@ def test_market_without_prices_is_404_not_imputed(monkeypatch):
 
 def test_market_rejects_bad_ticker():
     assert client.get("/api/v1/company/market/AAPL;DROP").status_code == 422
+
+
+# ---- BLOCK MICRO-02: as-traded price history -------------------------------------------------------
+def test_unadjust_for_splits_restores_as_traded_prices():
+    rows = [("2023-06-30", 42.302), ("2024-06-07", 120.888), ("2024-06-10", 121.79)]
+    out = company.unadjust_for_splits(rows, [("2024-06-10", 10.0), ("2021-07-20", 4.0)])
+    assert out == [["2023-06-30", 423.02], ["2024-06-07", 1208.88], ["2024-06-10", 121.79]]
+    assert company.unadjust_for_splits(rows, []) == [list(r) for r in rows]
+
+
+def test_price_history_endpoint_from_stub(monkeypatch):
+    pd = pytest.importorskip("pandas")
+
+    class FakeTicker:
+        def __init__(self, t):
+            pass
+
+        def history(self, period, auto_adjust, actions):
+            idx = pd.to_datetime(["2024-06-07", "2024-06-10", "2024-06-11"])
+            return pd.DataFrame({"Close": [120.0, 121.0, float("nan")], "Stock Splits": [0.0, 10.0, 0.0]}, index=idx)
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=FakeTicker))
+    r = client.get("/api/v1/company/market/nvda/history")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["closes"] == [["2024-06-07", 1200.0], ["2024-06-10", 121.0]]  # NaN dropped, split undone
+    assert body["splits"] == [["2024-06-10", 10.0]]
+    assert "unofficial" in body["source"]
+
+
+def test_price_history_rejects_bad_ticker():
+    assert client.get("/api/v1/company/market/A;B/history").status_code in (404, 422)

@@ -92,6 +92,12 @@ export const CONCEPTS = C({
   longTermDebtNoncurrent: { label: "Long-term debt, non-current", kind: "instant", tags: ["LongTermDebtNoncurrent"] },
   longTermDebtCurrent: { label: "Long-term debt, current portion", kind: "instant", tags: ["LongTermDebtCurrent"] },
   shortTermDebt: { label: "Commercial paper / short-term borrowings", kind: "instant", tags: ["ShortTermBorrowings", "CommercialPaper"] },
+  // valuation inputs (BLOCK MICRO-02)
+  sbc: { label: "Stock-based compensation", kind: "flow", tags: ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"] },
+  pretaxIncome: { label: "Pre-tax income", kind: "flow", tags: ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"] },
+  shortTermInvestments: { label: "Short-term investments", kind: "instant", tags: ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"] },
+  preferredStock: { label: "Preferred stock", kind: "instant", tags: ["PreferredStockValue"] },
+  minorityInterest: { label: "Non-controlling interest", kind: "instant", tags: ["MinorityInterest"] },
 });
 export type ConceptId = keyof typeof CONCEPTS;
 
@@ -151,10 +157,42 @@ export interface CompanyModel {
   ticker: string;
   years: FiscalYear[]; // fiscal years, oldest -> newest
   quarters: FiscalYear[]; // fiscal quarters, oldest -> newest (may be empty)
+  shares: ShareCount[]; // dei cover-page shares outstanding, oldest -> newest
   unsupported: string | null; // e.g. IFRS-only (20-F) filers
 }
 
 const notReported = (label: string, note?: string): Measure => ({ value: null, basis: "not_reported", label, note, sources: [] });
+
+/** Shares outstanding from the filing cover page (dei). Multi-class filers report one fact per class
+ *  for the same filing and date; those are summed. */
+export interface ShareCount {
+  date: string; // cover-page "as of" date
+  shares: number;
+  accn: string;
+  form: string;
+  filed: string;
+  classes: number;
+}
+export function sharesOutstanding(p: CompanyFactsPayload): ShareCount[] {
+  const facts = p.facts["dei"]?.["EntityCommonStockSharesOutstanding"]?.units?.["shares"] ?? [];
+  const by = new Map<string, ShareCount>();
+  for (const f of facts) {
+    if (!Number.isFinite(f.val) || f.val <= 0) continue;
+    const k = `${f.accn}|${f.end}`;
+    const e = by.get(k);
+    if (e) {
+      e.shares += f.val;
+      e.classes += 1;
+    } else by.set(k, { date: f.end, shares: f.val, accn: f.accn, form: f.form, filed: f.filed, classes: 1 });
+  }
+  // one value per cover date: the latest filing wins (amendments)
+  const byDate = new Map<string, ShareCount>();
+  for (const s of by.values()) {
+    const prev = byDate.get(s.date);
+    if (!prev || s.filed > prev.filed) byDate.set(s.date, s);
+  }
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+}
 
 export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 10): CompanyModel {
   const series = {} as Record<ConceptId, Map<string, Value>[]>;
@@ -193,6 +231,7 @@ export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 
     ticker,
     years,
     quarters,
+    shares: sharesOutstanding(p),
     unsupported: !hasUsGaap
       ? p.facts["ifrs-full"]
         ? "This company files under IFRS (Form 20-F); the radar reads US-GAAP 10-K filings only."
