@@ -315,3 +315,45 @@ export interface Reconciliation {
   failures: { check_id: string; observation_date: string; residual: number | null; unit: string; tolerance: number; detail: Record<string, unknown> }[];
   awaiting_data: { check_id: string; observation_date: string; detail: Record<string, unknown> }[];
 }
+
+// ---- crypto liquidity & on-chain cash flows (BLOCK CRYPTO-01): UNOFFICIAL market data -----------------------
+export interface CryptoKpi {
+  id: string;
+  label: string;
+  value: number | null;
+  unit: string;
+  display_unit: string;
+  observation_date: string | null;
+  timestamp_unix: number | null;
+  timestamp_utc: string | null;
+  status: "ok" | "stale" | "awaiting_data";
+  quality_status: string;
+  basis: "UNOFFICIAL" | "DERIVED";
+  spark_series: string | null;
+  note: string;
+  net_flow_7d?: number | null;
+  net_flow_30d?: number | null;
+  flow_date?: string | null;
+  daily_fees?: number | null;
+  momentum_30d_pct?: number | null;
+  classification?: string | null;
+  avg_30d?: number | null;
+}
+export interface CryptoOverview {
+  meta: RunMeta;
+  source_status: string | null;
+  kpis: CryptoKpi[];
+  secondary: CryptoKpi[];
+  markets: { symbol: string; market_cap_trillions: number | null; volume_24h_trillions: number | null; observation_date: string | null }[];
+  total_volume_24h_trillions: number | null;
+  checks: { check_id: string; observation_date: string; status: string; residual: number | null; tolerance: number | null; detail: Record<string, unknown> }[];
+  attribution: { source: string; url: string; covers: string }[];
+  notes: string[];
+}
+export interface CryptoGaugeResponse {
+  meta: RunMeta;
+  gauge: Gauge;
+  percentile_30d_avg: number | null;
+  rsi_btc: { value: number | null; date: string } | null;
+  stablecoin_to_m2: { value: number | null; date: string } | null;
+}

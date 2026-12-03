@@ -243,3 +243,71 @@ def synthetic_treasury_raw(start: date = date(2014, 10, 1), end: date = date(202
         out.append(ob("MTS_DEFICIT", me, round(outl, 2) - round(rec, 2), "usd", "monthly", "TREASURY_MTS"))
         out.append(ob("MTS_INTEREST_GROSS", me, round(intr, 2), "usd", "monthly", "TREASURY_MTS"))
     return out
+
+
+# ---- crypto fixtures (BLOCK CRYPTO-01): synthetic payloads with the exact shapes of the real public APIs --------------
+def _unix(d: date) -> int:
+    from datetime import datetime, timezone
+    return int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp())
+
+
+def crypto_fixture_session(today: date = date(2026, 12, 1), days: int = 420, seed: int = 21) -> FixtureSession:
+    """Deterministic NOT-REAL crypto payloads (labelled fixture origin). Includes the current, incomplete UTC day in the
+    daily feeds so the adapters' 'completed days only' rule is exercised, and an intraday last point in market_chart."""
+    import random
+    from datetime import timedelta
+    rng = random.Random(seed)
+    ds = [today - timedelta(days=i) for i in range(days, -1, -1)]          # oldest .. today (partial)
+    sup, tvl, price = 150e9, 40e9, 30000.0
+    charts, tvls, fees, prices, mcaps, vols, fng = [], [], [], [], [], [], []
+    for i, d in enumerate(ds):
+        sup *= 1 + rng.gauss(0.0006, 0.002)
+        tvl *= 1 + rng.gauss(0.0004, 0.02)
+        price *= 1 + rng.gauss(0.0005, 0.03)
+        t = _unix(d)
+        charts.append({"date": str(t), "totalCirculating": {"peggedUSD": sup}, "totalCirculatingUSD":
+                       {"peggedUSD": sup * 0.995, "peggedEUR": sup * 0.004, "peggedVAR": sup * 0.001}})
+        tvls.append({"date": t, "tvl": tvl})
+        fees.append([t, max(1e6, 40e6 + rng.gauss(0, 6e6) + 2e5 * i / 10)])
+        prices.append([t * 1000, price])
+        mcaps.append([t * 1000, price * 19.5e6])
+        vols.append([t * 1000, price * 19.5e6 * 0.04 * (1 + rng.gauss(0, 0.2))])
+        fng.append({"value": str(int(max(1, min(99, 50 + 25 * rng.gauss(0, 1))))), "value_classification": "Neutral",
+                    "timestamp": str(t), "time_until_update": "1"})
+    prices.append([(_unix(today) + 15 * 3600) * 1000, price * 1.01])     # intraday point: must be dropped
+    mcaps.append([prices[-1][0], price * 19.5e6]); vols.append([prices[-1][0], price * 19.5e6 * 0.04])
+    assets = [{"id": "1", "name": "Tether", "pegType": "peggedUSD", "price": 0.999,
+               "circulating": {"peggedUSD": sup * 0.99 * 0.6}, "circulatingPrevDay": {"peggedUSD": sup * 0.6 * 0.99 * 0.999},
+               "circulatingPrevWeek": {"peggedUSD": sup * 0.6 * 0.99 * 0.99}, "circulatingPrevMonth": {"peggedUSD": sup * 0.6 * 0.99 * 0.97}},
+              {"id": "2", "name": "USDC", "pegType": "peggedUSD", "price": 1.0,
+               "circulating": {"peggedUSD": sup * 0.99 * 0.4}, "circulatingPrevDay": {"peggedUSD": sup * 0.4 * 0.99 * 0.999},
+               "circulatingPrevWeek": {"peggedUSD": sup * 0.4 * 0.99 * 0.99}, "circulatingPrevMonth": {"peggedUSD": sup * 0.4 * 0.99 * 0.97}},
+              {"id": "3", "name": "Euro Coin", "pegType": "peggedEUR", "price": None, "circulating": {"peggedEUR": 1e9}}]
+    now_ms = (_unix(today) + 15 * 3600) * 1000
+
+    def resolver(url: str, params: dict[str, Any]):
+        if url.endswith("/stablecoincharts/all"):
+            return charts
+        if url.endswith("/stablecoins"):
+            return {"peggedAssets": assets}
+        if url.endswith("/historicalChainTvl"):
+            return tvls
+        if "/overview/fees" in url:
+            return {"totalDataChart": fees}
+        if url.endswith("/global"):
+            return {"data": {"updated_at": now_ms // 1000, "total_market_cap": {"usd": price * 19.5e6 * 1.9},
+                             "total_volume": {"usd": price * 19.5e6 * 0.08}, "market_cap_percentage": {"btc": 52.0}}}
+        if url.endswith("/coins/markets"):
+            iso = "2026-12-01T15:00:00.000Z"
+            return [{"id": "bitcoin", "symbol": "btc", "current_price": price, "market_cap": price * 19.5e6, "total_volume": price * 8e5, "last_updated": iso},
+                    {"id": "ethereum", "symbol": "eth", "current_price": price / 15, "market_cap": price / 15 * 120e6, "total_volume": price * 5e5, "last_updated": iso},
+                    {"id": "solana", "symbol": "sol", "current_price": price / 300, "market_cap": price / 300 * 540e6, "total_volume": price * 1e5, "last_updated": iso}]
+        if "/market_chart" in url:
+            scale = 1.0 if "/bitcoin/" in url else 1 / 15
+            return {"prices": [[a, b * scale] for a, b in prices], "market_caps": [[a, b * scale] for a, b in mcaps],
+                    "total_volumes": [[a, b * scale] for a, b in vols]}
+        if url.endswith("/fng/"):
+            return {"name": "Fear and Greed Index", "data": list(reversed(fng))[:365]}
+        return None
+
+    return FixtureSession(resolver)

@@ -1,7 +1,7 @@
 // Plain-English copy for the "How to read this radar" drawer and the ⓘ tooltips.
 // Describes what each element measures and how to read its baseline. Never a recommendation,
 // forecast or price target. Wording mirrors what the cards actually compute.
-export type GuideView = "macro" | "company";
+export type GuideView = "macro" | "company" | "crypto";
 export type Block = { p: string } | { ul: [term: string, text: string][] };
 export interface GuideSection {
   id: string;
@@ -133,8 +133,56 @@ const COMPANY: GuideSection[] = [
   },
 ];
 
+const CRYPTO: GuideSection[] = [
+  {
+    id: "big-picture",
+    title: "1 · The big picture",
+    blocks: [
+      { p: "Crypto has its own plumbing: dollar-backed stablecoins are the cash that sits inside it, and on-chain fees are the revenue its networks earn from people actually using them. This view reads that plumbing next to the official US liquidity numbers, instead of looking at a price chart." },
+      { p: "These are unofficial market data feeds (DeFiLlama, CoinGecko, Alternative.me), not audited statements, so every card is tagged UNOFFICIAL and each shows its own UTC timestamp. " + NO_ADVICE },
+    ],
+  },
+  {
+    id: "pipes",
+    title: "2 · The four pulse cards",
+    blocks: [
+      {
+        ul: [
+          ["Total market cap", "The combined value of all listed crypto assets right now. It is a point-in-time reading; the free feed has no history for it, so the small chart shows Bitcoin's market cap instead."],
+          ["Stablecoin supply", "Dollar-pegged tokens in circulation, with the 7-day and 30-day net change. Growth means more dollars are inside crypto; shrinkage means dollars are leaving."],
+          ["Protocol fees", "What users paid to use on-chain apps over the last 30 days, scaled to a year. It is a revenue-style measure, not a profit figure."],
+          ["Fear & Greed", "A 0–100 sentiment index from Alternative.me. Low readings mean fear, high readings mean greed; the 30-day average shows the recent mood."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "gauges",
+    title: "3 · The liquidity & sentiment gauge",
+    blocks: [
+      { p: "The needle places today's reading between the lowest and highest values of its own recent history (about the last 180 days). It blends stablecoin supply growth, fee momentum and Fear & Greed, each compared with its own past, so it describes the mix rather than predicting anything." },
+      { p: "The history is short compared with the macro gauges, so treat the percentile as a recent-range reading. RSI-14 and stablecoin supply as a share of US M2 are shown beside it as descriptive context only." },
+    ],
+  },
+  {
+    id: "checks",
+    title: "4 · Data checks and statuses",
+    blocks: [
+      {
+        ul: [
+          ["LIVE / PARTIAL", "Every source answered, or some did not and those cards say so."],
+          ["STALE", "A source answered with old data, so the card shows its date and not today's."],
+          ["AWAITING DATA", "A source was unavailable; the radar leaves it empty instead of filling a number in."],
+          ["Cross-check", "Two DeFiLlama views of stablecoin supply are compared; they should agree within about 1%."],
+        ],
+      },
+    ],
+  },
+];
+
 export const GUIDE: Record<GuideView, { title: string; subtitle: string; sections: GuideSection[] }> = {
   macro: { title: "How to read the Macro Weather Radar", subtitle: "US sector money flows, gauges and integrity checks", sections: MACRO },
+  crypto: { title: "How to read the Crypto Liquidity view", subtitle: "Stablecoins, on-chain fees and sentiment (unofficial data)", sections: CRYPTO },
   company: { title: "How to read the Company Micro-Radar", subtitle: "SEC filings: cash flows, engine gauges and valuation", sections: COMPANY },
 };
 
@@ -149,6 +197,17 @@ export const TIPS: Record<string, string> = {
     "Measures how tight money-market conditions are, from the 10Y−2Y yield gap, Fed balance-sheet change, Treasury cash drain and bank-credit growth. Low means looser than usual over the past decade; high means tighter than usual.",
   speculative_vs_productive_capital:
     "Shows whether money goes into productive investment (buildings, equipment, software) or into payouts and leverage, with no single score. Read each bar against its own history: for example the 99th percentile means near the highest in the last decade.",
+  // crypto view
+  crypto_total_market_cap:
+    "Measures the combined value of all listed crypto assets at the latest quote. It is unofficial market data, so read it as a size reference rather than a verified figure.",
+  crypto_stablecoin_supply:
+    "Measures dollar-pegged tokens in circulation and how much that supply changed over 7 and 30 days. Growth means more dollars are held inside crypto; shrinkage means dollars are leaving.",
+  crypto_protocol_fees:
+    "Measures what users paid on-chain apps over the last 30 days, scaled to a year. Higher means more paid usage; a negative momentum figure means fees are running below the prior 30 days.",
+  crypto_fear_greed:
+    "Shows a 0–100 sentiment index where low is fear and high is greed. The 30-day average shows whether today's reading is unusual versus the recent mood.",
+  crypto_liquidity_sentiment:
+    "Places stablecoin growth, fee momentum and Fear & Greed against their own last 180 days as one percentile. Low means weaker than its recent range and high means stronger; the history is short, so it is a recent-range reading.",
   // company engine gauges (keyed by gauge id)
   liquidity:
     "Measures whether short-term assets cover bills due within a year (the current ratio). Above about 1× they do; a marker near the company's own low end is tighter than it has usually been.",

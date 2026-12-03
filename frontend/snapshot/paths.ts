@@ -1,5 +1,6 @@
 // Emits every API path and CSV export the snapshot UI will request, computed from the UI's own
 // code (PANELS, windows, snapshot keys) so the exported file names can never drift from it.
+import { CRYPTO_CSV, CRYPTO_GAUGE_PATH, CRYPTO_OVERVIEW_PATH, CRYPTO_SPARK_PATH } from "../components/crypto/CryptoRadar";
 import { PULSE_PATH } from "../components/PulseStrip";
 import { PANELS } from "../components/TimeSeriesExplorer";
 import { DGS10_PATH } from "../lib/companyApi";
@@ -17,6 +18,9 @@ const data = [
   PULSE_PATH,
   TABLE_PATH,
   DGS10_PATH,
+  CRYPTO_OVERVIEW_PATH,
+  CRYPTO_GAUGE_PATH,
+  CRYPTO_SPARK_PATH,
 ];
 const csv: Record<string, string>[] = [
   { dataset: "balance_sheets", as_of: "quarter_end" },
@@ -24,6 +28,7 @@ const csv: Record<string, string>[] = [
   { dataset: "gauges" },
   { dataset: "flows" },
   TABLE_CSV,
+  CRYPTO_CSV,
 ];
 for (const p of PANELS) {
   const ids = p.series.map((s) => s.id).join(",");

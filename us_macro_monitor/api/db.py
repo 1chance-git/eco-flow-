@@ -37,7 +37,8 @@ class ReadOnlyStore:
         rows = self.conn.execute(
             """SELECT r.series_id, r.source, r.observation_date, r.vintage_date, r.release_date, r.raw_value,
                       r.native_unit, r.native_frequency, r.seasonal_adjustment, r.normalized_value,
-                      r.normalized_unit, r.transformation, r.is_missing, r.quality_status, r.data_origin
+                      r.normalized_unit, r.transformation, r.is_missing, r.quality_status, r.data_origin,
+                      r.raw_text
                FROM raw_observations r
                JOIN (SELECT observation_date, MAX(vintage_date) AS v FROM raw_observations
                      WHERE series_id = ? GROUP BY observation_date) m

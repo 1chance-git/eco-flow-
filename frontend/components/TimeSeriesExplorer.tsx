@@ -29,6 +29,20 @@ interface PanelSpec {
 
 export const PANELS: PanelSpec[] = [
   {
+    id: "crypto_liquidity",
+    title: "US Liquidity vs Crypto Liquidity",
+    note: "US M2 and Fed assets ($T, left) vs stablecoin supply and BTC/ETH market caps ($T, right). Crypto is UNOFFICIAL market data.",
+    leftLabel: "$T",
+    rightLabel: "$T (crypto)",
+    series: [
+      { id: "M2SL", color: "#22d3ee" },
+      { id: "WALCL", color: "#38bdf8" },
+      { id: "CRYPTO:STABLECOIN_SUPPLY", color: "#34d399", axis: "right" },
+      { id: "CRYPTO:BTC_MCAP", color: "#f59e0b", axis: "right" },
+      { id: "CRYPTO:ETH_MCAP", color: "#a78bfa", axis: "right" },
+    ],
+  },
+  {
     id: "plumbing",
     title: "Monetary & Liquidity Plumbing",
     note: "Stocks, $T. TGA daily (DTS), WALCL/WRESBAL weekly, M2 monthly.",

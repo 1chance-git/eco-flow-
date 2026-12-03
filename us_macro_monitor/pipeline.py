@@ -13,7 +13,7 @@ import json
 import sys
 import time
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -29,10 +29,12 @@ from .analytics import risk_gauges as rg
 from .config import REPORTS_DIR, ROOT, Credentials
 from .ingestion.bea_nipa_client import BEANipaClient
 from .ingestion.fred_client import FRED_CATALOG, FredClient
+from .analytics import crypto as cx
+from .ingestion import crypto_client as cc
 from .ingestion.http import HttpSession
 from .ingestion.treasury_dts_client import TGA_CLOSE, TGA_DEPOSITS, TGA_WITHDRAWALS, TreasuryDTSClient
 from .ingestion.treasury_mts_client import INTEREST_SERIES, TreasuryMTSClient
-from .models import Frequency, NormalizedObservation, QualityStatus, SeriesKind
+from .models import Frequency, NormalizedObservation, QualityStatus, ReconciliationResidual, SeriesKind
 from .normalization.frequencies import align_to_dates
 from .normalization.observation_dates import parse_date
 from .normalization.revisions import is_revised, revision_history
@@ -117,6 +119,7 @@ def ingest_live(run: Run, creds: Credentials, dts_start: str, mts_start: str,
                                        "when probed)"
         run.report["unavailable"].append("BEA_NIPA:T10105,T50305,T11200")
     run.report["credentials"] = status
+    ingest_crypto(run, cc.CryptoClient(cc.CryptoSession()))
 
 
 BEA_RETRY = {"retries": 7, "backoff": 5.0, "max_wait": 60.0}  # waits 5,10,20,40,60,60 s
@@ -130,6 +133,150 @@ def missing_required_sources(sources: dict[str, Any], required: list[str]) -> li
         if not (status == "live" or status.startswith("live (")):
             bad.append(f"{name}: {status}")
     return bad
+
+
+# ---- crypto liquidity & on-chain cash flows (BLOCK CRYPTO-01): optional, read-only, never fails a build -----------
+CRYPTO_MAX_AGE_DAYS = {"daily": 3, "snapshot": 2}   # newest completed UTC day / newest quote allowed before 'stale'
+
+
+def crypto_steps(client: cc.CryptoClient) -> list[tuple[str, Any, str]]:
+    return [
+        ("DEFILLAMA:stablecoin_charts", client.fetch_stablecoin_charts, "DEFILLAMA"),
+        ("DEFILLAMA:stablecoin_snapshot", client.fetch_stablecoin_snapshot, "DEFILLAMA"),
+        ("DEFILLAMA:tvl", client.fetch_tvl, "DEFILLAMA"),
+        ("DEFILLAMA:fees", client.fetch_fees, "DEFILLAMA"),
+        ("COINGECKO:global", client.fetch_cg_global, "COINGECKO"),
+        ("COINGECKO:markets", client.fetch_cg_markets, "COINGECKO"),
+        ("COINGECKO:chart:bitcoin", lambda: client.fetch_cg_chart("bitcoin"), "COINGECKO"),
+        ("COINGECKO:chart:ethereum", lambda: client.fetch_cg_chart("ethereum"), "COINGECKO"),
+        ("ALTERNATIVE_ME:fng", client.fetch_fng, "ALTERNATIVE_ME"),
+    ]
+
+
+def ingest_crypto(run: "Run", client: cc.CryptoClient) -> None:
+    """Fetch every crypto endpoint independently. A failure is recorded and that source's data stays Awaiting Data /
+    stale; the pipeline continues and the build is unaffected (CRYPTO is not a required source)."""
+    endpoints: dict[str, str] = {}
+    called_cg = False
+    for label, fn, src in crypto_steps(client):
+        if src == "COINGECKO":
+            if called_cg:
+                client.spaced()   # CoinGecko's free tier throttles bursts
+            called_cg = True
+        try:
+            ok = run.ingest(label, fn)
+        except Exception as e:  # noqa: BLE001 -- parsing bugs / odd payloads must not break the run either
+            run.report["errors"].append({"step": label, "error": f"{type(e).__name__}: {str(e)[:300]}"})
+            ok = None
+        endpoints[label] = "ok" if ok is not None else "failed"
+    run.report["crypto"] = {"endpoints": endpoints, "attribution": cc.ATTRIBUTION}
+    run.report["sources"]["CRYPTO"] = crypto_status(run, endpoints)
+
+
+def crypto_status(run: "Run", endpoints: dict[str, str]) -> str:
+    """live | partial | stale | failed -- computed from what is actually stored (newest observation dates)."""
+    failed = [k for k, v in endpoints.items() if v != "ok"]
+    if len(failed) == len(endpoints):
+        return "failed (see errors): every crypto endpoint failed; crypto panels show Awaiting Data"
+    today = date.today()
+    stale = []
+    for sid, kind in ((cc.S_STABLE_SUPPLY, "daily"), (cc.S_TVL, "daily"), (cc.S_FEES, "daily"), (cc.S_FNG, "daily"),
+                      (cc.S_TOTAL_MCAP, "snapshot")):
+        rows = run.store.latest_raw(sid)
+        newest = max((date.fromisoformat(r.observation_date) for r in rows if r.normalized_value is not None), default=None)
+        if newest is not None and (today - newest).days > CRYPTO_MAX_AGE_DAYS[kind]:
+            stale.append(f"{sid.split(':')[1]} {newest.isoformat()}")
+    if failed:
+        return f"partial ({len(failed)}/{len(endpoints)} endpoints failed: {', '.join(failed)})"
+    if stale:
+        return f"stale ({'; '.join(stale)})"
+    return "live (keyless, UNOFFICIAL market data)"
+
+
+def crypto_series(store: Store, sid: str, kind: SeriesKind) -> Optional[Series]:
+    return _s(store, sid, Frequency.DAILY, kind)
+
+
+def crypto_metrics(run: "Run") -> None:
+    """Derived liquidity / valuation ratios and the crypto_liquidity_sentiment gauge (deterministic, read-only)."""
+    store = run.store
+    origin = "fixture" if run.mode == "fixture" else "live"
+    vintage = date.today().isoformat()
+    stable = crypto_series(store, cc.S_STABLE_SUPPLY, SeriesKind.STOCK)
+    stable_usd = crypto_series(store, cc.S_STABLE_USD, SeriesKind.STOCK)
+    snap = crypto_series(store, cc.S_STABLE_SNAPSHOT, SeriesKind.STOCK)
+    tvl = crypto_series(store, cc.S_TVL, SeriesKind.STOCK)
+    fees = crypto_series(store, cc.S_FEES, SeriesKind.FLOW)
+    fng = crypto_series(store, cc.S_FNG, SeriesKind.RATIO)
+    mcap, vol = crypto_series(store, cc.S_TOTAL_MCAP, SeriesKind.STOCK), crypto_series(store, cc.S_TOTAL_VOL, SeriesKind.FLOW)
+    m2 = fred_series(store, "M2SL")
+    out: list = []
+    derived: dict[str, Optional[Series]] = {}
+
+    def add(s: Optional[Series], category: str, source: str, inputs: list[str]) -> Optional[Series]:
+        if s is not None:
+            derived[s.series_id] = s
+            out.extend(cx.to_normalized(s, category, source, vintage, origin, inputs))
+        return s
+
+    growth30 = None
+    if stable is not None:
+        add(cx.net_change(stable, 7, "crypto_stablecoin_net_flow_7d", "trillions_usd"), "crypto_liquidity", "DEFILLAMA", [cc.S_STABLE_SUPPLY])
+        add(cx.net_change(stable, 30, "crypto_stablecoin_net_flow_30d", "trillions_usd"), "crypto_liquidity", "DEFILLAMA", [cc.S_STABLE_SUPPLY])
+        growth30 = add(cx.growth_pct(stable, 30, "crypto_stablecoin_growth_30d_pct"), "crypto_liquidity", "DEFILLAMA", [cc.S_STABLE_SUPPLY])
+    fee_mom = None
+    if fees is not None:
+        sum30 = cx.rolling_sum(fees, 30, "crypto_fees_30d_sum", "trillions_usd")
+        ann = add(cx.annualize(sum30, 30, "crypto_fees_annualized"), "crypto_cash_flow", "DEFILLAMA", [cc.S_FEES])
+        fee_mom = add(cx.growth_pct(sum30, 30, "crypto_fee_momentum_30d_pct"), "crypto_cash_flow", "DEFILLAMA", [cc.S_FEES])
+        if tvl is not None and ann is not None:
+            add(cx.ratio_series(ann, tvl, "crypto_fee_yield_pct", 100.0, "percent"), "crypto_cash_flow", "DEFILLAMA",
+                [cc.S_FEES, cc.S_TVL])
+    add(cx.stablecoin_to_m2_pct(stable, m2), "crypto_liquidity", "DEFILLAMA+FRED", [cc.S_STABLE_SUPPLY, "M2SL"])
+    if fng is not None:
+        add(cx.rolling_mean(fng, 30, "crypto_fear_greed_30d_avg"), "crypto_sentiment", "ALTERNATIVE_ME", [cc.S_FNG])
+    for sym in ("BTC", "ETH"):
+        px = crypto_series(store, f"CRYPTO:{sym}_PRICE", SeriesKind.PRICE)
+        if px is not None:
+            add(cx.rsi_wilder(px, out_id=f"crypto_{sym.lower()}_rsi14"), "crypto_market", "COINGECKO", [f"CRYPTO:{sym}_PRICE"])
+    # point-in-time metrics (no free history): velocity, snapshot flows
+    if mcap is not None and vol is not None:
+        md, vd = mcap.as_dict(), vol.as_dict()
+        common = sorted(set(md) & set(vd))
+        if common:
+            d = common[-1]
+            vel = cx.velocity(vd[d], md[d])
+            add(Series("crypto_liquidity_velocity", "ratio", SeriesKind.RATIO, Frequency.DAILY, [(d, vel)]), "crypto_market",
+                "COINGECKO", [cc.S_TOTAL_VOL, cc.S_TOTAL_MCAP])
+    if snap is not None:
+        sd = snap.as_dict()
+        now_d = max(sd)
+        for back, mid in ((7, "crypto_stablecoin_net_flow_7d_snapshot"), (30, "crypto_stablecoin_net_flow_30d_snapshot")):
+            a, b = sd.get(now_d), sd.get(now_d - timedelta(days=back))
+            add(Series(mid, "trillions_usd", SeriesKind.FLOW, Frequency.DAILY,
+                       [(now_d, None if a is None or b is None else cx._f(a - b))]), "crypto_liquidity", "DEFILLAMA", [cc.S_STABLE_SNAPSHOT])
+    if out:
+        store.upsert_normalized(out)
+
+    # cross-check: /stablecoins snapshot (USD-pegged, now) vs the chart history (USD-pegged, last complete day)
+    resid = []
+    if snap is not None and stable_usd is not None:
+        sd = snap.as_dict()
+        now_v = sd.get(max(sd))
+        last_d, last_v = next(((d, v) for d, v in reversed(stable_usd.points) if v is not None), (None, None))
+        if now_v is not None and last_v:
+            rel = abs(now_v - last_v) / last_v
+            resid.append(ReconciliationResidual("CRYPTO_STABLECOIN_SNAPSHOT_VS_HISTORY", last_d.isoformat(), rel, "fraction", 0.01,
+                                                QualityStatus.PROVISIONAL.value if rel <= 0.01 else QualityStatus.RECONCILIATION_FAILED.value,
+                                                {"snapshot_trillions": now_v, "history_trillions": last_v, "history_date": last_d.isoformat(),
+                                                 "note": "USD-pegged supply: live snapshot vs last completed UTC day; tolerance 1%"}, origin))
+        store.upsert_residuals(resid)
+
+    g = cx.liquidity_sentiment_gauge(growth30, fee_mom, fng)
+    store.upsert_gauges(g)
+    scored = [x for x in g if x.score is not None]
+    run.report["crypto_gauge"] = (scored or g)[-1].to_dict() if g else None
+    run.report["crypto_metrics"] = {"derived_series": sorted(derived), "observations": len(out)}
 
 
 def ingest_fixture(run: Run) -> None:
@@ -147,6 +294,10 @@ def ingest_fixture(run: Run) -> None:
                                                      "data_origin": "fixture"}
     run.report["sources"] = {"FRED": f"fixture ({NOTICE})", "BEA": f"fixture ({NOTICE})",
                              "TREASURY": f"fixture ({NOTICE})"}
+    from .fixtures import crypto_fixture_session
+    ingest_crypto(run, cc.CryptoClient(crypto_fixture_session(), pause=0, today=date(2026, 12, 1),
+                                       now=lambda: datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc).timestamp()))
+    run.report["sources"]["CRYPTO"] = f"fixture ({NOTICE})"
 
 
 def _s(store: Store, sid: str, freq: Frequency, kind: SeriesKind, annualized: bool = False,
@@ -420,6 +571,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     accounting(run)
     normalized_metrics(run)
     gauges(run)
+    crypto_metrics(run)
     revision_evidence(run)
     run.report["residual_summary_all"] = summarize(run.store.residuals())
     run.report["table_counts"] = {t: run.store.count(t) for t in

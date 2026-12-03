@@ -9,7 +9,7 @@ from typing import Iterable, Iterator
 from . import services as svc
 from .db import ReadOnlyStore
 
-DATASETS = ("balance_sheets", "gauges", "flows", "timeseries")
+DATASETS = ("balance_sheets", "gauges", "flows", "timeseries", "crypto")
 
 
 def _csv(header: list[str], rows: Iterable[list]) -> Iterator[str]:
@@ -100,3 +100,8 @@ def timeseries_csv(s: ReadOnlyStore, series: list[str], window: str) -> Iterator
              p.get("vintage_date"), x["source"]] for x in ts["series"] for p in x["points"]]
     return _csv(["series_id", "observation_date", "value", "unit", "frequency", "quality_status", "vintage_date",
                  "source"], rows)
+
+
+def crypto_csv(s: ReadOnlyStore) -> Iterator[str]:
+    from . import crypto
+    return _csv(crypto.CSV_HEADER, crypto.csv_rows(s))

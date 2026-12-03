@@ -714,7 +714,7 @@ def one_series(s: ReadOnlyStore, sid: str) -> Optional[dict]:
         if not rows:
             return None
         p = rows[-1]["payload"]
-        return {"id": sid, "label": mid.replace("_", " "), "unit": p.get("normalized_unit"),
+        return {"id": sid, "label": SERIES_LABELS.get(mid, mid.replace("_", " ")), "unit": p.get("normalized_unit"),
                 "frequency": p.get("native_frequency"), "source": p.get("source"), "inputs": p.get("inputs", []),
                 "points": [{"date": r["observation_date"], "value": fin(r["normalized_value"]),
                             "vintage_date": r["vintage_date"], "quality_status": r["quality_status"]} for r in rows]}

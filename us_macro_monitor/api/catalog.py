@@ -57,6 +57,18 @@ SERIES_LABELS: dict[str, str] = {
     "derived:DPR": "Dividend payout ratio (%)", "derived:UPR": "Profit reinvestment ratio (%)",
     "derived:BCNSDODNS_YOY_CHANGE": "Corporate debt expansion, YoY change ($T)",
     "derived:NONFIN_DEBT_TO_GDP": "Domestic nonfinancial debt / GDP (%)",
+    # crypto (BLOCK CRYPTO-01): UNOFFICIAL market data; $T series, see /api/v1/crypto/overview
+    "CRYPTO:STABLECOIN_SUPPLY": "Stablecoin supply (all pegs, USD)", "CRYPTO:STABLECOIN_SUPPLY_USDPEGGED": "Stablecoin supply (USD-pegged)",
+    "CRYPTO:STABLECOIN_SNAPSHOT_USDPEGGED": "Stablecoin supply snapshot (USD-pegged)", "CRYPTO:DEFI_TVL": "DeFi total value locked",
+    "CRYPTO:PROTOCOL_FEES_DAILY": "On-chain protocol fees (daily)", "CRYPTO:TOTAL_MCAP": "Total crypto market cap (point-in-time)",
+    "CRYPTO:TOTAL_VOLUME_24H": "Crypto 24h spot volume (point-in-time)", "CRYPTO:FEAR_GREED": "Crypto Fear & Greed index",
+    "CRYPTO:BTC_PRICE": "Bitcoin price (USD)", "CRYPTO:ETH_PRICE": "Ether price (USD)", "CRYPTO:BTC_MCAP": "Bitcoin market cap",
+    "crypto_stablecoin_net_flow_7d": "Stablecoin net flow, 7 days ($T)", "crypto_stablecoin_net_flow_30d": "Stablecoin net flow, 30 days ($T)",
+    "crypto_stablecoin_growth_30d_pct": "Stablecoin supply growth, 30 days (%)", "crypto_fees_annualized": "On-chain fees, annualized ($T/yr)",
+    "crypto_fee_momentum_30d_pct": "On-chain fee momentum, 30 days (%)", "crypto_fee_yield_pct": "On-chain fee yield, fees / TVL (%)",
+    "crypto_stablecoin_to_m2_pct": "Stablecoin supply / US M2 (%)", "crypto_fear_greed_30d_avg": "Fear & Greed, 30-day average",
+    "crypto_btc_rsi14": "BTC RSI-14", "crypto_eth_rsi14": "ETH RSI-14", "crypto_liquidity_velocity": "Crypto liquidity velocity (x)",
+    "CRYPTO:ETH_MCAP": "Ether market cap", "CRYPTO:BTC_VOLUME_24H": "Bitcoin 24h volume", "CRYPTO:ETH_VOLUME_24H": "Ether 24h volume",
 }
 
 GAUGES: dict[str, dict] = {

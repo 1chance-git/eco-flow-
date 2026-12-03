@@ -18,7 +18,7 @@ DOLLAR_UNITS: dict[str, tuple[float, str]] = {
     "trillions_usd": (1.0, "identity"),
 }
 
-NON_DOLLAR_UNITS = {"percent", "index", "ratio", "basis_points"}
+NON_DOLLAR_UNITS = {"percent", "index", "ratio", "basis_points", "usd_price"}  # usd_price = USD per unit (coin), never trillions
 
 
 class UnitError(ValueError):

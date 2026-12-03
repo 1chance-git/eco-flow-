@@ -11,8 +11,9 @@ import { StockFlowRadar } from "@/components/StockFlowRadar";
 import { StormGauges } from "@/components/StormGauges";
 import { TelemetryHeader } from "@/components/TelemetryHeader";
 import { TimeSeriesExplorer } from "@/components/TimeSeriesExplorer";
+import { CryptoRadar } from "@/components/crypto/CryptoRadar";
 import { CompanyRadar } from "@/components/company/CompanyRadar";
-import { CompanyHeader, useView, ViewNav } from "@/components/ViewNav";
+import { CompanyHeader, CryptoHeader, useView, ViewNav } from "@/components/ViewNav";
 import { useApi } from "@/lib/api";
 import { TABLE_PATH, valueAtQuarterEnd } from "@/lib/macroTable";
 import type { BalanceSheets, Flows, Gauges, Overview, Reconciliation, SnapshotKey, Timeseries } from "@/lib/types";
@@ -27,6 +28,16 @@ const TABS: { id: Tab; label: string }[] = [
 export default function RadarPage() {
   const [view, setView] = useView();
   const nav = <ViewNav view={view} onView={setView} />;
+  if (view.kind === "crypto") {
+    return (
+      <>
+        <CryptoHeader nav={nav} />
+        <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
+          <CryptoRadar />
+        </main>
+      </>
+    );
+  }
   if (view.kind === "company") {
     return (
       <>

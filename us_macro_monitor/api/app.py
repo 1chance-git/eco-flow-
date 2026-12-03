@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from . import company, exports, refresh
+from . import company, crypto, exports, refresh
 from . import services as svc
 from .db import DataUnavailable, db_signature, open_store
 from .schemas import (BalanceSheetsResponse, FlowsResponse, GaugesResponse, OverviewResponse,
@@ -128,6 +128,18 @@ def timeseries(series: str = Query(..., description="Comma-separated ids: raw se
     return _cached(("ts", tuple(ids), window), lambda s: svc.timeseries(s, ids, window))
 
 
+@app.get("/api/v1/crypto/overview", tags=["crypto"])
+def crypto_overview() -> Any:
+    """Crypto liquidity & on-chain cash flows: pulse KPIs, secondary ratios, source status. UNOFFICIAL market data."""
+    return _cached(("crypto", "overview"), crypto.overview)
+
+
+@app.get("/api/v1/crypto/gauge", tags=["crypto"])
+def crypto_gauge() -> Any:
+    """crypto_liquidity_sentiment: z-score composite, 0-100 percentile needle, 30D baseline, RSI-14, stablecoin/M2."""
+    return _cached(("crypto", "gauge"), crypto.gauge)
+
+
 @app.get("/api/v1/macro/series", tags=["macro"])
 def series_catalog() -> Any:
     """Catalog of series ids available to /timeseries."""
@@ -141,7 +153,7 @@ def reconciliation() -> Any:
 
 
 @app.get("/api/v1/macro/export.csv", tags=["export"])
-def export_csv(dataset: Literal["balance_sheets", "gauges", "flows", "timeseries"],
+def export_csv(dataset: Literal["balance_sheets", "gauges", "flows", "timeseries", "crypto"],
                as_of: str = Query("all", pattern=r"^(all|quarter_end|latest|\d{4}-\d{2}-\d{2})$"),
                series: str = "", window: Literal["1y", "5y", "10y", "max"] = "max",
                window_days: int = Query(365, ge=30, le=1095)) -> StreamingResponse:
@@ -159,6 +171,8 @@ def export_csv(dataset: Literal["balance_sheets", "gauges", "flows", "timeseries
             chunks = list(exports.gauges_csv(s))
         elif dataset == "flows":
             chunks = list(exports.flows_csv(s, window_days))
+        elif dataset == "crypto":
+            chunks = list(exports.crypto_csv(s))
         else:
             chunks = list(exports.timeseries_csv(s, ids, window))
         meta = svc.run_meta(s)

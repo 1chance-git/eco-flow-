@@ -84,7 +84,7 @@ def test_openapi_lists_all_endpoints(client):
     paths = client.get("/openapi.json").json()["paths"]
     for p in ("/api/v1/macro/overview", "/api/v1/macro/flows", "/api/v1/macro/balance-sheets",
               "/api/v1/macro/gauges", "/api/v1/macro/timeseries", "/api/v1/macro/reconciliation",
-              "/api/v1/macro/export.csv", "/api/v1/ingest/refresh"):
+              "/api/v1/macro/export.csv", "/api/v1/ingest/refresh", "/api/v1/crypto/overview", "/api/v1/crypto/gauge"):
         assert p in paths
     # every macro GET is read-only
     for p, ops in paths.items():
