@@ -13,7 +13,7 @@ import json
 import sys
 import time
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -108,13 +108,28 @@ def ingest_live(run: Run, creds: Credentials, dts_start: str, mts_start: str,
                                         "'api_key is not set' when probed)"
         run.report["unavailable"] += [f"FRED:{s}" for s in FRED_CATALOG]
     if creds.bea_api_key:
-        ok = run.ingest("BEA_NIPA:T10105,T50305,T11200", BEANipaClient(http, creds.bea_api_key).fetch)
+        # apps.bea.gov has multi-minute 503 outages: its own, longer retry window (~3 min of waits)
+        bea_http = HttpSession(**BEA_RETRY)
+        ok = run.ingest("BEA_NIPA:T10105,T50305,T11200", BEANipaClient(bea_http, creds.bea_api_key).fetch)
         run.report["sources"]["BEA"] = "live" if ok is not None else "failed (see errors)"
     else:
         run.report["sources"]["BEA"] = "unavailable: BEA_API_KEY missing (apps.bea.gov also returned HTTP 503 " \
                                        "when probed)"
         run.report["unavailable"].append("BEA_NIPA:T10105,T50305,T11200")
     run.report["credentials"] = status
+
+
+BEA_RETRY = {"retries": 7, "backoff": 5.0, "max_wait": 60.0}  # waits 5,10,20,40,60,60 s
+
+
+def missing_required_sources(sources: dict[str, Any], required: list[str]) -> list[str]:
+    """Required sources whose status is not live ('live', 'live (keyless)'); partial FRED counts as missing."""
+    bad = []
+    for name in required:
+        status = str(sources.get(name, "absent"))
+        if not (status == "live" or status.startswith("live (")):
+            bad.append(f"{name}: {status}")
+    return bad
 
 
 def ingest_fixture(run: Run) -> None:
@@ -176,14 +191,23 @@ def accounting(run: Run) -> None:
     common_q_end = min(q_ends) if q_ends and all(q_ends) else None
 
     snapshots = {"latest": build_snapshot(series, latest_asof, origin)}
+    history: list[str] = []
     if common_q_end is not None and common_q_end != latest_asof:
         snapshots["quarter_end"] = build_snapshot(series, common_q_end, origin)
+        # Earlier quarter-ends for the historical selector: same inputs, same staleness rules
+        # (a stock not measured close enough to that quarter-end is excluded, never carried).
+        q = common_q_end
+        for _ in range(QUARTER_END_HISTORY - 1):
+            q = previous_quarter_end(q)
+            snapshots[q.isoformat()] = build_snapshot(series, q, origin)
+        history = sorted([common_q_end.isoformat()] + [k for k in snapshots if k[:1].isdigit()])
     for snap in snapshots.values():
         store.upsert_positions([p for s in snap.pop("_sheets") for p in s.positions])
         store.upsert_residuals(snap.pop("_residuals"))
     # "as_of"/"sheets" kept at top level (= latest snapshot) for backward compatibility.
     run.report["balance_sheets"] = {**{k: v for k, v in snapshots["latest"].items()},
                                     "common_quarter_end": None if common_q_end is None else common_q_end.isoformat(),
+                                    "quarter_end_history": history,
                                     "staleness_policy_days": dict(BALANCE_SHEET_STALENESS_DAYS),
                                     "snapshots": snapshots}
 
@@ -195,6 +219,15 @@ def accounting(run: Run) -> None:
 BALANCE_SHEET_STALENESS_DAYS: dict[str, int] = {
     TGA_CLOSE: 4, "WALCL": 10, "WRESBAL": 10, "RRPONTSYD": 10, "TOTBKCR": 15,
     "GFDEBTN": 200, "BCNSDODNS": 200, "CMDEBT": 200}
+
+
+QUARTER_END_HISTORY = 6  # common quarter-end plus the five before it
+
+
+def previous_quarter_end(d: date) -> date:
+    """Last day of the calendar quarter before the quarter containing ``d``."""
+    first_month = 3 * ((d.month - 1) // 3) + 1
+    return date(d.year, first_month, 1) - timedelta(days=1)
 
 
 def build_snapshot(series: dict[str, Optional[Series]], asof: date, origin: str) -> dict[str, Any]:
@@ -372,6 +405,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--tga-start", default="2021-10-01")
     ap.add_argument("--mts-start", default="2014-10-01")
     ap.add_argument("--db", default=None)
+    ap.add_argument("--require-sources", default="",
+                    help="Comma list (e.g. FRED,TREASURY,BEA): exit 2 if any is not live, so a deploy can "
+                         "keep the last good site instead of publishing one with a source missing")
     a = ap.parse_args(argv)
     db = Path(a.db) if a.db else ROOT / "data" / ("us_macro_monitor.sqlite" if a.mode == "live"
                                                   else "fixture_demo.sqlite")
@@ -398,6 +434,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     print(json.dumps({k: run.report[k] for k in ("mode", "sources", "errors", "table_counts")}, indent=1,
                      default=str))
     print(f"report: {path}")
+    required = [s.strip().upper() for s in a.require_sources.split(",") if s.strip()]
+    missing = missing_required_sources(run.report["sources"], required) if a.mode == "live" else []
+    if missing:
+        print("REQUIRED SOURCES NOT LIVE -- failing so the previous deploy stays up: " + "; ".join(missing),
+              file=sys.stderr)
+        return 2
     return 0
 
 

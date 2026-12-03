@@ -108,6 +108,36 @@ export const WIDE: Layout = {
   },
 };
 
+// "Treasury axis": Commercial Banks stays at the centre and US Treasury sits directly above or below
+// it; every other card keeps a fixed station so only the Treasury card moves between the two.
+const AXIS_SIDES = {
+  federal_reserve: box(150, 140, 250, 128),
+  foreign_sector: box(850, 140, 250, 128),
+  households_nonfinancial_firms: box(150, 452, 250, 128),
+  residual: box(850, 470, 260, 76),
+  commercial_banks: box(500, 322, 250, 118),
+};
+export const AXIS_ABOVE: Layout = {
+  name: "wide", w: 1000, h: 680, pipeScale: 1, badgeH: 20, badgeFont: 11.5, spacing: 54,
+  node: { ...AXIS_SIDES, us_treasury: box(500, 98, 250, 128) },
+};
+export const AXIS_BELOW: Layout = {
+  name: "wide", w: 1000, h: 680, pipeScale: 1, badgeH: 20, badgeFont: 11.5, spacing: 54,
+  node: { ...AXIS_SIDES, us_treasury: box(500, 590, 250, 128) },
+};
+
+/** Linear interpolation between two layouts on the same canvas (used for animated layout changes). */
+export function lerpLayout<K extends string>(a: Layout<K>, b: Layout<K>, t: number): Layout<K> {
+  const mix = (x: number, y: number) => x + (y - x) * t;
+  const node = {} as Layout<K>["node"];
+  for (const k of Object.keys(b.node) as K[]) {
+    const p = a.node[k] ?? b.node[k];
+    const q = b.node[k];
+    node[k] = { x: mix(p.x, q.x), y: mix(p.y, q.y), w: mix(p.w, q.w), h: mix(p.h, q.h) };
+  }
+  return { ...b, node };
+}
+
 // Portrait topology for phones: Unallocated/Residual sits beside the banks so every channel has a
 // corridor; the middle row leaves a central gap for the Treasury <-> households diagonals.
 export const TALL: Layout = {

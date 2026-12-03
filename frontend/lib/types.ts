@@ -178,13 +178,15 @@ export interface SectorSheet {
   line_items: LineItem[];
 }
 
-export type SnapshotKey = "quarter_end" | "latest";
+/** "quarter_end" (latest common quarter-end), "latest", or an ISO date from quarter_end_history. */
+export type SnapshotKey = string;
 
 export interface BalanceSheets {
   meta: RunMeta;
   as_of: SnapshotKey;
   snapshot_date: string | null;
-  available_snapshots: Record<SnapshotKey, string | null>;
+  available_snapshots: Record<"quarter_end" | "latest", string | null>;
+  quarter_end_history?: string[];
   inputs: Record<string, InputDiag>;
   staleness_policy_days: Record<string, number> | null;
   status: string;

@@ -32,7 +32,7 @@ export function LedgerAudit({ sheets, sheetsError, recon, reconError, snapshot }
     <div className="grid gap-4 2xl:grid-cols-2">
       <Panel
         title="View 4a · Sector Ledgers (double-entry balance sheets)"
-        subtitle={sheets ? `Snapshot ${sheets.snapshot_date} (${snapshot === "quarter_end" ? "latest common quarter-end" : "latest available"}). Signed amounts: assets +, liabilities −.` : ""}
+        subtitle={sheets ? `Snapshot ${sheets.snapshot_date} (${snapshot === "quarter_end" ? "latest common quarter-end" : snapshot === "latest" ? "latest available" : "historical quarter-end"}). Signed amounts: assets +, liabilities −.` : ""}
         actions={
           <>
             <CsvButton label="Balance sheets" params={{ dataset: "balance_sheets", as_of: snapshot }} />

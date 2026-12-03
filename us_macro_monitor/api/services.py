@@ -390,13 +390,36 @@ def snapshot_dates(s: ReadOnlyStore) -> dict[str, Optional[str]]:
     return {"latest": dates[-1] if dates else None, "quarter_end": dates[0] if len(dates) > 1 else None}
 
 
+class UnknownSnapshot(LookupError):
+    """as_of names a date for which no balance-sheet snapshot was built."""
+
+
+def quarter_end_history(s: ReadOnlyStore) -> list[str]:
+    """Quarter-end snapshot dates built by the pipeline (oldest -> newest)."""
+    run = s.latest_run()
+    bs = (run or {}).get("summary", {}).get("balance_sheets") if run else None
+    return list((bs or {}).get("quarter_end_history") or [])
+
+
+def resolve_snapshot(s: ReadOnlyStore, as_of: str) -> Optional[str]:
+    """'quarter_end' | 'latest' | an ISO quarter-end date from quarter_end_history -> snapshot date."""
+    if as_of in ("quarter_end", "latest"):
+        return snapshot_dates(s).get(as_of)
+    return as_of if as_of in quarter_end_history(s) else None
+
+
 def balance_sheets(s: ReadOnlyStore, as_of: str = "quarter_end") -> dict:
     snaps = snapshot_dates(s)
-    d = snaps.get(as_of)
+    d = resolve_snapshot(s, as_of)
     run = s.latest_run()
     bs_summary = (run or {}).get("summary", {}).get("balance_sheets", {}) if run else {}
-    inputs = (bs_summary.get("snapshots", {}).get(as_of, {}) or {}).get("inputs", {})
+    if d is None and as_of not in ("quarter_end", "latest"):
+        raise UnknownSnapshot(as_of)
+    # the common quarter-end is stored under the "quarter_end" key, earlier quarter-ends by date
+    snap_key = "quarter_end" if as_of != "latest" and d is not None and d == snaps.get("quarter_end") else as_of
+    inputs = (bs_summary.get("snapshots", {}).get(snap_key, {}) or {}).get("inputs", {})
     result = {"meta": run_meta(s), "as_of": as_of, "snapshot_date": d, "available_snapshots": snaps,
+              "quarter_end_history": quarter_end_history(s),
               "inputs": inputs, "staleness_policy_days": bs_summary.get("staleness_policy_days"), "sectors": [],
               "instrument_conservation": []}
     if d is None:

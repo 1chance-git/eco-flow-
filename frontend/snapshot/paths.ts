@@ -2,6 +2,7 @@
 // code (PANELS, windows, snapshot keys) so the exported file names can never drift from it.
 import { PULSE_PATH } from "../components/PulseStrip";
 import { PANELS } from "../components/TimeSeriesExplorer";
+import { TABLE_CSV, TABLE_PATH } from "../lib/macroTable";
 import { snapshotCsvFile, snapshotDataFile } from "../lib/snapshot";
 
 const windows = ["1y", "5y", "10y", "max"];
@@ -13,12 +14,14 @@ const data = [
   "/macro/balance-sheets?as_of=quarter_end",
   "/macro/balance-sheets?as_of=latest",
   PULSE_PATH,
+  TABLE_PATH,
 ];
 const csv: Record<string, string>[] = [
   { dataset: "balance_sheets", as_of: "quarter_end" },
   { dataset: "balance_sheets", as_of: "latest" },
   { dataset: "gauges" },
   { dataset: "flows" },
+  TABLE_CSV,
 ];
 for (const p of PANELS) {
   const ids = p.series.map((s) => s.id).join(",");

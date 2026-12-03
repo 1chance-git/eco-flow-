@@ -111,9 +111,10 @@ class SectorSheet(_Open):
 
 class BalanceSheetsResponse(_Open):
     meta: RunMeta
-    as_of: Literal["quarter_end", "latest"]
+    as_of: str  # "quarter_end" | "latest" | ISO quarter-end date from quarter_end_history
     snapshot_date: Optional[str]
     available_snapshots: dict[str, Optional[str]]
+    quarter_end_history: list[str] = []
     status: str
     sectors: list[SectorSheet]
     instrument_conservation: list[dict[str, Any]]

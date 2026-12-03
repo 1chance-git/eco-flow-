@@ -79,6 +79,12 @@ async def _unavailable(_: Request, exc: DataUnavailable) -> JSONResponse:
     return JSONResponse(status_code=503, content={"status": "awaiting_data", "detail": str(exc)})
 
 
+@app.exception_handler(svc.UnknownSnapshot)
+async def _unknown_snapshot(_: Request, exc: svc.UnknownSnapshot) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": f"No balance-sheet snapshot for {exc.args[0]}; "
+                                                            "use quarter_end, latest or a quarter_end_history date"})
+
+
 @app.get("/api/v1/health", tags=["meta"])
 def health() -> dict:
     try:
@@ -100,7 +106,8 @@ def flows(window_days: int = Query(365, ge=30, le=1095, description="Trailing wi
 
 
 @app.get("/api/v1/macro/balance-sheets", response_model=BalanceSheetsResponse, tags=["macro"])
-def balance_sheets(as_of: Literal["quarter_end", "latest"] = "quarter_end") -> Any:
+def balance_sheets(as_of: str = Query("quarter_end", pattern=r"^(quarter_end|latest|\d{4}-\d{2}-\d{2})$",
+                                      description="quarter_end, latest, or a date from quarter_end_history")) -> Any:
     """Sector balance sheets at the latest common quarter-end (default) or the latest snapshot."""
     return _cached(("bs", as_of), lambda s: svc.balance_sheets(s, as_of))
 
@@ -135,7 +142,7 @@ def reconciliation() -> Any:
 
 @app.get("/api/v1/macro/export.csv", tags=["export"])
 def export_csv(dataset: Literal["balance_sheets", "gauges", "flows", "timeseries"],
-               as_of: Literal["quarter_end", "latest", "all"] = "all",
+               as_of: str = Query("all", pattern=r"^(all|quarter_end|latest|\d{4}-\d{2}-\d{2})$"),
                series: str = "", window: Literal["1y", "5y", "10y", "max"] = "max",
                window_days: int = Query(365, ge=30, le=1095)) -> StreamingResponse:
     ids = [x.strip() for x in series.split(",") if x.strip()][:12]

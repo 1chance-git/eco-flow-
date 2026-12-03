@@ -20,10 +20,16 @@ class SourceError(RuntimeError):
 class HttpSession:
     data_origin = "live"
 
-    def __init__(self, retries: int = 4, backoff: float = 1.5, timeout: float = 60.0) -> None:
+    def __init__(self, retries: int = 4, backoff: float = 1.5, timeout: float = 60.0,
+                 max_wait: Optional[float] = None) -> None:
         self._s = requests.Session()
         self._s.headers["User-Agent"] = "us-macro-monitor/0.1 (read-only analytics)"
-        self.retries, self.backoff, self.timeout = retries, backoff, timeout
+        self.retries, self.backoff, self.timeout, self.max_wait = retries, backoff, timeout, max_wait
+
+    def wait_for(self, attempt: int) -> float:
+        """Exponential backoff before retry ``attempt`` (0-based), optionally capped."""
+        w = self.backoff * (2 ** attempt)
+        return w if self.max_wait is None else min(w, self.max_wait)
 
     def get_json(self, url: str, params: dict[str, Any]) -> Any:
         last: Optional[Exception] = None
@@ -40,7 +46,8 @@ class HttpSession:
                 last = e
                 if isinstance(e, SourceError) and "HTTP 4" in str(e) and "HTTP 429" not in str(e):
                     break
-                time.sleep(self.backoff * (2 ** attempt))
+                if attempt < self.retries - 1:
+                    time.sleep(self.wait_for(attempt))
         raise SourceError(str(last))
 
 

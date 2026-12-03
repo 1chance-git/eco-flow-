@@ -10,8 +10,9 @@ import { ErrorBox } from "./ui";
 export const PULSE_SERIES = ["GDP", "M2SL", "derived:YC_10_2_BPS", "derived:BUDGET_BALANCE_T12M"] as const;
 export const PULSE_PATH = `/macro/timeseries?series=${encodeURIComponent(PULSE_SERIES.join(","))}&window=5y`;
 
-function Card({ title, primary, primaryTone = "text-slate-50", secondary, foot, children, kpis }: {
+function Card({ title, accent, primary, primaryTone = "text-slate-50", secondary, foot, children, kpis }: {
   title: string;
+  accent: string;
   primary: string;
   primaryTone?: string;
   secondary: React.ReactNode;
@@ -22,7 +23,9 @@ function Card({ title, primary, primaryTone = "text-slate-50", secondary, foot, 
   const asOf = kpis.map((k) => k?.observation_date).filter(Boolean).join(" · ");
   const pending = kpis.some((k) => !k || k.value === null);
   return (
-    <article className="glass flex min-w-0 flex-col gap-1.5 rounded-2xl p-3 sm:p-4">
+    <article className="glass relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl p-3 pl-4 sm:p-4 sm:pl-5"
+      style={{ borderTopColor: `${accent}66` }}>
+      <span aria-hidden className="absolute bottom-3 left-0 top-3 w-[2px] rounded-full" style={{ background: accent }} />
       <div className="flex items-center justify-between gap-2">
         <h3 className="eyebrow truncate">{title}</h3>
         {pending && <span className="rounded-full border border-dashed border-slate-600 px-1.5 font-mono text-[9px] text-slate-400">AWAITING DATA</span>}
@@ -48,12 +51,13 @@ export function PulseStrip({ data, error }: { data: Overview | null; error: stri
 
   return (
     <section aria-label="Macro pulse" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Card title="Nominal GDP" primary={fmtT(v("gdp"))} secondary={<span className="text-slate-400">SAAR · BEA via FRED</span>}
+      <Card title="Nominal GDP" accent="#06B6D4" primary={fmtT(v("gdp"))} secondary={<span className="text-slate-400">SAAR · BEA via FRED</span>}
         foot="GDP" kpis={[k.gdp]}>
         <Sparkline points={series["GDP"]} color="#06B6D4" label="GDP" />
       </Card>
       <Card
         title="M2 Liquidity & Velocity"
+        accent="#10B981"
         primary={fmtT(v("m2"))}
         secondary={
           <>
@@ -68,7 +72,8 @@ export function PulseStrip({ data, error }: { data: Overview | null; error: stri
         <Sparkline points={series["M2SL"]} color="#10B981" label="M2" />
       </Card>
       <Card
-        title="Rates & Yield Curve"
+        title="Rates & Spread"
+        accent="#F59E0B"
         primary={`${fmtKpi(v("fed_funds"), "%")}`}
         secondary={
           <>
@@ -83,6 +88,7 @@ export function PulseStrip({ data, error }: { data: Overview | null; error: stri
       </Card>
       <Card
         title="Federal Deficit Pace"
+        accent="#F43F5E"
         primary={balance === null ? "—" : `${fmtT(balance, { perYear: true })}`}
         primaryTone={balance !== null && balance < 0 ? "text-rose-400" : "text-emerald-300"}
         secondary={

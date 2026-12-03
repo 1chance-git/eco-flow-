@@ -17,7 +17,8 @@ python -m pip install --quiet -r requirements.txt
 if [[ -z "${FRED_API_KEY:-}" || -z "${BEA_API_KEY:-}" ]]; then
   echo "WARNING: FRED_API_KEY/BEA_API_KEY not set -- FRED/BEA panels will show Awaiting Data." >&2
 fi
-python -m us_macro_monitor.pipeline --mode live
+# Fail the build (and so skip the deploy, keeping the last good site) if any source is not live.
+python -m us_macro_monitor.pipeline --mode live --require-sources "${REQUIRE_SOURCES:-FRED,TREASURY,BEA}"
 
 (cd frontend && npm ci --no-audit --no-fund)
 bash frontend/snapshot/build.sh "$PWD/dist" "" standalone

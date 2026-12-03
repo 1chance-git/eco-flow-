@@ -39,8 +39,8 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
       {company.error && <Problem title={`Could not load ${ticker}`} detail={company.error} />}
       {model?.unsupported && <Problem title={model.name} detail={model.unsupported} />}
       {usable && (
-        <CompanyBody model={model} mode={model.quarters.length ? mode : "annual"} onMode={setMode} market={market}
-          idx={idx ?? (model.quarters.length && mode === "quarterly" ? model.quarters.length : model.years.length) - 1} onIdx={setIdx} />
+        <CompanyBody model={model} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
+          idx={idx ?? (mode === "quarterly" && model.quarters.length ? model.quarters.length : model.years.length) - 1} onIdx={setIdx} />
       )}
     </div>
   );
@@ -186,7 +186,7 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
   }, [mode, yearIdx]);
   const [sel, setSel] = useState<CSel>(null);
   const close = useCallback(() => setSel(null), []);
-  const recent = periods.slice(q ? -12 : -8);
+  const recent = periods.slice(mode === "annual" ? -8 : -12);
   const offset = periods.length - recent.length;
 
   return (
@@ -196,7 +196,9 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
           <div className="min-w-0">
             <h2 className="eyebrow text-violet-300/90">Company money-flow radar</h2>
             <p className="mt-0.5 text-[12px] text-slate-400">
-              {model.name} · CIK {model.cik} · {q ? `${year.label}, quarter ended ${year.end} · USD per quarter, from 10-Q filings (Q4 from the 10-K)` : `fiscal year ended ${year.end} · USD per year, from 10-K filings`}
+              {model.name} · CIK {model.cik} · {q
+                ? `${year.label}, quarter ended ${year.end} · USD per quarter, from 10-Q filings (Q4 from the 10-K)`
+                : `fiscal year ended ${year.end} · USD per year, from 10-K filings`}
             </p>
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
@@ -221,7 +223,7 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
                 className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
                   offset + i === yearIdx ? "bg-violet-400 text-ink" : "text-slate-400 hover:text-slate-100"
                 }`}>
-                {q ? y.label.replace(" FY", " ’").replace(/’20(\d\d)/, "’$1") : y.label}
+                {mode === "annual" ? y.label : y.label.replace(" FY", " ’").replace(/’20(\d\d)/, "’$1")}
               </button>
             ))}
           </div>
@@ -249,7 +251,7 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <Checks checks={checks} fy={year.label} />
-        <Statements model={model} history={history} yearIdx={yearIdx} q={q} />
+        <Statements model={model} history={history} yearIdx={yearIdx} mode={mode} />
       </div>
 
       <footer className="border-t border-line pt-4 font-mono text-[10.5px] leading-relaxed text-slate-500">
@@ -266,7 +268,7 @@ function CompanyBody({ model, mode, onMode, idx, onIdx, market }: {
       >
         {sel && sel.id === "company" && <HubDetail period={year} flows={flows} checks={checks} cik={model.cik} />}
         {sel && sel.id !== "company" && (
-          <SpokeDetail model={model} q={q} spoke={spokes.find((s) => s.id === sel.id)!} revenue={flows.revenue.value} history={history.map(({ y, f }) => ({ label: y.label, end: y.end, m: spokesOf(f).find((s) => s.id === sel.id)!.measure }))} />
+          <SpokeDetail model={model} mode={mode} spoke={spokes.find((s) => s.id === sel.id)!} revenue={flows.revenue.value} history={history.map(({ y, f }) => ({ label: y.label, end: y.end, m: spokesOf(f).find((s) => s.id === sel.id)!.measure }))} />
         )}
       </InspectorSheet>
     </>
@@ -429,13 +431,13 @@ const STATEMENT_ROWS: [string, (f: Flows, m: Record<ConceptId, Measure>) => Meas
   ["Total equity", (_f, m) => m.equity],
 ];
 
-function Statements({ model, history, yearIdx, q }: { model: CompanyModel; history: { y: Period; f: Flows }[]; yearIdx: number; q: boolean }) {
+function Statements({ model, history, yearIdx, mode }: { model: CompanyModel; history: { y: Period; f: Flows }[]; yearIdx: number; mode: Mode }) {
   const cols = history.slice(-6);
   const first = history.length - cols.length;
   return (
     <section className="glass min-w-0 rounded-2xl" aria-label="Reported statements">
       <header className="border-b border-line px-4 py-3">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} {q ? "fiscal quarters" : "fiscal years"}</h2>
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">Reported figures · last {cols.length} {mode === "quarterly" ? "fiscal quarters" : "fiscal years"}</h2>
         <p className="mt-0.5 text-xs text-slate-500">Hover a value for its us-gaap tag and filing. — = not reported. * = derived.</p>
       </header>
       <div className="overflow-x-auto p-3">
@@ -478,7 +480,7 @@ function Sources({ m, cik }: { m: Measure; cik: number }) {
   return (
     <ul className="space-y-1.5">
       {m.sources.map((s) => (
-        <li key={`${s.tag}-${s.accn}`} className="rounded-lg border border-line p-2 font-mono text-[10.5px]">
+        <li key={`${s.tag}-${s.accn}-${s.start ?? ""}-${s.end}`} className="rounded-lg border border-line p-2 font-mono text-[10.5px]">
           <div className="text-slate-200 [overflow-wrap:anywhere]">us-gaap:{s.tag}</div>
           <div className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-slate-400">
             <span>{fmtUsd(s.value)}</span>
@@ -505,12 +507,15 @@ function MeasureBlock({ m, cik, revenue }: { m: Measure; cik: number; revenue?: 
   );
 }
 
-function SpokeDetail({ model, q, spoke, revenue, history }: { model: CompanyModel; q: boolean; spoke: Spoke; revenue: number | null; history: { label: string; end: string; m: Measure }[] }) {
+function SpokeDetail({ model, mode, spoke, revenue, history }: { model: CompanyModel; mode: Mode; spoke: Spoke; revenue: number | null; history: { label: string; end: string; m: Measure }[] }) {
   const parts = spoke.breakdown.filter((b) => b !== spoke.measure);
   return (
     <div className="space-y-4">
       <p className="text-[11.5px] leading-relaxed text-slate-400">
-        {spoke.direction === "in" ? "Money in from" : "Money out to"} {spoke.title.toLowerCase()} during the {q ? "fiscal quarter, from the 10-Q (Q4 from the 10-K)" : "fiscal year, as reported in the 10-K"}.
+        {spoke.direction === "in" ? "Money in from" : "Money out to"} {spoke.title.toLowerCase()} during the{" "}
+        {mode === "quarterly"
+          ? "fiscal quarter, from the 10-Q (Q4 from the 10-K)."
+          : "fiscal year, as reported in the 10-K."}
       </p>
       <MeasureBlock m={spoke.measure} cik={model.cik} revenue={spoke.id === "customers" ? null : revenue} />
       {parts.length > 0 && (
