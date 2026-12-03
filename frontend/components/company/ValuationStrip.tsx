@@ -171,7 +171,7 @@ export function ValuationStrip({ report, marketOn, dgs10 }: { report: ValuationR
         <span className="font-mono text-[10px] text-slate-500">
           {marketOn
             ? `Price ${c.priceDate ?? "—"} (UNOFFICIAL) · balance sheet & TTM to ${c.periodEnd} · 10Y ${fin(rf) ? `${rf.toFixed(2)}%` : "n/a"}${dgs10.date ? ` (${dgs10.date})` : ""}`
-            : "Market cap, EV and yields: Awaiting Data on the public site (SEC filings carry no prices; run ./start.sh locally) · ROIC needs no price"}
+            : "No market quote for this ticker: market cap, EV and yields are Awaiting Data (SEC filings carry no prices; the public site's quote snapshot covers a short watchlist, ./start.sh locally covers any ticker) · ROIC needs no price"}
         </span>
       </div>
       <div className="grid gap-3 lg:grid-cols-3">

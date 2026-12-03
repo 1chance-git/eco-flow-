@@ -170,6 +170,22 @@ def unadjust_for_splits(rows: list[tuple[str, float]], splits: list[tuple[str, f
     return out
 
 
+def thin_closes_for_quarters(closes: list[list], keep_per_quarter: int = 7, tail: int = 10) -> list[list]:
+    """Keep only what period-end valuation needs: the last ``keep_per_quarter`` closes on or before each
+    calendar quarter-end (the UI accepts a close up to 6 days before the period end) plus the latest
+    ``tail`` closes. Cuts a ~6-year daily series to ~200 points for the static snapshot."""
+    by_q: dict[tuple[int, int], list[list]] = {}
+    for d, c in closes:
+        by_q.setdefault((int(d[:4]), (int(d[5:7]) - 1) // 3), []).append([d, c])
+    keep: dict[str, float] = {}
+    for rows in by_q.values():
+        for d, c in rows[-keep_per_quarter:]:
+            keep[d] = c
+    for d, c in closes[-tail:]:
+        keep[d] = c
+    return [[d, keep[d]] for d in sorted(keep)]
+
+
 def fetch_price_history(ticker: str) -> dict:
     """~6 years of daily closes, as traded (split-unadjusted), plus the split events used."""
     try:

@@ -40,6 +40,32 @@ for d in history:
     params = {"dataset": "balance_sheets", "as_of": d}
     spec["csv"].append({"params": params, "file": csv_file(params)})
 
+# Market quotes for the public build: a build-time snapshot for a short watchlist (Yahoo via yfinance,
+# UNOFFICIAL and delayed; the UI shows the date). Fail-soft: a Yahoo refusal (cloud IPs are often
+# blocked) just leaves that ticker without a quote -- it never fails the build or invents a price.
+import os
+
+from fastapi import HTTPException
+
+from us_macro_monitor.api import company as company_api
+
+QUOTE_TICKERS = [t.strip().upper() for t in os.environ.get("QUOTE_TICKERS", "AAPL,MSFT,NVDA,JPM,XOM,MCD").split(",") if t.strip()]
+quotes_ok = []
+for t in QUOTE_TICKERS:
+    try:
+        quote = company_api.fetch_market(t)
+        hist = company_api.fetch_price_history(t)
+        hist["closes"] = company_api.thin_closes_for_quarters(hist["closes"])
+        for path, body in ((f"/company/market/{t}", quote), (f"/company/market/{t}/history", hist)):
+            dest = out / data_file(path)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(json.dumps(body, separators=(",", ":")))
+        quotes_ok.append(t)
+    except Exception as e:  # noqa: BLE001 -- any Yahoo failure (incl. HTTPException) is non-fatal
+        detail = getattr(e, "detail", str(e))
+        print(f"WARNING: no market quote for {t}: {type(e).__name__}: {detail}", file=sys.stderr)
+print(f"market quotes exported for {len(quotes_ok)}/{len(QUOTE_TICKERS)} tickers: {quotes_ok}")
+
 for item in spec["data"]:
     r = client.get("/api/v1" + item["path"])
     r.raise_for_status()

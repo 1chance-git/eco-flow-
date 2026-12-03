@@ -280,7 +280,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "fixture",
-   "seconds": 0.0,
+   "seconds": 0.1,
    "units_from_metadata": null,
    "parse_issues": []
   },

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildCompany, type CompanyFactsPayload, sharesOutstanding } from "../lib/company";
+import { buildCompany, type CompanyFactsPayload, flowsOf, sharesOutstanding } from "../lib/company";
 import { baselineOf, closeOn, rangeOf, roicBand, safeDiv, sbcBand, sharesFor, ttm, valuationAt, valuationReport, type VMetric, yieldSpreadBand } from "../lib/valuation";
 
 const FIX = join(process.cwd(), "tests", "fixtures");
@@ -203,4 +203,36 @@ test("ROIC baseline is computed without any market data", () => {
   assert.ok(r.baselines.roic.avg !== null);
   assert.equal(r.baselines.fcfYieldEv.n, 0);
   assert.equal(r.riskFree, null);
+});
+
+// ---- debt tag resolution (no double counting) ---------------------------------------------------------
+const withDebtTags = (drop: string[], add: Record<string, number>) => {
+  const p = JSON.parse(JSON.stringify(facts)) as CompanyFactsPayload;
+  const g = p.facts["us-gaap"];
+  for (const t of drop) delete g[t];
+  for (const [tag, mult] of Object.entries(add)) {
+    g[tag] = { units: { USD: JSON.parse(JSON.stringify(facts.facts["us-gaap"]["LongTermDebtCurrent"].units.USD)).map((f: { val: number }) => ({ ...f, val: f.val * mult })) } };
+  }
+  return buildCompany(p, "MSFT");
+};
+const debtOf = (m: ReturnType<typeof buildCompany>) => flowsOf(m.quarters[m.quarters.length - 1]).totalDebt;
+const lastQ = (m: ReturnType<typeof buildCompany>) => m.quarters[m.quarters.length - 1];
+
+test("DebtCurrent stands in for a missing current portion and short-term borrowings are not added again", () => {
+  const m = withDebtTags(["LongTermDebt", "LongTermDebtCurrent", "ShortTermBorrowings", "CommercialPaper"], { DebtCurrent: 3 });
+  const q = lastQ(m);
+  const d = debtOf(m);
+  assert.equal(d.value, q.m.longTermDebtNoncurrent.value! + q.m.debtCurrent.value!);
+  assert.match(d.note ?? "", /already included/);
+});
+
+test("when LongTermDebt is reported, DebtCurrent is ignored (parent + child never both counted)", () => {
+  const m = withDebtTags([], { DebtCurrent: 3 });
+  assert.equal(debtOf(m).value, lastQ(m).m.longTermDebt.value);
+});
+
+test("when the current portion is tagged, DebtCurrent is ignored", () => {
+  const m = withDebtTags(["LongTermDebt"], { DebtCurrent: 3 });
+  const q = lastQ(m);
+  assert.equal(debtOf(m).value, q.m.longTermDebtNoncurrent.value! + q.m.longTermDebtCurrent.value!);
 });

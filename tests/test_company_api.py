@@ -127,3 +127,17 @@ def test_price_history_endpoint_from_stub(monkeypatch):
 
 def test_price_history_rejects_bad_ticker():
     assert client.get("/api/v1/company/market/A;B/history").status_code in (404, 422)
+
+
+def test_thin_closes_keeps_quarter_ends_and_latest():
+    import datetime as dt
+    days = [dt.date(2024, 1, 1) + dt.timedelta(days=i) for i in range(0, 520)]
+    rows = [[d.isoformat(), 100.0 + i] for i, d in enumerate(days) if d.weekday() < 5]
+    out = company.thin_closes_for_quarters(rows)
+    dates = [r[0] for r in out]
+    assert dates == sorted(dates) and len(out) < len(rows) / 4
+    assert out[-1] == rows[-1]                                  # latest close kept
+    for qe in ("2024-03-31", "2024-06-30", "2024-09-30"):       # a close within 6 days before each quarter end
+        near = [d for d in dates if d <= qe and (dt.date.fromisoformat(qe) - dt.date.fromisoformat(d)).days <= 6]
+        assert near, qe
+    assert company.thin_closes_for_quarters([]) == []

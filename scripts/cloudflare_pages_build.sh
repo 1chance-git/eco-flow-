@@ -13,6 +13,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 python -m pip install --quiet -r requirements.txt
+# Optional: market quotes for the company radar's valuation cards (fail-soft; see export_snapshot.py)
+python -m pip install --quiet -r requirements-market.txt || echo "WARNING: yfinance unavailable -- no market quotes in this build" >&2
 
 if [[ -z "${FRED_API_KEY:-}" || -z "${BEA_API_KEY:-}" ]]; then
   echo "WARNING: FRED_API_KEY/BEA_API_KEY not set -- FRED/BEA panels will show Awaiting Data." >&2

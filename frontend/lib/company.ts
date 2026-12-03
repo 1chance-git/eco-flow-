@@ -92,6 +92,9 @@ export const CONCEPTS = C({
   longTermDebtNoncurrent: { label: "Long-term debt, non-current", kind: "instant", tags: ["LongTermDebtNoncurrent"] },
   longTermDebtCurrent: { label: "Long-term debt, current portion", kind: "instant", tags: ["LongTermDebtCurrent"] },
   shortTermDebt: { label: "Commercial paper / short-term borrowings", kind: "instant", tags: ["ShortTermBorrowings", "CommercialPaper"] },
+  // total current debt (short-term borrowings + current portion of long-term debt): used ONLY when the
+  // two parts are not tagged separately, so parent and child tags are never both added
+  debtCurrent: { label: "Debt, current (total)", kind: "instant", tags: ["DebtCurrent"] },
   // valuation inputs (BLOCK MICRO-02)
   sbc: { label: "Stock-based compensation", kind: "flow", tags: ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"] },
   pretaxIncome: { label: "Pre-tax income", kind: "flow", tags: ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"] },
@@ -417,13 +420,18 @@ export function flowsOf(y: FiscalYear): Flows {
     ? derived("Capex + acquisitions", invest.reduce((a, x) => a + x.value!, 0), invest.length === 2 ? "Capital expenditures + acquisitions (net of cash acquired)" : `${invest[0].label} only`, invest)
     : notReported("Capex + acquisitions");
   const fcf = num(v(m.cfo)) && num(v(m.capex)) ? derived("Free cash flow", v(m.cfo)! - v(m.capex)!, "Cash from operations − capital expenditures", [m.cfo, m.capex]) : notReported("Free cash flow", "Needs cash from operations and capital expenditures.");
+  // DebtCurrent already contains short-term borrowings AND the current portion of long-term debt, so
+  // when it stands in for a missing current portion, short-term borrowings are not added again.
+  const useDebtCurrent = !num(v(m.longTermDebt)) && !num(v(m.longTermDebtCurrent)) && num(v(m.longTermDebtNoncurrent)) && num(v(m.debtCurrent));
   const ltd = num(v(m.longTermDebt))
     ? m.longTermDebt
-    : num(v(m.longTermDebtNoncurrent))
-      ? derived("Long-term debt", v(m.longTermDebtNoncurrent)! + (v(m.longTermDebtCurrent) ?? 0), num(v(m.longTermDebtCurrent)) ? "Non-current + current portion" : "Non-current only; current portion not reported", [m.longTermDebtNoncurrent, m.longTermDebtCurrent])
-      : notReported("Long-term debt");
+    : useDebtCurrent
+      ? derived("Long-term debt", v(m.longTermDebtNoncurrent)! + v(m.debtCurrent)!, "Non-current + total current debt (DebtCurrent, incl. short-term borrowings)", [m.longTermDebtNoncurrent, m.debtCurrent])
+      : num(v(m.longTermDebtNoncurrent))
+        ? derived("Long-term debt", v(m.longTermDebtNoncurrent)! + (v(m.longTermDebtCurrent) ?? 0), num(v(m.longTermDebtCurrent)) ? "Non-current + current portion" : "Non-current only; current portion not reported", [m.longTermDebtNoncurrent, m.longTermDebtCurrent])
+        : notReported("Long-term debt");
   const totalDebt = num(v(ltd))
-    ? derived("Measured debt", v(ltd)! + (v(m.shortTermDebt) ?? 0), num(v(m.shortTermDebt)) ? "Long-term debt + short-term borrowings / commercial paper" : "Long-term debt; no short-term borrowings tagged", [ltd, m.shortTermDebt])
+    ? derived("Measured debt", v(ltd)! + (useDebtCurrent ? 0 : (v(m.shortTermDebt) ?? 0)), useDebtCurrent ? "Non-current debt + DebtCurrent (short-term borrowings already included)" : num(v(m.shortTermDebt)) ? "Long-term debt + short-term borrowings / commercial paper" : "Long-term debt; no short-term borrowings tagged", useDebtCurrent ? [ltd] : [ltd, m.shortTermDebt])
     : notReported("Measured debt", "No long-term debt tag reported (banks report deposits and borrowings under other lines).");
   const liabilities = num(v(m.liabilities))
     ? m.liabilities

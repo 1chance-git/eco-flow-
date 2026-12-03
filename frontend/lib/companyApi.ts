@@ -9,7 +9,10 @@ import { SNAPSHOT, snapshotDataFile } from "./snapshot";
 // through. Local app: the read-only FastAPI does the same at /api/v1/company/sec/*, and also serves
 // an unofficial yfinance quote that the public site never calls.
 const SEC_BASE = SNAPSHOT ? "sec" : "/api/v1/company/sec";
-export const MARKET_AVAILABLE = !SNAPSHOT;
+// Quotes: local app = live Yahoo via the read-only API; public site = a build-time snapshot for a short
+// watchlist (data/company_market_<TICKER>.json). Either way they are UNOFFICIAL and carry their date.
+export const MARKET_AVAILABLE = true;
+const marketUrl = (path: string) => (SNAPSHOT ? snapshotDataFile(path) : `/api/v1${path}`);
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const r = await fetch(url, { signal });
@@ -97,7 +100,7 @@ export function useMarket(ticker: string | null) {
     }
     const ctrl = new AbortController();
     setState({ data: null, error: null });
-    getJson<MarketQuote>(`/api/v1/company/market/${encodeURIComponent(ticker)}`, ctrl.signal)
+    getJson<MarketQuote>(marketUrl(`/company/market/${encodeURIComponent(ticker)}`), ctrl.signal)
       .then((data) => setState({ data, error: null }))
       .catch((e: unknown) => !ctrl.signal.aborted && setState({ data: null, error: e instanceof Error ? e.message : String(e) }));
     return () => ctrl.abort();
@@ -115,7 +118,7 @@ export function usePriceHistory(ticker: string | null) {
     }
     const ctrl = new AbortController();
     setState({ data: null, error: null });
-    getJson<{ closes: [string, number][]; splits: [string, number][]; retrieved_at: string }>(`/api/v1/company/market/${encodeURIComponent(ticker)}/history`, ctrl.signal)
+    getJson<{ closes: [string, number][]; splits: [string, number][]; retrieved_at: string }>(marketUrl(`/company/market/${encodeURIComponent(ticker)}/history`), ctrl.signal)
       .then((data) => setState({ data, error: null }))
       .catch((e: unknown) => !ctrl.signal.aborted && setState({ data: null, error: e instanceof Error ? e.message : String(e) }));
     return () => ctrl.abort();

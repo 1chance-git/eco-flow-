@@ -9,7 +9,8 @@ import {
   type Check, checksOf, type CompanyModel, CONCEPTS, type ConceptId, filingUrl, type Flows, flowsOf, fmtUsd, gaugesOf, type Measure,
   type MicroGauge, searchTickers, type Spoke, spokesOf,
 } from "@/lib/company";
-import { MARKET_AVAILABLE, type MarketQuote, useCompany, useDgs10, useMarket, usePriceHistory, useTickers } from "@/lib/companyApi";
+import { SNAPSHOT } from "@/lib/snapshot";
+import { type MarketQuote, useCompany, useDgs10, useMarket, usePriceHistory, useTickers } from "@/lib/companyApi";
 import { snapshotForEnd, type ValuationReport, valuationReport, type VMetric } from "@/lib/valuation";
 import { useMedia } from "@/lib/useMedia";
 
@@ -260,7 +261,7 @@ function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }:
 
       <MicroGauges gauges={gauges} />
 
-      <ValuationStrip report={vreport} marketOn={MARKET_AVAILABLE && !!quote} dgs10={dgs10} />
+      <ValuationStrip report={vreport} marketOn={!!quote} dgs10={dgs10} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <Checks checks={checks} fy={year.label} extra={vreport.checks} />
@@ -269,7 +270,7 @@ function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }:
 
       <footer className="border-t border-line pt-4 font-mono text-[10.5px] leading-relaxed text-slate-500">
         Source: SEC EDGAR XBRL company facts (10-K and 10-Q, latest filing per period, so restatements replace originals) · tags fall back through an ordered us-gaap list
-        year by year · nothing is imputed · {MARKET_AVAILABLE ? "market quote: Yahoo Finance via yfinance (unofficial, personal use)" : "no market prices on the public site"} ·
+        year by year · nothing is imputed · {SNAPSHOT ? "market quote: Yahoo Finance snapshot taken at build time for a short watchlist (unofficial, delayed; dated on the card)" : "market quote: Yahoo Finance via yfinance (unofficial, personal use)"} ·
         not investment advice, no forecasts.
       </footer>
 
@@ -322,10 +323,10 @@ function MarketStrip({ market, basis }: { market: { data: MarketQuote | null; er
   );
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-white/[0.015] px-4 py-2.5 sm:px-5">
-      {!MARKET_AVAILABLE ? (
-        <span className="font-mono text-[10.5px] text-slate-500">Market price · Not measured on the public site (SEC filings carry no prices; run ./start.sh locally for an unofficial quote)</span>
-      ) : market.error ? (
-        <span className="font-mono text-[10.5px] text-slate-500" title={market.error}>Market price · Not measured ({market.error})</span>
+      {market.error ? (
+        <span className="font-mono text-[10.5px] text-slate-500" title={market.error}>
+          Market price · Not measured{SNAPSHOT ? " (no quote for this ticker in the published snapshot: it carries a short watchlist; run ./start.sh locally for any ticker)" : ` (${market.error})`}
+        </span>
       ) : !q ? (
         <Loading label="Loading unofficial market quote" />
       ) : (
