@@ -4,7 +4,8 @@
  "sources": {
   "FRED": "fixture (SYNTHETIC FIXTURE - NOT LIVE DATA)",
   "BEA": "fixture (SYNTHETIC FIXTURE - NOT LIVE DATA)",
-  "TREASURY": "fixture (SYNTHETIC FIXTURE - NOT LIVE DATA)"
+  "TREASURY": "fixture (SYNTHETIC FIXTURE - NOT LIVE DATA)",
+  "CRYPTO": "fixture (SYNTHETIC FIXTURE - NOT LIVE DATA)"
  },
  "ingestion": {
   "FRED:GDP": {
@@ -280,7 +281,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "fixture",
-   "seconds": 0.1,
+   "seconds": 0.0,
    "units_from_metadata": null,
    "parse_issues": []
   },
@@ -288,10 +289,127 @@
    "observations": 3758,
    "inserted": 3758,
    "data_origin": "fixture"
+  },
+  "DEFILLAMA:stablecoin_charts": {
+   "observations": 840,
+   "inserted": 840,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "DEFILLAMA:stablecoin_snapshot": {
+   "observations": 4,
+   "inserted": 4,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "DEFILLAMA:tvl": {
+   "observations": 420,
+   "inserted": 420,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "DEFILLAMA:fees": {
+   "observations": 420,
+   "inserted": 420,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "COINGECKO:global": {
+   "observations": 2,
+   "inserted": 2,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "COINGECKO:markets": {
+   "observations": 9,
+   "inserted": 9,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "COINGECKO:chart:bitcoin": {
+   "observations": 1260,
+   "inserted": 1260,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "COINGECKO:chart:ethereum": {
+   "observations": 1260,
+   "inserted": 1260,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
+  },
+  "ALTERNATIVE_ME:fng": {
+   "observations": 365,
+   "inserted": 365,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "fixture",
+   "seconds": 0.0,
+   "units_from_metadata": null,
+   "parse_issues": []
   }
  },
  "errors": [],
  "unavailable": [],
+ "crypto": {
+  "endpoints": {
+   "DEFILLAMA:stablecoin_charts": "ok",
+   "DEFILLAMA:stablecoin_snapshot": "ok",
+   "DEFILLAMA:tvl": "ok",
+   "DEFILLAMA:fees": "ok",
+   "COINGECKO:global": "ok",
+   "COINGECKO:markets": "ok",
+   "COINGECKO:chart:bitcoin": "ok",
+   "COINGECKO:chart:ethereum": "ok",
+   "ALTERNATIVE_ME:fng": "ok"
+  },
+  "attribution": {
+   "DEFILLAMA": "DeFiLlama (defillama.com)",
+   "COINGECKO": "CoinGecko (coingecko.com)",
+   "ALTERNATIVE_ME": "Alternative.me (alternative.me/crypto/fear-and-greed-index)"
+  }
+ },
  "treasury_reconciliation": {
   "TGA_DAILY_IDENTITY": {
    "n": 3174,
@@ -3825,6 +3943,57 @@
   }
  },
  "gauge_records": 2177,
+ "crypto_gauge": {
+  "gauge_id": "crypto_liquidity_sentiment",
+  "observation_date": "2026-11-30",
+  "score": 1.0181699411454153,
+  "historical_percentile": 97.24264705882354,
+  "classification": "extreme",
+  "direction": "rising",
+  "components": {
+   "StablecoinGrowth30D": {
+    "z": 0.7870221340902996,
+    "weight": 0.3333333333333333,
+    "sign": "as_is",
+    "value": 2.4962407573327186
+   },
+   "OnChainFeeMomentum30D": {
+    "z": 0.9030609389406437,
+    "weight": 0.3333333333333333,
+    "sign": "as_is",
+    "value": 3.6437919063749136
+   },
+   "FearGreedIndex": {
+    "z": 1.364426750405303,
+    "weight": 0.3333333333333333,
+    "sign": "as_is",
+    "value": 80.0
+   }
+  },
+  "method": "rolling_weighted_zscore",
+  "lookback": 180,
+  "confidence": "high",
+  "missing_inputs": [],
+  "quality_status": "validated"
+ },
+ "crypto_metrics": {
+  "derived_series": [
+   "crypto_btc_rsi14",
+   "crypto_eth_rsi14",
+   "crypto_fear_greed_30d_avg",
+   "crypto_fee_momentum_30d_pct",
+   "crypto_fee_yield_pct",
+   "crypto_fees_annualized",
+   "crypto_liquidity_velocity",
+   "crypto_stablecoin_growth_30d_pct",
+   "crypto_stablecoin_net_flow_30d",
+   "crypto_stablecoin_net_flow_30d_snapshot",
+   "crypto_stablecoin_net_flow_7d",
+   "crypto_stablecoin_net_flow_7d_snapshot",
+   "crypto_stablecoin_to_m2_pct"
+  ],
+  "observations": 4111
+ },
  "revisions": {
   "series": "MTS_OUTLAYS",
   "observations_with_multiple_vintages": 0,
@@ -3900,6 +4069,16 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 3.3306690738754696e-15,
+   "max_abs_residual_date": "2026-11-30",
+   "data_origin": "fixture"
+  },
+  "CRYPTO_STABLECOIN_SNAPSHOT_VS_HISTORY": {
+   "n": 1,
+   "validated": 0,
+   "failed": 0,
+   "provisional": 1,
+   "awaiting": 0,
+   "max_abs_residual": 0.0080970465558766,
    "max_abs_residual_date": "2026-11-30",
    "data_origin": "fixture"
   },
@@ -4035,13 +4214,13 @@
   }
  },
  "table_counts": {
-  "raw_observations": 38448,
-  "normalized_observations": 438,
+  "raw_observations": 43028,
+  "normalized_observations": 4549,
   "sector_transactions": 254,
   "sector_positions": 154,
-  "calculated_metrics": 2177,
-  "reconciliation_residuals": 6852,
-  "data_provenance": 20,
+  "calculated_metrics": 2598,
+  "reconciliation_residuals": 6853,
+  "data_provenance": 29,
   "ingestion_conflicts": 0
  },
  "json_exports": {
