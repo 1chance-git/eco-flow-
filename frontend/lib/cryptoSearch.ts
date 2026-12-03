@@ -6,10 +6,17 @@ export const CG = "https://api.coingecko.com/api/v3";
 export const LLAMA = "https://api.llama.fi";
 export const TTL_MS = 5 * 60 * 1000;                 // sessionStorage cache lifetime
 export const MAX_RETRY_WAIT_MS = 3000;               // a 429 Retry-After longer than this is not waited for in the browser
+export const PAPRIKA = "https://api.coinpaprika.com/v1";
+export const FETCH_TIMEOUT_MS = 7000;                // a hung cellular connection falls back instead of spinning
+/** Starter watchlist: also the assets whose build-time snapshots ship with the site (see crypto_watchlist.py). */
 export const STARTERS = [
   { id: "bitcoin", symbol: "BTC" }, { id: "ethereum", symbol: "ETH" }, { id: "solana", symbol: "SOL" },
   { id: "aave", symbol: "AAVE" }, { id: "uniswap", symbol: "UNI" }, { id: "chainlink", symbol: "LINK" },
+  { id: "hyperliquid", symbol: "HYPE" }, { id: "sui", symbol: "SUI" }, { id: "avalanche-2", symbol: "AVAX" }, { id: "ripple", symbol: "XRP" },
 ] as const;
+export const PAPRIKA_PREFIX = "paprika:";
+/** Mirrors the Python exporter's snapshot_file(). Relative, so it resolves next to the page on any static host. */
+export const snapshotPath = (id: string) => `data/crypto_xray_${id.replace(/[^A-Za-z0-9]+/g, "_")}.json`;
 
 const finite = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 const pos = (x: unknown): number | null => { const v = finite(x); return v !== null && v > 0 ? v : null; };
@@ -30,7 +37,12 @@ export interface Fetched<T> { data: T; fetchedAt: number; stale: boolean }
 export function browserDeps(): Deps {
   let store: Deps["store"] = null;
   try { store = window.sessionStorage; } catch { store = null; }
-  return { fetch: (u) => fetch(u, { headers: { accept: "application/json" } }), store, now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+  const timed = (u: string) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+    return fetch(u, { headers: { accept: "application/json" }, signal: ctl.signal }).finally(() => clearTimeout(t));
+  };
+  return { fetch: timed, store, now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 }
 
 const KEY = "cryptoxray:v1:";
@@ -132,6 +144,80 @@ export const fetchFees = (slug: string, deps: Deps) =>
     const o = rec(raw);
     return { slug, total30d: finite(o.total30d), total1y: finite(o.total1y), total24h: finite(o.total24h) };
   });
+
+// ---- DeFiLlama chains (L1 TVL & chain fees) ----------------------------------------------------------------------
+export interface Chain { name: string; gecko: string | null; symbol: string; tvl: number | null }
+export const fetchChains = (deps: Deps) =>
+  cachedJson<Chain[]>(`${LLAMA}/v2/chains`, deps, (raw) =>
+    arr(raw).map((c) => { const o = rec(c); return { name: String(o.name ?? ""), gecko: typeof o.gecko_id === "string" ? o.gecko_id : null, symbol: String(o.tokenSymbol ?? "").toUpperCase(), tvl: finite(o.tvl) }; }).filter((c) => c.name));
+/** The chain whose gas token is this coin (DeFiLlama's own gecko_id link); the largest by TVL when several share it (XRPL vs XRPL EVM). */
+export const pickChain = (coinId: string, chains: Chain[]): Chain | null =>
+  chains.filter((c) => c.gecko === coinId).sort((a, b) => (b.tvl ?? 0) - (a.tvl ?? 0))[0] ?? null;
+export const fetchChainTvl = (name: string, deps: Deps) =>
+  cachedJson<{ tvlUsd: number | null; date: string | null }>(`${LLAMA}/v2/historicalChainTvl/${encodeURIComponent(name)}`, deps, (raw) => {
+    const pts = arr(raw).map((p) => ({ d: finite(rec(p).date), v: finite(rec(p).tvl) })).filter((p) => p.d !== null && p.v !== null);
+    const last = pts[pts.length - 1];
+    return last ? { tvlUsd: last.v, date: new Date((last.d as number) * 1000).toISOString().slice(0, 10) } : { tvlUsd: null, date: null };
+  });
+export const fetchChainFees = (name: string, deps: Deps) =>
+  cachedJson<{ total30d: number | null }>(`${LLAMA}/overview/fees/${encodeURIComponent(name)}?dataType=dailyFees`, deps, (raw) => ({ total30d: finite(rec(raw).total30d) }));
+
+// ---- CoinPaprika: secondary keyless market source (used only when CoinGecko is rate limited / unreachable) ---------
+export interface PaprikaHit { id: string; name: string; symbol: string; rank: number | null }
+export const searchPaprika = (q: string, deps: Deps) =>
+  cachedJson<PaprikaHit[]>(`${PAPRIKA}/search/?q=${encodeURIComponent(q.trim().toLowerCase())}&c=currencies&limit=8`, deps, (raw) =>
+    arr(rec(raw).currencies).map((c) => { const o = rec(c); return { id: String(o.id), name: String(o.name ?? o.id), symbol: String(o.symbol ?? "").toUpperCase(), rank: finite(o.rank) && (o.rank as number) > 0 ? (o.rank as number) : null, active: o.is_active !== false }; })
+      .filter((c) => c.id && c.active).map((c) => ({ id: c.id, name: c.name, symbol: c.symbol, rank: c.rank })));
+const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Pick the Paprika currency for a CoinGecko asset: same name, else same symbol, best rank first. */
+export const pickPaprika = (hits: PaprikaHit[], hint: { name?: string; symbol?: string }): PaprikaHit | null => {
+  const byRank = [...hits].sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
+  return (hint.name ? byRank.find((h) => norm(h.name) === norm(hint.name!)) : undefined)
+    ?? (hint.symbol ? byRank.find((h) => h.symbol === hint.symbol!.toUpperCase()) : undefined) ?? null;
+};
+export const fetchPaprikaCoin = (pid: string, deps: Deps) =>
+  cachedJson<Coin>(`${PAPRIKA}/tickers/${encodeURIComponent(pid)}`, deps, (raw) => {
+    const o = rec(raw), q = rec(rec(o.quotes).USD);
+    const price = finite(q.price), mcap = finite(q.market_cap);
+    const max = pos(o.max_supply), total = pos(o.total_supply);   // Paprika reports 0 for "none"
+    return {
+      id: PAPRIKA_PREFIX + String(o.id), symbol: String(o.symbol ?? "").toUpperCase(), name: String(o.name ?? o.id), rank: finite(o.rank) && (o.rank as number) > 0 ? (o.rank as number) : null,
+      image: `https://static.coinpaprika.com/coin/${encodeURIComponent(String(o.id))}/logo.png`,
+      price, mcap, fdv: null, volume24h: finite(q.volume_24h),                // FDV is derived (price x supply) by dilution(), never invented
+      circ: price && mcap ? mcap / price : null, total, max, chg24h: finite(q.percent_change_24h), chg7d: finite(q.percent_change_7d), mcapChg24h: finite(q.market_cap_change_24h),
+    };
+  });
+export const fetchPaprikaChart = (pid: string, deps: Deps, today: Date = new Date(deps.now())) => {
+  const start = new Date(today.getTime() - 35 * 86400000).toISOString().slice(0, 10);
+  return cachedJson<Chart>(`${PAPRIKA}/tickers/${encodeURIComponent(pid)}/historical?start=${start}&interval=1d&limit=40`, deps, (raw) => {
+    const rows = arr(raw).map((r) => { const o = rec(r); return { t: Date.parse(String(o.timestamp)), p: finite(o.price), m: finite(o.market_cap), v: finite(o.volume_24h) }; })
+      .filter((r) => Number.isFinite(r.t) && r.p !== null && r.m !== null && r.v !== null);
+    return { prices: rows.map((r) => [r.t, r.p as number]), mcaps: rows.map((r) => [r.t, r.m as number]), volumes: rows.map((r) => [r.t, r.v as number]) };
+  });
+};
+
+// ---- build-time snapshot (CACHED SNAPSHOT) ------------------------------------------------------------------------
+export interface Snapshot {
+  id: string; generated_at: string; coin: Coin; chart: Chart;
+  chain: { name: string; tvlUsd: number | null; tvlDate: string | null; fees30dUsd: number | null } | null;
+  protocol: { names: string[]; matchedBy: ProtocolMatch["matchedBy"]; tvlUsd: number | null; fees30dUsd: number | null } | null;
+}
+/** Same-origin static file written by the build. Never throws: no snapshot (404, live Next dev server, offline) -> null. */
+export async function loadSnapshot(id: string, deps: Deps): Promise<Snapshot | null> {
+  try {
+    const r = await deps.fetch(snapshotPath(id));
+    if (!r.ok) return null;
+    const o = rec(await r.json());
+    if (o.schema !== 1 || !o.coin || typeof o.generated_at !== "string") return null;
+    const ch = rec(o.chart), pr = (x: unknown) => pairs(x);
+    return { id, generated_at: o.generated_at, coin: o.coin as Coin, chart: { prices: pr(ch.prices), mcaps: pr(ch.mcaps), volumes: pr(ch.volumes) },
+      chain: o.chain ? (o.chain as Snapshot["chain"]) : null, protocol: o.protocol ? (o.protocol as Snapshot["protocol"]) : null };
+  } catch { return null; }
+}
+
+// ---- hints: remember name/symbol of an asset the user picked, so a fallback source can be matched ----------------
+export const rememberHint = (deps: Deps, id: string, hint: { name: string; symbol: string }) => { try { deps.store?.setItem(`cryptoxray:hint:${id}`, JSON.stringify(hint)); } catch { /* optional */ } };
+export const readHint = (deps: Deps, id: string): { name?: string; symbol?: string } => { try { const r = deps.store?.getItem(`cryptoxray:hint:${id}`); return r ? JSON.parse(r) : {}; } catch { return {}; } };
 
 // ---- slug matching: CoinGecko coin -> DeFiLlama protocol(s) -------------------------------------------------------
 export interface ProtocolMatch {
@@ -249,9 +335,12 @@ export function rsiWilder(points: { date: string; price: number }[], period = 14
 }
 
 // ---- X-Ray assembly ----------------------------------------------------------------------------------------------
+export type Origin = "live" | "snapshot" | "paprika";
 export type Part<T> = { state: "ok"; data: T; stale: boolean } | { state: "awaiting"; reason: string; rateLimited: boolean };
+export interface ChainView { name: string; tvlUsd: number | null; tvlDate: string | null; fees30dUsd: number | null; annualFeesUsd: number | null; feeToMcapPct: number | null }
 export interface ProtocolView {
-  state: "protocol" | "base_layer";
+  state: "chain" | "protocol" | "base_layer";
+  chain: ChainView | null;                                       // L1: the chain whose gas token this coin is (preferred view)
   names: string[]; matchedBy: ProtocolMatch["matchedBy"] | null; tvlUsd: number | null;
   fees30dUsd: number | null; annualFeesUsd: number | null; feeYieldPct: number | null;
   feesState: "ok" | "awaiting"; feesReason: string | null;
@@ -261,40 +350,141 @@ export interface Xray {
   dilution: Dilution; velocity: number | null;
   daily: Part<{ points: Daily[]; rsi: (number | null)[]; rsi14: number | null; rsiDate: string | null }>;
   protocol: Part<ProtocolView>;
+  origins: { coin: Origin; daily: Origin; llama: Origin };
+  snapshotAt: string | null;                                      // generated_at of the build-time snapshot, when one was used
 }
 const failReason = (e: unknown) => (e instanceof ApiError ? (e.rateLimited ? "rate limited (HTTP 429)" : e.message) : "unavailable");
 const isRL = (e: unknown) => e instanceof ApiError && e.rateLimited;
+/** CoinGecko is "unavailable" (worth a fallback) on 429, timeout, CORS/network failure or 5xx -- but not on a clean 404 (no such asset). */
+export const isUnavailable = (e: unknown) => !(e instanceof ApiError) || e.status === null || e.status === 429 || e.status >= 500;
+
+const NO_LLAMA: ProtocolView = { state: "base_layer", chain: null, names: [], matchedBy: null, tvlUsd: null, fees30dUsd: null, annualFeesUsd: null, feeYieldPct: null, feesState: "awaiting", feesReason: null };
+
+export function chainView(c: { name: string; tvlUsd: number | null; tvlDate: string | null; fees30dUsd: number | null }, mcap: number | null): ChainView {
+  const annual = annualizeFees30d(c.fees30dUsd), m = pos(mcap);
+  return { ...c, annualFeesUsd: annual, feeToMcapPct: annual !== null && m !== null ? (annual / m) * 100 : null };
+}
+function protocolView(p: { names: string[]; matchedBy: ProtocolMatch["matchedBy"]; tvlUsd: number | null; fees30dUsd: number | null }, reason: string | null): ProtocolView {
+  const annual = annualizeFees30d(p.fees30dUsd);
+  return { ...NO_LLAMA, state: "protocol", names: p.names, matchedBy: p.matchedBy, tvlUsd: p.tvlUsd, fees30dUsd: p.fees30dUsd, annualFeesUsd: annual,
+    feeYieldPct: feeYieldPct(annual, p.tvlUsd), feesState: p.fees30dUsd === null ? "awaiting" : "ok", feesReason: p.fees30dUsd === null ? (reason ?? "no fee data published for this protocol") : null };
+}
+/** A registry entry with neither TVL nor fees (e.g. "Ethereum Foundation") is not a protocol view. */
+const meaningful = (p: { tvlUsd: number | null; fees30dUsd: number | null }) => (p.tvlUsd ?? 0) > 0 || (p.fees30dUsd ?? 0) > 0;
+export function snapshotLlama(snap: Snapshot): ProtocolView {
+  if (snap.chain) return { ...NO_LLAMA, state: "chain", chain: chainView(snap.chain, snap.coin.mcap) };
+  if (snap.protocol && meaningful(snap.protocol)) return protocolView(snap.protocol, null);
+  return NO_LLAMA;
+}
+
+function dailyPart(chart: Chart, stale: boolean): Xray["daily"] {
+  const points = toDaily(chart);
+  const rsi = rsiWilder(points);
+  const last = [...rsi.keys()].reverse().find((i) => rsi[i] !== null);
+  return { state: "ok", stale, data: { points, rsi, rsi14: last === undefined ? null : rsi[last], rsiDate: last === undefined ? null : points[last].date } };
+}
+
+/** DeFiLlama side for a live CoinGecko coin: the L1 chain first (small /v2/chains list); the 10 MB protocol list is only fetched for non-chain assets. */
+async function liveLlama(coin: Coin, deps: Deps): Promise<Part<ProtocolView>> {
+  const chains = await fetchChains(deps).then((r) => r, () => null);
+  const chain = chains ? pickChain(coin.id, chains.data) : null;
+  if (chain) {
+    const [t, f] = await Promise.allSettled([fetchChainTvl(chain.name, deps), fetchChainFees(chain.name, deps)]);
+    if (t.status === "rejected" && f.status === "rejected") return { state: "awaiting", reason: failReason(t.reason), rateLimited: isRL(t.reason) };
+    const view = chainView({ name: chain.name, tvlUsd: t.status === "fulfilled" ? t.value.data.tvlUsd : chain.tvl, tvlDate: t.status === "fulfilled" ? t.value.data.date : null,
+      fees30dUsd: f.status === "fulfilled" ? f.value.data.total30d : null }, coin.mcap);
+    return { state: "ok", stale: (t.status === "fulfilled" && t.value.stale) || (f.status === "fulfilled" && f.value.stale), data: { ...NO_LLAMA, state: "chain", chain: view } };
+  }
+  const protoR = await fetchProtocols(deps).then((r) => r, (e) => e as unknown);
+  if (!("data" in (protoR as object))) return { state: "awaiting", reason: failReason(protoR), rateLimited: isRL(protoR) };
+  const pr = protoR as Fetched<Protocol[]>;
+  const m = matchProtocols(coin, pr.data);
+  if (!m) return { state: "ok", stale: pr.stale, data: NO_LLAMA };
+  const fees = await Promise.allSettled(m.feeSlugs.map((sl) => fetchFees(sl, deps)));
+  const ok = fees.flatMap((f) => (f.status === "fulfilled" && f.value.data.total30d !== null ? [f.value] : []));
+  const f30 = ok.length ? ok.reduce((a, f) => a + (f.data.total30d as number), 0) : null;
+  const firstErr = fees.find((f) => f.status === "rejected") as PromiseRejectedResult | undefined;
+  const base = { names: m.names, matchedBy: m.matchedBy, tvlUsd: m.tvlUsd, fees30dUsd: f30 };
+  if (!meaningful(base) && !firstErr) return { state: "ok", stale: pr.stale, data: NO_LLAMA };
+  return { state: "ok", stale: pr.stale || ok.some((f) => f.stale), data: protocolView(base, firstErr ? failReason(firstErr.reason) : null) };
+}
+
+function assemble(coin: Coin, fetchedAt: number, coinStale: boolean, daily: Xray["daily"], protocol: Xray["protocol"], origins: Xray["origins"], snapshotAt: string | null): Xray {
+  return { coin, coinStale, fetchedAt, dilution: dilution(coin), velocity: velocity(coin.volume24h, coin.mcap), daily, protocol, origins, snapshotAt };
+}
+function fromSnapshot(snap: Snapshot, deps: Deps): Xray {
+  const hasChart = snap.chart.prices.length > 0;
+  return assemble(snap.coin, Date.parse(snap.generated_at) || deps.now(), false,
+    hasChart ? dailyPart(snap.chart, false) : { state: "awaiting", reason: "no chart in the build-time snapshot", rateLimited: false },
+    { state: "ok", stale: false, data: snapshotLlama(snap) }, { coin: "snapshot", daily: "snapshot", llama: "snapshot" }, snap.generated_at);
+}
+
+/** Secondary keyless market source. Chain TVL is matched by gas-token symbol only for well-ranked coins (no CoinGecko id is available here). */
+async function fromPaprika(pid: string, deps: Deps): Promise<Xray> {
+  const [coinR, chartR] = await Promise.allSettled([fetchPaprikaCoin(pid, deps), fetchPaprikaChart(pid, deps)]);
+  if (coinR.status === "rejected") throw coinR.reason;
+  const coin = coinR.value.data;
+  const daily: Xray["daily"] = chartR.status === "fulfilled" && chartR.value.data.prices.length ? dailyPart(chartR.value.data, chartR.value.stale)
+    : { state: "awaiting", reason: chartR.status === "rejected" ? failReason(chartR.reason) : "no daily history", rateLimited: chartR.status === "rejected" && isRL(chartR.reason) };
+  let protocol: Xray["protocol"] = { state: "awaiting", reason: "no CoinGecko id on the fallback source, so DeFiLlama cannot be matched", rateLimited: false };
+  if (coin.rank !== null && coin.rank <= 200) {
+    const chains = await fetchChains(deps).then((r) => r, () => null);
+    const c = chains?.data.filter((x) => x.symbol === coin.symbol).sort((a, b) => (b.tvl ?? 0) - (a.tvl ?? 0))[0];
+    if (c) protocol = await liveLlama({ ...coin, id: c.gecko ?? coin.id }, deps);
+  }
+  return assemble(coin, coinR.value.fetchedAt, coinR.value.stale, daily, protocol, { coin: "paprika", daily: "paprika", llama: "live" }, null);
+}
+
+/** Resolve a CoinGecko asset on CoinPaprika (by remembered/derived name + symbol) and build the X-Ray from it. */
+async function paprikaFallback(id: string, deps: Deps): Promise<Xray> {
+  const hint = readHint(deps, id);
+  const q = hint.name ?? id.replace(/-\d+$/, "").replace(/-/g, " ");
+  const hits = await searchPaprika(q, deps);
+  const pick = pickPaprika(hits.data, { name: hint.name ?? q, symbol: hint.symbol });
+  if (!pick) throw new ApiError("asset not found on the fallback source", 404, false);
+  return fromPaprika(pick.id, deps);
+}
 
 export async function buildXray(id: string, deps: Deps): Promise<Xray> {
-  const [coinR, chartR, protoR] = await Promise.allSettled([fetchCoin(id, deps), fetchChart(id, deps), fetchProtocols(deps)]);
-  if (coinR.status === "rejected") throw coinR.reason;            // without the market snapshot there is nothing to show
-  const coin = coinR.value.data;
+  if (id.startsWith(PAPRIKA_PREFIX)) return fromPaprika(id.slice(PAPRIKA_PREFIX.length), deps);
+  const [coinR, chartR] = await Promise.allSettled([fetchCoin(id, deps), fetchChart(id, deps)]);
+  let snapP: Promise<Snapshot | null> | null = null;
+  const snap = () => (snapP ??= loadSnapshot(id, deps));
 
-  let daily: Xray["daily"];
-  if (chartR.status === "fulfilled") {
-    const points = toDaily(chartR.value.data);
-    const rsi = rsiWilder(points);
-    const last = [...rsi.keys()].reverse().find((i) => rsi[i] !== null);
-    daily = { state: "ok", stale: chartR.value.stale, data: { points, rsi, rsi14: last === undefined ? null : rsi[last], rsiDate: last === undefined ? null : points[last].date } };
-  } else daily = { state: "awaiting", reason: failReason(chartR.reason), rateLimited: isRL(chartR.reason) };
-
-  let protocol: Xray["protocol"];
-  if (protoR.status === "rejected") protocol = { state: "awaiting", reason: failReason(protoR.reason), rateLimited: isRL(protoR.reason) };
-  else {
-    const m = matchProtocols(coin, protoR.value.data);
-    if (!m) protocol = { state: "ok", stale: protoR.value.stale, data: { state: "base_layer", names: [], matchedBy: null, tvlUsd: null, fees30dUsd: null, annualFeesUsd: null, feeYieldPct: null, feesState: "awaiting", feesReason: null } };
-    else {
-      const fees = await Promise.allSettled(m.feeSlugs.map((s) => fetchFees(s, deps)));
-      const okFees = fees.flatMap((f) => (f.status === "fulfilled" && f.value.data.total30d !== null ? [f.value] : []));
-      const f30 = okFees.length ? okFees.reduce((a, f) => a + (f.data.total30d as number), 0) : null;
-      const annual = annualizeFees30d(f30);
-      const firstErr = fees.find((f) => f.status === "rejected") as PromiseRejectedResult | undefined;
-      protocol = { state: "ok", stale: protoR.value.stale || okFees.some((f) => f.stale), data: {
-        state: "protocol", names: m.names, matchedBy: m.matchedBy, tvlUsd: m.tvlUsd, fees30dUsd: f30, annualFeesUsd: annual, feeYieldPct: feeYieldPct(annual, m.tvlUsd),
-        feesState: f30 === null ? "awaiting" : "ok", feesReason: f30 === null ? (firstErr ? failReason(firstErr.reason) : "no fee data published for this protocol") : null } };
-    }
+  if (coinR.status === "rejected") {
+    if (!isUnavailable(coinR.reason)) throw coinR.reason;           // a clean 404 means "no such asset": no fallback
+    const s = await snap();                                         // 429 / timeout / CORS: the build-time snapshot, immediately
+    if (s) return fromSnapshot(s, deps);
+    try { return await paprikaFallback(id, deps); } catch { throw coinR.reason; }
   }
-  return { coin, coinStale: coinR.value.stale, fetchedAt: coinR.value.fetchedAt, dilution: dilution(coin), velocity: velocity(coin.volume24h, coin.mcap), daily, protocol };
+  const coin = coinR.value.data;
+  rememberHint(deps, id, { name: coin.name, symbol: coin.symbol });
+
+  let daily: Xray["daily"], dailyOrigin: Origin = "live", snapshotAt: string | null = null;
+  if (chartR.status === "fulfilled") daily = dailyPart(chartR.value.data, chartR.value.stale);
+  else {
+    const s = isUnavailable(chartR.reason) ? await snap() : null;
+    if (s && s.chart.prices.length) { daily = dailyPart(s.chart, false); dailyOrigin = "snapshot"; snapshotAt = s.generated_at; }
+    else daily = { state: "awaiting", reason: failReason(chartR.reason), rateLimited: isRL(chartR.reason) };
+  }
+
+  let protocol = await liveLlama(coin, deps), llamaOrigin: Origin = "live";
+  if (protocol.state === "awaiting") {
+    const s = await snap();
+    if (s) { protocol = { state: "ok", stale: false, data: snapshotLlama(s) }; llamaOrigin = "snapshot"; snapshotAt = snapshotAt ?? s.generated_at; }
+  }
+  return assemble(coin, coinR.value.fetchedAt, coinR.value.stale, daily, protocol, { coin: "live", daily: dailyOrigin, llama: llamaOrigin }, snapshotAt);
+}
+
+/** Autocomplete: CoinGecko first; on 429 / network failure the same query goes to CoinPaprika (ids are prefixed so they route to it). */
+export async function searchAssets(q: string, deps: Deps): Promise<{ hits: CoinHit[]; source: "coingecko" | "coinpaprika" }> {
+  try {
+    return { hits: (await searchCoins(q, deps)).data, source: "coingecko" };
+  } catch (e) {
+    if (!isUnavailable(e)) throw e;
+    const r = await searchPaprika(q, deps);
+    return { hits: r.data.map((h) => ({ id: PAPRIKA_PREFIX + h.id, name: h.name, symbol: h.symbol, rank: h.rank, thumb: `https://static.coinpaprika.com/coin/${encodeURIComponent(h.id)}/logo.png` })), source: "coinpaprika" };
+  }
 }
 
 // ---- CSV ---------------------------------------------------------------------------------------------------------

@@ -192,3 +192,128 @@ test("buildXray: a base-layer asset gets the non-protocol state, and fee 404 for
   const n = await buildXray("aave", nofee.deps);
   assert.ok(n.protocol.state === "ok" && n.protocol.data.state === "protocol" && n.protocol.data.feesState === "awaiting" && n.protocol.data.tvlUsd !== null);
 });
+
+// ---- BLOCK CRYPTO-03: L1 chain metrics, build-time snapshot fallback, CoinPaprika fallback -------------------------
+import { chainView, isUnavailable, pickChain, pickPaprika, searchAssets, snapshotPath, STARTERS } from "../lib/cryptoSearch";
+
+const t0 = Date.UTC(2026, 10, 1);
+const hourly = (f: (i: number) => number, n = 24 * 20) => Array.from({ length: n }, (_, i) => [t0 + i * 3600_000, f(i)]);
+const SOL_COIN = { id: "solana", symbol: "sol", name: "Solana", market_cap_rank: 7, market_data: { current_price: { usd: 66 }, market_cap: { usd: 40e9 }, fully_diluted_valuation: { usd: 42e9 }, total_volume: { usd: 8e9 }, circulating_supply: 600e6, total_supply: 640e6, price_change_percentage_24h: -2, price_change_percentage_7d: -5 } };
+const SNAP = { schema: 1, id: "solana", generated_at: "2026-12-03T13:20:00Z", coin: { id: "solana", symbol: "SOL", name: "Solana", rank: 7, image: null, price: 66, mcap: 40e9, fdv: 42e9, volume24h: 8e9, circ: 600e6, total: 640e6, max: null, chg24h: -2, chg7d: -5, mcapChg24h: -2 },
+  chart: { prices: hourly((i) => 100 + Math.floor(i / 24) + (i % 5 === 0 ? -1 : 1)), mcaps: hourly(() => 40e9), volumes: hourly(() => 8e9) },
+  chain: { name: "Solana", tvlUsd: 4.4e9, tvlDate: "2026-12-03", fees30dUsd: 246_425_809.22 }, protocol: null };
+const PAP_SEARCH = { currencies: [{ id: "aave-new", name: "Aave", symbol: "AAVE", rank: 51, is_active: true }, { id: "aave-dead", name: "Aave", symbol: "AAVE", rank: 0, is_active: false }, { id: "aavegotchi", name: "Aavegotchi", symbol: "GHST", rank: 400, is_active: true }] };
+const PAP_TICKER = { id: "foo-foocoin", name: "FooCoin", symbol: "FOO", rank: 123, total_supply: 1_000_000, max_supply: 0, quotes: { USD: { price: 2, volume_24h: 500_000, market_cap: 1_200_000, percent_change_24h: 3, percent_change_7d: -1, market_cap_change_24h: 3 } } };
+const PAP_HIST = Array.from({ length: 25 }, (_, i) => ({ timestamp: new Date(t0 + i * 86400_000).toISOString().replace(".000Z", "Z"), price: 2 + (i % 3) * 0.1, volume_24h: 500_000, market_cap: 1_200_000 }));
+
+function world(over: (u: string) => HttpResponse | Error | null): (u: string) => HttpResponse | Error {
+  return (u) => {
+    const o = over(u); if (o) return o;
+    if (u.includes("/coins/solana/market_chart")) return res(200, { prices: SNAP.chart.prices, market_caps: SNAP.chart.mcaps, total_volumes: SNAP.chart.volumes });
+    if (u.includes("/coins/solana")) return res(200, SOL_COIN);
+    if (u.endsWith("/v2/chains")) return res(200, [{ name: "Solana", gecko_id: "solana", tokenSymbol: "SOL", tvl: 4.4e9 }, { name: "Ethereum", gecko_id: "ethereum", tokenSymbol: "ETH", tvl: 3e10 }]);
+    if (u.includes("/v2/historicalChainTvl/Solana")) return res(200, [{ date: 1796083200, tvl: 4.9e9 }, { date: 1796169600, tvl: 4.4e9 }]);
+    if (u.includes("/overview/fees/Solana")) return res(200, { total30d: 246_425_809.22 });
+    if (u.includes("data/crypto_xray_solana.json")) return res(200, SNAP);
+    return payloads(u);
+  };
+}
+
+test("L1 chain view: Chain TVL, annualized network fees and fee-to-market-cap ratio (live)", async () => {
+  const k = mkDeps(world(() => null));
+  const x = await buildXray("solana", k.deps);
+  assert.equal(x.origins.coin, "live");
+  assert.ok(x.protocol.state === "ok" && x.protocol.data.state === "chain");
+  if (x.protocol.state !== "ok" || !x.protocol.data.chain) return;
+  const c = x.protocol.data.chain;
+  assert.equal(c.name, "Solana"); assert.equal(c.tvlUsd, 4.4e9); assert.equal(c.tvlDate, "2026-12-02");
+  assert.ok(Math.abs(c.annualFeesUsd! - 246_425_809.22 * 365.2425 / 30) < 1e-3);
+  assert.ok(Math.abs(c.feeToMcapPct! - (c.annualFeesUsd! / 40e9) * 100) < 1e-9);
+  assert.equal(k.calls.some((u) => u.endsWith("/protocols")), false);           // L1s never pull the 10 MB protocol list
+});
+test("chain helpers: pickChain by gecko id (largest TVL wins) and chainView with missing inputs", () => {
+  const chains = [{ name: "XRPL EVM", gecko: "ripple", symbol: "XRP", tvl: 2e4 }, { name: "XRPL", gecko: "ripple", symbol: "XRP", tvl: 3e7 }];
+  assert.equal(pickChain("ripple", chains)!.name, "XRPL"); assert.equal(pickChain("nope", chains), null);
+  const v = chainView({ name: "X", tvlUsd: 1, tvlDate: null, fees30dUsd: null }, 100);
+  assert.equal(v.annualFeesUsd, null); assert.equal(v.feeToMcapPct, null);
+  assert.equal(chainView({ name: "X", tvlUsd: 1, tvlDate: null, fees30dUsd: 10 }, 0).feeToMcapPct, null);
+});
+
+test("CoinGecko 429 -> build-time snapshot immediately (no waiting), tagged, with chain metrics", async () => {
+  const k = mkDeps(world((u) => (u.includes("api.coingecko.com") ? res(429, {}, { "retry-after": "60" }) : null)));
+  const x = await buildXray("solana", k.deps);
+  assert.equal(x.origins.coin, "snapshot"); assert.equal(x.origins.daily, "snapshot"); assert.equal(x.snapshotAt, "2026-12-03T13:20:00Z");
+  assert.equal(x.coin.symbol, "SOL"); assert.ok(x.dilution.mcapToFdv !== null);
+  assert.ok(x.protocol.state === "ok" && x.protocol.data.state === "chain" && x.protocol.data.chain!.tvlUsd === 4.4e9);
+  assert.ok(x.daily.state === "ok" && x.daily.data.rsi14 !== null);
+  assert.deepEqual(k.sleeps, []);                                                 // a long Retry-After is never waited for
+});
+test("network error / timeout / CORS (fetch throws) on CoinGecko also falls back to the snapshot", async () => {
+  const k = mkDeps(world((u) => (u.includes("api.coingecko.com") ? new Error("Failed to fetch") : null)));
+  const x = await buildXray("solana", k.deps);
+  assert.equal(x.origins.coin, "snapshot");
+  assert.ok(isUnavailable(new ApiError("x", null, false)) && isUnavailable(new ApiError("x", 429, true)) && isUnavailable(new ApiError("x", 503, false)) && !isUnavailable(new ApiError("x", 404, false)));
+});
+test("a clean 404 (no such asset) is not masked by a snapshot or fallback", async () => {
+  const k = mkDeps(world((u) => (u.includes("api.coingecko.com") ? res(404) : null)));
+  await assert.rejects(buildXray("solana", k.deps), (e) => e instanceof ApiError && e.status === 404);
+});
+test("live coin ok but chart 429 -> chart comes from the snapshot, market data stays live", async () => {
+  const k = mkDeps(world((u) => (u.includes("market_chart") ? res(429, {}, { "retry-after": "60" }) : null)));
+  const x = await buildXray("solana", k.deps);
+  assert.equal(x.origins.coin, "live"); assert.equal(x.origins.daily, "snapshot"); assert.equal(x.daily.state, "ok");
+});
+test("DeFiLlama failure on a live coin falls back to the snapshot's chain data", async () => {
+  const k = mkDeps(world((u) => (u.includes("api.llama.fi") ? new Error("offline") : null)));
+  const x = await buildXray("solana", k.deps);
+  assert.equal(x.origins.llama, "snapshot");
+  assert.ok(x.protocol.state === "ok" && x.protocol.data.state === "chain");
+});
+
+test("CoinPaprika: parsing (max_supply 0 = none, derived circulating supply, no invented FDV)", async () => {
+  const k = mkDeps((u) => (u.includes("/historical") ? res(200, PAP_HIST) : u.includes("/tickers/") ? res(200, PAP_TICKER) : res(404)));
+  const x = await buildXray("paprika:foo-foocoin", k.deps);
+  assert.equal(x.origins.coin, "paprika"); assert.equal(x.coin.max, null); assert.equal(x.coin.total, 1_000_000);
+  assert.equal(x.coin.circ, 600_000);                                  // mcap / price
+  assert.equal(x.coin.fdv, null); assert.equal(x.dilution.fdvSource, "derived"); assert.equal(x.dilution.fdv, 2_000_000);
+  assert.ok(Math.abs(x.dilution.mcapToFdv! - 0.6) < 1e-9);
+  assert.equal(x.daily.state, "ok");
+  assert.equal(x.protocol.state, "awaiting");                          // no CoinGecko id: DeFiLlama cannot be matched, not guessed
+});
+const paprikaWorld = (search: unknown) => (u: string): HttpResponse | Error => {
+  if (u.includes("api.coingecko.com")) return res(429, {}, { "retry-after": "60" });
+  if (u.includes("api.coinpaprika.com/v1/search/")) return res(200, search);
+  if (u.includes("/historical")) return res(200, PAP_HIST);
+  if (u.includes("api.coinpaprika.com/v1/tickers/")) return res(200, PAP_TICKER);
+  return res(404);
+};
+test("no snapshot + CoinGecko 429 -> CoinPaprika resolves the asset by its remembered name and builds the X-Ray", async () => {
+  const k = mkDeps(paprikaWorld({ currencies: [{ id: "foo-dead", name: "FooCoin", symbol: "FOO", rank: 0, is_active: false }, { id: "foo-foocoin", name: "FooCoin", symbol: "FOO", rank: 123, is_active: true }] }));
+  k.deps.store!.setItem("cryptoxray:hint:fooid", JSON.stringify({ name: "FooCoin", symbol: "FOO" }));
+  const x = await buildXray("fooid", k.deps);
+  assert.equal(x.origins.coin, "paprika"); assert.equal(x.coin.symbol, "FOO");
+  assert.ok(k.calls.some((u) => u.includes("/tickers/foo-foocoin")));
+});
+test("no snapshot, CoinGecko 429 and no Paprika match -> the original rate-limit error surfaces", async () => {
+  const k = mkDeps(paprikaWorld({ currencies: [{ id: "aave-new", name: "Aave", symbol: "AAVE", rank: 51, is_active: true }] }));
+  await assert.rejects(buildXray("fooid", k.deps), (e) => e instanceof ApiError && e.rateLimited);
+});
+test("search falls back to CoinPaprika on CoinGecko 429; ids are prefixed, inactive coins dropped", async () => {
+  const k = mkDeps((u) => (u.includes("api.coingecko.com") ? res(429, {}, { "retry-after": "60" }) : u.includes("/search/") ? res(200, PAP_SEARCH) : res(404)));
+  const r = await searchAssets("aave", k.deps);
+  assert.equal(r.source, "coinpaprika");
+  assert.deepEqual(r.hits.map((h) => h.id), ["paprika:aave-new", "paprika:aavegotchi"]);
+  assert.equal(r.hits[0].rank, 51);
+  const ok = mkDeps((u) => (u.includes("api.coingecko.com/api/v3/search") ? res(200, { coins: [{ id: "aave", name: "Aave", symbol: "aave", market_cap_rank: 51, thumb: "t" }] }) : res(404)));
+  assert.equal((await searchAssets("aave", ok.deps)).source, "coingecko");
+  const bad = mkDeps(() => res(404));
+  await assert.rejects(searchAssets("zzz", bad.deps), (e) => e instanceof ApiError && e.status === 404);   // a clean 4xx is not a fallback trigger
+});
+test("pickPaprika prefers the name match then the symbol, best rank first; snapshotPath and the 10-asset starter list", () => {
+  const hits = [{ id: "a", name: "Aave Fork", symbol: "AAVE", rank: 900 }, { id: "b", name: "Aave", symbol: "AAVE", rank: 51 }, { id: "c", name: "Aave Classic", symbol: "AAVE", rank: 80 }];
+  assert.equal(pickPaprika(hits, { name: "Aave", symbol: "AAVE" })!.id, "b");
+  assert.equal(pickPaprika(hits, { symbol: "aave" })!.id, "b");
+  assert.equal(pickPaprika(hits, { name: "Nothing" }), null);
+  assert.equal(snapshotPath("avalanche-2"), "data/crypto_xray_avalanche_2.json");
+  assert.deepEqual(STARTERS.map((s) => s.symbol), ["BTC", "ETH", "SOL", "AAVE", "UNI", "LINK", "HYPE", "SUI", "AVAX", "XRP"]);
+});

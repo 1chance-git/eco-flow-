@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ApiError, STARTERS, browserDeps, searchCoins, type CoinHit } from "@/lib/cryptoSearch";
+import { ApiError, STARTERS, browserDeps, rememberHint, searchAssets, type CoinHit } from "@/lib/cryptoSearch";
 
 /** Universal crypto asset & protocol search: CoinGecko /search from the browser, 350 ms debounce, cached 5 min, 429-aware. */
 export function CryptoSearchBar({ selectedId, selectedLabel, onSelect }: { selectedId: string | null; selectedLabel: string | null; onSelect: (id: string) => void }) {
@@ -13,6 +13,7 @@ export function CryptoSearchBar({ selectedId, selectedLabel, onSelect }: { selec
   const [hits, setHits] = useState<CoinHit[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [via, setVia] = useState<"coingecko" | "coinpaprika">("coingecko");
   const wrap = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
 
@@ -23,13 +24,13 @@ export function CryptoSearchBar({ selectedId, selectedLabel, onSelect }: { selec
     setBusy(true);
     const timer = setTimeout(async () => {
       try {
-        const r = await searchCoins(term, deps);
+        const r = await searchAssets(term, deps);
         if (my !== seq.current) return;
-        setHits(r.data); setErr(null); setHi(0);
+        setHits(r.hits); setVia(r.source); setErr(null); setHi(0);
       } catch (e) {
         if (my !== seq.current) return;
         setHits([]);
-        setErr(e instanceof ApiError && e.rateLimited ? "CoinGecko rate limit reached (HTTP 429) — wait a minute, or pick a quick-select asset" : "Search unavailable right now (CoinGecko did not respond)");
+        setErr(e instanceof ApiError && e.rateLimited ? "Both CoinGecko and CoinPaprika are rate limited — wait a minute, or pick a quick-select asset" : "Search unavailable right now (CoinGecko and CoinPaprika did not respond)");
       } finally { if (my === seq.current) setBusy(false); }
     }, 350);
     return () => clearTimeout(timer);
@@ -41,7 +42,7 @@ export function CryptoSearchBar({ selectedId, selectedLabel, onSelect }: { selec
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  const choose = (id: string) => { onSelect(id); setQ(""); setOpen(false); setHits([]); };
+  const choose = (id: string) => { const h = hits.find((x) => x.id === id); if (h && deps) rememberHint(deps, id, { name: h.name, symbol: h.symbol }); onSelect(id); setQ(""); setOpen(false); setHits([]); };
 
   return (
     <div className="space-y-2.5" data-crypto-search>
@@ -69,6 +70,7 @@ export function CryptoSearchBar({ selectedId, selectedLabel, onSelect }: { selec
         </form>
         {open && q.trim() && (hits.length > 0 || err || (!busy && hits.length === 0)) && (
           <ul id="crypto-results" role="listbox" className="glass absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-2xl p-1" style={{ background: "rgba(10,16,30,0.97)" }}>
+            {!err && via === "coinpaprika" && hits.length > 0 && <li className="px-3 py-1.5 font-mono text-[10px] text-amber-300">CoinGecko is rate limited — results from CoinPaprika</li>}
             {err && <li className="px-3 py-2 font-mono text-[11px] text-amber-300">{err}</li>}
             {!err && !busy && hits.length === 0 && <li className="px-3 py-2 font-mono text-[11px] text-slate-500">No matching asset</li>}
             {hits.map((r, i) => (

@@ -187,7 +187,8 @@ const CRYPTO: GuideSection[] = [
         ul: [
           ["Market cap vs FDV", "Market cap counts only coins already circulating, while fully diluted value (FDV) prices every coin that will ever exist. A low ratio means a large share of supply is still to be released."],
           ["Velocity", "24-hour trading volume divided by market cap shows how much of the asset changed hands in a day. It describes activity, not direction."],
-          ["Fees & TVL", "Protocol fees are what users paid an on-chain app, and TVL is the value deposited in it. A coin with no linked protocol, such as Bitcoin, shows Base Layer / Non-Protocol Asset instead of a made-up zero."],
+          ["Fees & TVL", "Fees are what users paid an on-chain app or chain, and TVL is the value deposited in it; for a Layer-1 coin such as Solana the card shows the chain's TVL and network fees. A coin with no linked chain or protocol shows Base Layer / Non-Protocol Asset instead of a made-up zero."],
+          ["Cached snapshot", "If CoinGecko is rate limited or unreachable, popular assets load from a snapshot saved when the site was last built and are tagged CACHED SNAPSHOT with its date; other assets fall back to CoinPaprika."],
         ],
       },
     ],
@@ -229,7 +230,7 @@ export const TIPS: Record<string, string> = {
   crypto_xray_velocity:
     "Divides 24-hour trading volume by market cap to show how much of the asset changed hands in a day. A higher share means busier trading relative to size; RSI-14 beside it is a descriptive momentum reading from daily closes.",
   crypto_xray_fees:
-    "Shows what users paid an on-chain app over the last 30 days scaled to a year, its total value locked, and fees as a percent of that locked value. Assets with no DeFiLlama protocol show Base Layer / Non-Protocol Asset, and missing data stays Awaiting Data.",
+    "Shows what users paid an on-chain app or chain over the last 30 days scaled to a year, and the value locked in it; for a Layer-1 coin it adds fees as a percent of the coin's market cap. Assets with no DeFiLlama chain or protocol show Base Layer / Non-Protocol Asset, and missing data stays Awaiting Data.",
   // company engine gauges (keyed by gauge id)
   liquidity:
     "Measures whether short-term assets cover bills due within a year (the current ratio). Above about 1× they do; a marker near the company's own low end is tighter than it has usually been.",

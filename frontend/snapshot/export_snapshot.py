@@ -66,6 +66,15 @@ for t in QUOTE_TICKERS:
         print(f"WARNING: no market quote for {t}: {type(e).__name__}: {detail}", file=sys.stderr)
 print(f"market quotes exported for {len(quotes_ok)}/{len(QUOTE_TICKERS)} tickers: {quotes_ok}")
 
+# Crypto starter-watchlist snapshots (BLOCK CRYPTO-03): the browser falls back to these (tagged CACHED SNAPSHOT) when live
+# CoinGecko is rate limited. Fail-soft: any failure just means fewer snapshot files; it never fails the build.
+from us_macro_monitor.ingestion import crypto_watchlist
+
+_cw = crypto_watchlist.build_snapshots(out)
+for _e in _cw["errors"]:
+    print(f"WARNING: crypto snapshot {_e['step']}: {_e['error']}", file=sys.stderr)
+print(f"crypto watchlist snapshots: {len(_cw['written'])} written {_cw['written']}, skipped {_cw['skipped']}")
+
 for item in spec["data"]:
     r = client.get("/api/v1" + item["path"])
     r.raise_for_status()

@@ -19,6 +19,8 @@ const usd = (v: number | null | undefined, d = 2): string => {
   return `${s}$${a.toFixed(a < 1 ? 4 : 2)}`;
 };
 const chg = (v: number | null) => (isNum(v) ? <span className={v < 0 ? "text-rose-300" : "text-emerald-300"}>{v > 0 ? "+" : v < 0 ? "−" : ""}{Math.abs(v).toFixed(1)}%</span> : <span className="text-slate-500">—</span>);
+
+
 const Pill = ({ tone, children }: { tone: "ok" | "warn" | "off"; children: React.ReactNode }) => (
   <span className={`shrink-0 rounded-full border px-1.5 font-mono text-[9px] ${tone === "ok" ? "border-emerald-500/40 text-emerald-300" : tone === "warn" ? "border-amber-500/50 text-amber-300" : "border-dashed border-slate-600 text-slate-400"}`}>{children}</span>
 );
@@ -87,17 +89,22 @@ export function CryptoXray({ id }: { id: string }) {
         <span className="font-mono text-[11px] text-slate-400">{c.rank ? `Rank #${c.rank}` : "Unranked"}</span>
         <span className="font-mono text-[12px] tabular-nums text-slate-100">{usd(c.price, 2)}</span>
         <Pill tone="warn">UNOFFICIAL</Pill>
+        {x.origins.coin === "snapshot" && <Pill tone="warn">CACHED SNAPSHOT</Pill>}
+        {x.origins.coin === "paprika" && <Pill tone="warn">FALLBACK · COINPAPRIKA</Pill>}
         {x.coinStale && <Pill tone="warn">STALE · rate limited</Pill>}
-        <span className="ml-auto font-mono text-[10px] text-slate-500">CoinGecko + DeFiLlama · fetched {fetched}</span>
+        <span className="ml-auto font-mono text-[10px] text-slate-500">
+          {x.origins.coin === "snapshot" ? `Build-time snapshot ${x.snapshotAt?.slice(0, 16).replace("T", " ")} UTC · live CoinGecko was unavailable` : x.origins.coin === "paprika" ? `CoinPaprika · CoinGecko was unavailable · fetched ${fetched}` : `CoinGecko + DeFiLlama · fetched ${fetched}`}
+          {x.origins.coin === "live" && (x.origins.daily === "snapshot" || x.origins.llama === "snapshot") ? ` · ${[x.origins.daily === "snapshot" ? "chart" : "", x.origins.llama === "snapshot" ? "DeFiLlama" : ""].filter(Boolean).join(" + ")} from build snapshot` : ""}
+        </span>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card title="Market Cap & Rank" tip="crypto_xray_mcap" accent="#F59E0B" badge={<Pill tone="ok">UNOFFICIAL</Pill>}>
+        <Card title="Market Cap & Rank" tip="crypto_xray_mcap" accent="#F59E0B" badge={x.origins.coin === "live" ? <Pill tone="ok">UNOFFICIAL</Pill> : null}>
           <Big>{usd(c.mcap)}</Big>
           <Sub>{c.rank ? `Rank #${c.rank}` : "Unranked"} · 24h {chg(c.mcapChg24h ?? c.chg24h)} · 7d {chg(c.chg7d)}</Sub>
         </Card>
 
-        <Card title="Supply Overhang (Mkt Cap / FDV)" tip="crypto_xray_fdv" accent="#A78BFA" badge={isNum(d.mcapToFdv) ? <Pill tone="ok">{d.fdvSource === "derived" ? "DERIVED" : "UNOFFICIAL"}</Pill> : <Pill tone="off">AWAITING DATA</Pill>}>
+        <Card title="Supply Overhang (Mkt Cap / FDV)" tip="crypto_xray_fdv" accent="#A78BFA" badge={isNum(d.mcapToFdv) ? <Pill tone="ok">{d.fdvSource === "derived" ? "DERIVED" : x.origins.coin === "live" ? "UNOFFICIAL" : "SNAPSHOT"}</Pill> : <Pill tone="off">AWAITING DATA</Pill>}>
           {isNum(d.mcapToFdv) ? (
             <>
               <Big>{(d.mcapToFdv * 100).toFixed(1)}%</Big>
@@ -112,7 +119,7 @@ export function CryptoXray({ id }: { id: string }) {
           ) : <Await why={d.basis ? "supply figures inconsistent or incomplete" : "no max / total supply published"} />}
         </Card>
 
-        <Card title="Liquidity Velocity (24h Vol / Mkt Cap)" tip="crypto_xray_velocity" accent="#06B6D4" badge={<Pill tone={isNum(x.velocity) ? "ok" : "off"}>{isNum(x.velocity) ? "UNOFFICIAL" : "AWAITING DATA"}</Pill>}>
+        <Card title="Liquidity Velocity (24h Vol / Mkt Cap)" tip="crypto_xray_velocity" accent="#06B6D4" badge={!isNum(x.velocity) ? <Pill tone="off">AWAITING DATA</Pill> : x.origins.coin === "live" ? <Pill tone="ok">UNOFFICIAL</Pill> : null}>
           <Big>{isNum(x.velocity) ? `${(x.velocity * 100).toFixed(1)}%` : "—"}</Big>
           <Sub>
             24h volume {usd(c.volume24h)} · RSI-14{" "}
@@ -121,13 +128,24 @@ export function CryptoXray({ id }: { id: string }) {
           </Sub>
         </Card>
 
-        <Card title="On-Chain Fees & TVL (DeFiLlama)" tip="crypto_xray_fees" accent="#10B981"
-          badge={x.protocol.state !== "ok" ? <Pill tone="off">AWAITING DATA</Pill> : proto?.state === "base_layer" ? <Pill tone="off">NO PROTOCOL</Pill> : proto?.feesState === "ok" ? <Pill tone="ok">UNOFFICIAL</Pill> : <Pill tone="off">AWAITING DATA</Pill>}>
+        <Card title={proto?.state === "chain" ? "Chain TVL & Network Fees (DeFiLlama)" : "On-Chain Fees & TVL (DeFiLlama)"} tip="crypto_xray_fees" accent="#10B981"
+          badge={x.protocol.state !== "ok" ? <Pill tone="off">AWAITING DATA</Pill> : proto?.state === "base_layer" ? <Pill tone="off">NO PROTOCOL</Pill>
+            : proto?.state === "chain" || proto?.feesState === "ok" ? (x.origins.llama === "live" ? <Pill tone="ok">UNOFFICIAL</Pill> : null) : <Pill tone="off">AWAITING DATA</Pill>}>
           {x.protocol.state !== "ok" ? <Await why={x.protocol.reason} />
+            : proto?.state === "chain" && proto.chain ? (
+              <>
+                <Big>{usd(proto.chain.tvlUsd)}</Big>
+                <Sub>
+                  Chain TVL · Network fees {isNum(proto.chain.annualFeesUsd) ? `${usd(proto.chain.annualFeesUsd, 1)}/yr` : <span className="text-slate-500">Awaiting Data</span>}
+                  <span className="text-slate-500"> · Fees / mkt cap </span>{isNum(proto.chain.feeToMcapPct) ? `${proto.chain.feeToMcapPct.toFixed(2)}%` : "—"}
+                </Sub>
+                <div className="truncate font-mono text-[9.5px] text-slate-500">{proto.chain.name} chain{proto.chain.tvlDate ? ` · TVL ${proto.chain.tvlDate}` : ""}{x.protocol.stale ? " · stale" : ""}</div>
+              </>
+            )
             : proto?.state === "base_layer" ? (
               <>
                 <Big><span className="text-[17px] sm:text-[19px]">Base Layer / Non-Protocol Asset</span></Big>
-                <Sub><span className="text-slate-400">No DeFiLlama protocol is linked to this asset, so there are no protocol fees or TVL to show.</span></Sub>
+                <Sub><span className="text-slate-400">No DeFiLlama chain or protocol is linked to this asset, so there are no fees or TVL to show.</span></Sub>
               </>
             ) : proto ? (
               <>
