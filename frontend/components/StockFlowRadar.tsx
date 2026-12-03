@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { coverageLabel, fmtPct, fmtSide, fmtT, humanize, isNum, sectorLabel, shortDate } from "@/lib/format";
-import { badgeText, buildEdges, CHANNELS, type Edge, type Layout, type NodeId, placeEdges, STOCK_COLORS, TALL, WIDE } from "@/lib/radar";
+import { floorGeometry } from "@/lib/holoFloor";
+import { AXIS_ABOVE, AXIS_BELOW, badgeText, buildEdges, CHANNELS, type Edge, type Layout, lerpLayout, type NodeId, placeEdges, STOCK_COLORS, TALL, WIDE } from "@/lib/radar";
 import type { BalanceSheets, Flows, Gauges, Overview, SectorSheet } from "@/lib/types";
 import { useMedia } from "@/lib/useMedia";
 
@@ -176,6 +177,81 @@ function NodeCard({ id, L, v, selected, dim, onSelect }: {
 }
 
 type Sel = { type: "node"; id: NodeId } | { type: "edge"; edge: Edge } | null;
+type Mode = "hub" | "portrait" | "axis";
+type TsyPos = "above" | "below";
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/**
+ * Animates node stations between two preset layouts on the same canvas. Cards never follow the
+ * pointer: positions come only from presets, so pan / pinch gestures cannot move them. Returns the
+ * layout to draw this frame and whether a transition is running (badges are re-placed at the end).
+ */
+function useAnimatedLayout(target: Layout): [Layout, boolean] {
+  const [shown, setShown] = useState<Layout>(target);
+  const [moving, setMoving] = useState(false);
+  const current = useRef<Layout>(target);
+  useEffect(() => {
+    const from = current.current;
+    if (from === target) return;
+    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || from.w !== target.w || from.h !== target.h || from.name !== target.name) {
+      current.current = target;
+      setShown(target);
+      setMoving(false);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    setMoving(true);
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 650);
+      const L = k >= 1 ? target : lerpLayout(from, target, ease(k));
+      current.current = L;
+      setShown(L);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else setMoving(false);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return [shown, moving];
+}
+
+/** Decorative tilted US map under the network: same SVG world space, never receives pointer events. */
+function HoloFloor({ w, h, compact }: { w: number; h: number; compact: boolean }) {
+  const g = useMemo(() => floorGeometry(w, h, compact ? { span: 1.04, tilt: 50, centerY: 0.5, layers: 3, layerGap: 4 } : {}), [w, h, compact]);
+  return (
+    <g aria-hidden pointerEvents="none" data-holo-floor="" style={{ pointerEvents: "none" }}>
+      <defs>
+        <clipPath id="holoClip">
+          <path d={g.outline} />
+        </clipPath>
+        <linearGradient id="holoEdge" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#22D3EE" />
+          <stop offset="0.55" stopColor="#2DD4BF" />
+          <stop offset="1" stopColor="#10B981" />
+        </linearGradient>
+        <filter id="holoGlow" x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur stdDeviation="4" />
+        </filter>
+      </defs>
+      {g.depth
+        .slice()
+        .reverse()
+        .map((d, i, arr) => (
+          <path key={i} d={d} fill="#070d17" fillOpacity="0.7" stroke="#10B981" strokeWidth="1" strokeOpacity={0.05 + (0.12 * (i + 1)) / arr.length} />
+        ))}
+      <path d={g.outline} fill="#070d17" fillOpacity="0.94" />
+      <g clipPath="url(#holoClip)">
+        <path d={g.grid} fill="none" stroke="#22D3EE" strokeOpacity="0.075" strokeWidth="0.8" />
+      </g>
+      <path d={g.borders} fill="none" stroke="#22D3EE" strokeOpacity="0.16" strokeWidth="0.7" strokeLinejoin="round" />
+      <path d={g.outline} fill="none" stroke="url(#holoEdge)" strokeWidth="6" strokeOpacity="0.32" filter="url(#holoGlow)" />
+      <path d={g.outline} fill="none" stroke="url(#holoEdge)" strokeWidth="1.3" strokeOpacity="0.85" strokeLinejoin="round" />
+    </g>
+  );
+}
 
 export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overview, gauges, aligned = null }: {
   flows: Flows | null;
@@ -187,26 +263,39 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
   aligned?: SnapshotAligned | null;
 }) {
   const wide = useMedia("(min-width: 768px)", true);
-  // Phones choose between the desktop hub-and-spoke (pannable/zoomable) and the portrait layout.
-  const [mode, setMode] = useState<"hub" | "portrait">("hub");
+  // Preset layouts only (cards are never draggable): Hub & Spoke, Stacked (phones) and Treasury Axis
+  // (US Treasury directly above or below Commercial Banks). Wide layouts pan/zoom on phones.
+  const [mode, setMode] = useState<Mode>("hub");
+  const [tsyPos, setTsyPos] = useState<TsyPos>("above");
   useEffect(() => {
     try {
       const saved = localStorage.getItem("radar-layout");
-      if (saved === "hub" || saved === "portrait") setMode(saved);
+      if (saved === "hub" || saved === "portrait" || saved === "axis") setMode(saved);
+      const pos = localStorage.getItem("radar-treasury");
+      if (pos === "above" || pos === "below") setTsyPos(pos);
     } catch {
       /* storage unavailable: keep default */
     }
   }, []);
-  const chooseMode = (m: "hub" | "portrait") => {
-    setMode(m);
+  const remember = (k: string, v: string) => {
     try {
-      localStorage.setItem("radar-layout", m);
+      localStorage.setItem(k, v);
     } catch {
       /* ignore */
     }
   };
-  const hubOnPhone = !wide && mode === "hub";
-  const L = wide || mode === "hub" ? WIDE : TALL;
+  const chooseMode = (m: Mode) => {
+    setMode(m);
+    remember("radar-layout", m);
+  };
+  const chooseTsy = (p: TsyPos) => {
+    setTsyPos(p);
+    remember("radar-treasury", p);
+  };
+  const effMode: Mode = wide && mode === "portrait" ? "hub" : mode; // Stacked is a phone layout
+  const hubOnPhone = !wide && effMode !== "portrait";
+  const target = effMode === "axis" ? (tsyPos === "above" ? AXIS_ABOVE : AXIS_BELOW) : effMode === "portrait" ? TALL : WIDE;
+  const [L, moving] = useAnimatedLayout(target);
   const ZOOMS = [820, 1000, 1240];
   const [zoom, setZoom] = useState(0);
   const zoomW = ZOOMS[zoom];
@@ -254,24 +343,40 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!wide && (
-            <div role="radiogroup" aria-label="Radar layout" className="flex overflow-hidden rounded-full border border-line bg-panel/80 p-0.5">
+          <div role="radiogroup" aria-label="Radar layout" className="flex overflow-hidden rounded-full border border-line bg-panel/80 p-0.5">
               {(
                 [
                   ["hub", "Hub & Spoke"],
-                  ["portrait", "Stacked"],
-                ] as ["hub" | "portrait", string][]
+                  ...(wide ? [] : [["portrait", "Stacked"]]),
+                  ["axis", "Treasury Axis"],
+                ] as [Mode, string][]
               ).map(([k, label]) => (
                 <button
                   key={k}
                   type="button"
                   role="radio"
-                  aria-checked={mode === k}
+                  aria-checked={effMode === k}
                   onClick={() => chooseMode(k)}
                   className={`rounded-full px-3 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
-                    mode === k ? "bg-cyan-400 text-ink" : "text-slate-400 hover:text-slate-100"
+                    effMode === k ? "bg-cyan-400 text-ink" : "text-slate-400 hover:text-slate-100"
                   }`}
                 >
+                  {label}
+                </button>
+              ))}
+          </div>
+          {effMode === "axis" && (
+            <div role="radiogroup" aria-label="US Treasury position" className="flex overflow-hidden rounded-full border border-line bg-panel/80 p-0.5">
+              {(
+                [
+                  ["above", "▲ Treasury above"],
+                  ["below", "▼ below"],
+                ] as [TsyPos, string][]
+              ).map(([k, label]) => (
+                <button key={k} type="button" role="radio" aria-checked={tsyPos === k} onClick={() => chooseTsy(k)} disabled={moving}
+                  className={`rounded-full px-3 py-1 font-mono text-[10.5px] tracking-wide transition-colors ${
+                    tsyPos === k ? "bg-rose-400 text-ink" : "text-slate-400 hover:text-slate-100"
+                  }`}>
                   {label}
                 </button>
               ))}
@@ -315,6 +420,8 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
                 </marker>
               ))}
             </defs>
+            {/* holographic US floor stage (decorative, pointer-events none, same world space) */}
+            <HoloFloor w={L.w} h={L.h} compact={L.name === "tall"} />
             {/* range rings + slow sweep around the banking core */}
             <g aria-hidden opacity="0.6">
               {[0.18, 0.32, 0.46].map((r) => (
@@ -346,7 +453,7 @@ export function StockFlowRadar({ flows, flowsError, sheets, sheetsError, overvie
             ))}
             {/* value badges last, so they sit above pipes */}
             {placed.map(({ edge, badge }) => (
-              <g key={`b-${edge.key}`} opacity={sel && !related(edge) ? 0.15 : 1} className="cursor-pointer" onClick={() => setSel({ type: "edge", edge })}
+              <g key={`b-${edge.key}`} opacity={moving ? 0 : sel && !related(edge) ? 0.15 : 1} className="cursor-pointer transition-opacity duration-300" onClick={() => setSel({ type: "edge", edge })}
                 data-badge={edge.key}>
                 <rect x={badge.x - badge.w / 2} y={badge.y - badge.h / 2} width={badge.w} height={badge.h} rx={badge.h / 2}
                   fill="#090E1A" fillOpacity="0.95" stroke={edge.color} strokeWidth="1" strokeOpacity="0.75" strokeDasharray={edge.kind === "stock" ? "3 2" : undefined} />
