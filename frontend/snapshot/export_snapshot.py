@@ -78,6 +78,15 @@ for _e in _pc["errors"] + _f4["errors"]:
     print(f"WARNING: company pre-cache {_e['step']}: {_e['error']}", file=sys.stderr)
 print(f"company pre-cache: facts {_pc['written']}, form4 {_f4['written']}")
 
+# 10Y $10K archetypes (BLOCK 04): 10-year monthly total-return (split- and dividend-adjusted) series from Yahoo, saved as data/compounding_<T>.json so the
+# view loads instantly with no rate limits; any other ticker is fetched live by the browser. Fail-soft per ticker.
+from us_macro_monitor.ingestion import compounding as _cmp
+
+_cp = _cmp.precache(out)
+for _e in _cp["errors"]:
+    print(f"WARNING: compounding pre-cache {_e['step']}: {_e['error']}", file=sys.stderr)
+print(f"compounding pre-cache: {_cp['written']}")
+
 # Crypto starter-watchlist snapshots (BLOCK CRYPTO-03): the browser falls back to these (tagged CACHED SNAPSHOT) when live
 # CoinGecko is rate limited. Fail-soft: any failure just means fewer snapshot files; it never fails the build.
 from us_macro_monitor.ingestion import crypto_watchlist

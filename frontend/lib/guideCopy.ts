@@ -1,7 +1,7 @@
 // Plain-English copy for the "How to read this radar" drawer and the ⓘ tooltips.
 // Describes what each element measures and how to read its baseline. Never a recommendation,
 // forecast or price target. Wording mirrors what the cards actually compute.
-export type GuideView = "macro" | "company" | "crypto";
+export type GuideView = "macro" | "company" | "crypto" | "compounding";
 export type Block = { p: string } | { ul: [term: string, text: string][] };
 export interface GuideSection {
   id: string;
@@ -203,8 +203,56 @@ const CRYPTO: GuideSection[] = [
   },
 ];
 
+const COMPOUNDING: GuideSection[] = [
+  {
+    id: "big-picture",
+    title: "1 · The big picture",
+    blocks: [
+      { p: "This view asks a backward-looking question: if you had put $10,000 into each stock ten years ago and reinvested every dividend, what would it be worth today, and how much of that is real purchasing power after inflation? Everything is measured from the past; nothing is projected." },
+      { p: "Prices are split- and dividend-adjusted month-end closes from Yahoo Finance (unofficial and delayed). Inflation is the US CPI and money supply is M2, both from the Federal Reserve's FRED database. " + NO_ADVICE },
+    ],
+  },
+  {
+    id: "pipes",
+    title: "2 · Reading the chart",
+    blocks: [
+      {
+        ul: [
+          ["Wealth lines", "Each line starts at $10,000 and shows what that money became. Nominal dollars are the raw amounts; Real dollars divide by cumulative CPI, so they are in the purchasing power of ten years ago."],
+          ["Inflation hurdle", "The dashed amber line is how many dollars today are needed just to match $10,000 of purchasing power ten years ago. A line above it beat inflation."],
+          ["M2 line", "Optional: US M2 money supply scaled to $10,000, so you can see which assets outpaced the growth of the money supply."],
+          ["Log scale", "A log axis gives equal vertical distance to equal percentage moves, which makes slow and fast compounders comparable."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "gauges",
+    title: "3 · The scorecards",
+    blocks: [
+      {
+        ul: [
+          ["CAGR", "The steady yearly growth rate that would turn $10,000 into the ending value. Real CAGR is the same after removing inflation."],
+          ["Spread vs inflation / S&P 500", "Nominal CAGR minus CPI inflation, and minus the SPY (S&P 500) CAGR over the same window, in percentage points per year."],
+          ["Beat inflation by $/yr", "Average real dollars gained per year, in the purchasing power of the starting date."],
+          ["Max drawdown", "The largest fall from a month-end peak to a later month-end low in the window. It uses monthly data, so intra-month swings are not captured."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "checks",
+    title: "4 · Short histories and data limits",
+    blocks: [
+      { p: "A stock with under ten years of history (for example a recent IPO) starts at its first month, and the inflation hurdle is rescaled to that same start. Its card says Aligned from YYYY-MM, so its numbers are not comparable one-for-one with a full ten-year line." },
+      { p: "The last complete month is used so a half-finished month never counts. Starter tickers load from a build-time snapshot; any other symbol is fetched live and shows Awaiting Data if Yahoo does not answer." },
+    ],
+  },
+];
+
 export const GUIDE: Record<GuideView, { title: string; subtitle: string; sections: GuideSection[] }> = {
   macro: { title: "How to read the Macro Weather Radar", subtitle: "US sector money flows, gauges and integrity checks", sections: MACRO },
+  compounding: { title: "How to read the 10Y $10K view", subtitle: "Trailing 10-year total return vs inflation and M2 (history only)", sections: COMPOUNDING },
   crypto: { title: "How to read the Crypto Liquidity view", subtitle: "Stablecoins, on-chain fees and sentiment (unofficial data)", sections: CRYPTO },
   company: { title: "How to read the Company Micro-Radar", subtitle: "SEC filings: cash flows, engine gauges and valuation", sections: COMPANY },
 };
@@ -245,6 +293,12 @@ export const TIPS: Record<string, string> = {
     "Shows the 10-year Treasury yield and the US high-yield credit spread (FRED), the extra yield markets demand from riskier companies. A low spread means refinancing costs less; a high one means credit markets are stressed.",
   adr_ratio:
     "Shows how many ordinary shares one US-listed ADR represents, found by comparing price × SEC share count with the quoted market cap. The share count is divided by that bundle so market cap and enterprise value describe the whole company once.",
+  comp_hurdle:
+    "Shows the dollars needed today to match $10,000 of purchasing power from the start of the window, using the CPI. A stock ending above this amount kept up with inflation; below it lost purchasing power.",
+  comp_real_cagr:
+    "Shows the yearly growth rate after removing inflation, from total-return prices deflated by the CPI. A positive figure means purchasing power grew; a negative one means it shrank.",
+  comp_drawdown:
+    "Measures the largest fall from a month-end peak to a later month-end low over the window. Deeper readings mean a rougher path to the same ending value; monthly data can understate intra-month swings.",
   // company engine gauges (keyed by gauge id)
   liquidity:
     "Measures whether short-term assets cover bills due within a year (the current ratio). Above about 1× they do; a marker near the company's own low end is tighter than it has usually been.",

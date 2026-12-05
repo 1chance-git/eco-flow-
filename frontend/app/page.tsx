@@ -13,7 +13,8 @@ import { TelemetryHeader } from "@/components/TelemetryHeader";
 import { TimeSeriesExplorer } from "@/components/TimeSeriesExplorer";
 import { CryptoRadar } from "@/components/crypto/CryptoRadar";
 import { CompanyRadar } from "@/components/company/CompanyRadar";
-import { CompanyHeader, CryptoHeader, useView, ViewNav } from "@/components/ViewNav";
+import { CompanyHeader, CompoundingHeader, CryptoHeader, useView, ViewNav } from "@/components/ViewNav";
+import { CompoundingView } from "@/components/compounding/CompoundingView";
 import { useApi } from "@/lib/api";
 import { TABLE_PATH, valueAtQuarterEnd } from "@/lib/macroTable";
 import type { BalanceSheets, Flows, Gauges, Overview, Reconciliation, SnapshotKey, Timeseries } from "@/lib/types";
@@ -28,6 +29,16 @@ const TABS: { id: Tab; label: string }[] = [
 export default function RadarPage() {
   const [view, setView] = useView();
   const nav = <ViewNav view={view} onView={setView} />;
+  if (view.kind === "compounding") {
+    return (
+      <>
+        <CompoundingHeader nav={nav} />
+        <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
+          <CompoundingView tickers={view.tickers} onTickers={(t) => setView({ kind: "compounding", tickers: t })} />
+        </main>
+      </>
+    );
+  }
   if (view.kind === "crypto") {
     return (
       <>
