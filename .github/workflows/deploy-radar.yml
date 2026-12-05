@@ -48,6 +48,7 @@ jobs:
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}   # optional: declares your contact for the build-time SEC pre-cache (default: CompanyMicroRadar/1.0)
         run: bash scripts/cloudflare_pages_build.sh
 
       - name: Show data sources for this build

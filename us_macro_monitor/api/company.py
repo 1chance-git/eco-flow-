@@ -29,14 +29,19 @@ from fastapi.responses import Response
 
 router = APIRouter(prefix="/api/v1/company", tags=["company"])
 
-GENERIC_UA = "MacroWeatherRadar/1.0 (read-only research client; SEC_USER_AGENT not set)"
+GENERIC_UA = "CompanyMicroRadar/1.0 (research@local.app)"   # descriptive default; SEC_USER_AGENT overrides it with a real contact
 SEC_URLS = {
     "tickers": "https://www.sec.gov/files/company_tickers.json",
     "facts": "https://data.sec.gov/api/xbrl/companyfacts/{cik}.json",
+    "submissions": "https://data.sec.gov/submissions/{cik}.json",
+    "form4": "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{doc}",
 }
 CIK_RE = re.compile(r"^CIK\d{10}$")
+NUM_CIK_RE = re.compile(r"^\d{1,10}$")
+ACC_RE = re.compile(r"^\d{18}$")
+XML_DOC_RE = re.compile(r"^[A-Za-z0-9._-]+\.xml$")
 TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,9}$")
-TTL_SECONDS = {"tickers": 24 * 3600, "facts": 3600, "market": 300}
+TTL_SECONDS = {"tickers": 24 * 3600, "facts": 3600, "market": 300, "submissions": 3600, "form4": 24 * 3600}
 _MAX_ENTRIES = 48
 
 _cache: dict[tuple, tuple[float, Any]] = {}
@@ -63,24 +68,25 @@ def _cache_put(key: tuple, ttl: int, value: Any) -> None:
         _cache[key] = (time.time() + ttl, value)
 
 
-def _sec_get(kind: str, url: str) -> Response:
+def _sec_get(kind: str, url: str, xml: bool = False) -> Response:
     key = ("sec", url)
     cached = _cache_get(key)
     ua, declared = sec_user_agent()
     headers = {"x-sec-user-agent": "declared" if declared else "generic", "cache-control": "public, max-age=600"}
     if cached is not None:
-        return Response(cached, media_type="application/json", headers=headers)
+        return Response(cached, media_type="application/xml" if xml else "application/json", headers=headers)
     try:
-        r = requests.get(url, headers={"User-Agent": ua, "Accept-Encoding": "gzip, deflate"}, timeout=30)
+        r = requests.get(url, headers={"User-Agent": ua, "Accept-Encoding": "gzip, deflate", "Accept": "application/xml, text/xml, */*" if xml else "application/json"}, timeout=30)
     except requests.RequestException as e:
         raise HTTPException(502, f"SEC EDGAR unreachable: {type(e).__name__}") from e
     if r.status_code == 404:
-        raise HTTPException(404, "SEC EDGAR has no XBRL company facts for this CIK")
-    if r.status_code != 200 or not r.headers.get("content-type", "").startswith("application/json"):
+        raise HTTPException(404, "SEC EDGAR has no such filing document" if xml else "SEC EDGAR has no XBRL company facts for this CIK")
+    ctype = r.headers.get("content-type", "")
+    if r.status_code != 200 or not ("xml" in ctype if xml else ctype.startswith("application/json")):
         hint = "" if declared else " (set SEC_USER_AGENT to a contact name and email; SEC may refuse undeclared clients)"
         raise HTTPException(502, f"SEC EDGAR returned HTTP {r.status_code}{hint}")
     _cache_put(key, TTL_SECONDS[kind], r.content)
-    return Response(r.content, media_type="application/json", headers=headers)
+    return Response(r.content, media_type="application/xml" if xml else "application/json", headers=headers)
 
 
 @router.get("/sec/tickers")
@@ -93,6 +99,21 @@ def sec_facts(cik: str = Path(..., description="CIK with prefix, zero-padded: CI
     if not CIK_RE.match(cik):
         raise HTTPException(422, "cik must look like CIK0000320193")
     return _sec_get("facts", SEC_URLS["facts"].format(cik=cik))
+
+
+@router.get("/sec/submissions/{cik}")
+def sec_submissions(cik: str = Path(..., description="CIK with prefix, zero-padded: CIK0000320193")) -> Response:
+    if not CIK_RE.match(cik):
+        raise HTTPException(422, "cik must look like CIK0000320193")
+    return _sec_get("submissions", SEC_URLS["submissions"].format(cik=cik))
+
+
+@router.get("/sec/form4/{cik}/{acc}/{doc}")
+def sec_form4(cik: str, acc: str, doc: str) -> Response:
+    """A Form 4 ownership-document XML (numeric CIK, 18-digit accession folder, plain *.xml name only)."""
+    if not (NUM_CIK_RE.match(cik) and ACC_RE.match(acc) and XML_DOC_RE.match(doc)):
+        raise HTTPException(422, "expected /form4/<cik>/<18-digit accession>/<file>.xml")
+    return _sec_get("form4", SEC_URLS["form4"].format(cik=cik, acc=acc, doc=doc), xml=True)
 
 
 def _finite(x: Any) -> float | None:
@@ -114,6 +135,8 @@ def fetch_market(ticker: str) -> dict:
         hist = t.history(period="5d", auto_adjust=False)
     except Exception as e:  # yfinance raises many types when Yahoo changes or rate-limits
         raise HTTPException(502, f"Yahoo Finance request failed: {type(e).__name__}") from e
+    if hist is not None and len(hist):
+        hist = hist.dropna(subset=["Close"])   # the current session's row can arrive with an empty Close: use the last real close and its own date
     if hist is None or len(hist) == 0:
         raise HTTPException(404, f"Yahoo Finance returned no prices for {ticker}")
     last = hist.iloc[-1]

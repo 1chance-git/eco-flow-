@@ -71,6 +71,14 @@ FRED_CATALOG: dict[str, FredSeriesSpec] = {s.series_id: s for s in [
     FredSeriesSpec("UNRATE", "Unemployment rate", "monthly", "percent", SeriesKind.RATE, "SA", required=False),
     FredSeriesSpec("INDPRO", "Industrial production", "monthly", "index", SeriesKind.PRICE, "SA", required=False),
     FredSeriesSpec("PPIACO", "PPI all commodities", "monthly", "index", SeriesKind.PRICE, "NSA", required=False),
+    # company micro-radar (BLOCK MICRO-04): corporate credit context and the FX rates that convert foreign private issuers' statements
+    FredSeriesSpec("BAMLH0A0HYM2", "ICE BofA US High Yield Index Option-Adjusted Spread", "daily", "percent", SeriesKind.RATE, "NA",
+                   required=False, note="FRED carries only ~3 years of this ICE series"),
+    *[FredSeriesSpec(sid, desc, "daily", "fx_rate", SeriesKind.RATE, "NA", required=False,
+                     note="Daily noon-buying rate in New York; USD per EUR/GBP, or currency units per USD (see FRED units)")
+      for sid, desc in (("DEXUSEU", "USD per euro"), ("DEXUSUK", "USD per pound sterling"), ("DEXTAUS", "New Taiwan dollars per USD"),
+                        ("DEXJPUS", "Japanese yen per USD"), ("DEXKOUS", "South Korean won per USD"),
+                        ("DEXSZUS", "Swiss francs per USD"), ("DEXCAUS", "Canadian dollars per USD"))],
 ]}
 
 

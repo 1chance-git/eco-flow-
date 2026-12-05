@@ -46,8 +46,8 @@ function Row({ m, value, sign }: { m: VMetric; value?: string; sign?: string }) 
     <div className="flex items-baseline justify-between gap-2 border-t border-line py-1 text-[11px]" title={tip(m)}>
       <span className="min-w-0 truncate text-slate-400">{sign && <span className="mr-1 text-slate-500">{sign}</span>}{m.label}</span>
       <span className="flex shrink-0 items-center gap-1.5 font-mono tabular-nums text-slate-100">
-        {value ?? (m.value === null ? <span className="text-slate-500">Awaiting Data</span> : fmtUsd(m.value))}
-        <BasisTag b={m.basis} />
+        {value ?? (m.value === null ? <span className="text-slate-500">{m.note?.startsWith("Not Disclosed") ? m.note : "Awaiting Data"}</span> : fmtUsd(m.value))}
+        {m.value === null && m.note?.startsWith("Not Disclosed") ? <span className="rounded-full border border-slate-500 px-1.5 text-[8.5px] text-slate-300">NOT DISCLOSED</span> : <BasisTag b={m.basis} />}
       </span>
     </div>
   );
@@ -155,7 +155,7 @@ function Hero({ m, sub }: { m: VMetric; sub?: React.ReactNode }) {
   );
 }
 
-export function ValuationStrip({ report, marketOn, dgs10 }: { report: ValuationReport; marketOn: boolean; dgs10: { value: number | null; date: string | null } }) {
+export function ValuationStrip({ report, marketOn, dgs10, insider }: { report: ValuationReport; marketOn: boolean; dgs10: { value: number | null; date: string | null }; insider?: React.ReactNode }) {
   const c = report.current;
   if (!c) return null;
   const rf = report.riskFree ?? dgs10.value;
@@ -249,6 +249,7 @@ export function ValuationStrip({ report, marketOn, dgs10 }: { report: ValuationR
           </div>
         </Card>
       </div>
+      {insider}
       <p className="px-1 font-mono text-[9.5px] leading-snug text-slate-500" data-benchmark-note="">{BENCHMARK_NOTE}</p>
     </section>
   );

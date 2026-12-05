@@ -141,3 +141,28 @@ def test_thin_closes_keeps_quarter_ends_and_latest():
         near = [d for d in dates if d <= qe and (dt.date.fromisoformat(qe) - dt.date.fromisoformat(d)).days <= 6]
         assert near, qe
     assert company.thin_closes_for_quarters([]) == []
+
+
+def test_market_uses_the_last_real_close_when_the_current_session_row_is_empty(monkeypatch):
+    """Yahoo can return today's row with an empty Close (session not closed yet). The quote must use the last real close and its own date,
+    not publish price=None (which left every valuation card Awaiting Data)."""
+    pd = pytest.importorskip("pandas")
+
+    class Partial:
+        def __init__(self, t):
+            self.fast_info = {"currency": "USD", "marketCap": 1.5e12, "shares": 1e10}
+
+        def history(self, period, auto_adjust):
+            return pd.DataFrame({"Close": [149.0, 150.0, float("nan")]}, index=pd.to_datetime(["2026-12-01", "2026-12-02", "2026-12-03"]))
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=Partial))
+    body = client.get("/api/v1/company/market/msft").json()
+    assert body["price"] == 150.0 and body["price_date"] == "2026-12-02"
+    company._cache.clear()
+
+    class AllEmpty(Partial):
+        def history(self, period, auto_adjust):
+            return pd.DataFrame({"Close": [float("nan")]}, index=pd.to_datetime(["2026-12-03"]))
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=AllEmpty))
+    assert client.get("/api/v1/company/market/zzzz").status_code == 404

@@ -18,7 +18,7 @@ DOLLAR_UNITS: dict[str, tuple[float, str]] = {
     "trillions_usd": (1.0, "identity"),
 }
 
-NON_DOLLAR_UNITS = {"percent", "index", "ratio", "basis_points", "usd_price"}  # usd_price = USD per unit (coin), never trillions
+NON_DOLLAR_UNITS = {"percent", "index", "ratio", "basis_points", "usd_price", "fx_rate"}  # usd_price = USD per unit (coin), never trillions
 
 
 class UnitError(ValueError):
@@ -47,6 +47,8 @@ def unit_from_fred_label(label: Optional[str]) -> str:
     'Billions of US Dollars', 'Percent', 'Index 2017=100', 'Ratio') to a canonical
     native unit. Unrecognised labels raise -- they are never guessed."""
     t = " ".join((label or "").lower().replace(".", "").split())
+    if " to one " in t:   # FRED exchange rates: "U.S. Dollars to One Euro", "Taiwan Dollars to One U.S. Dollar" -> a price, not dollars
+        return "fx_rate"
     if "dollar" in t:
         for word, unit in (("trillions", "trillions_usd"), ("billions", "billions_usd"),
                            ("millions", "millions_usd"), ("thousands", "thousands_usd")):

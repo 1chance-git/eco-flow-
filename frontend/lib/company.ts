@@ -54,58 +54,70 @@ export function searchTickers(all: TickerEntry[], q: string, limit = 8): TickerE
 }
 
 // ---- concepts ----------------------------------------------------------------------------------------
+// Tag lists live in xbrlTags.json (shared with the Python build-time pre-cache, which uses the same list to trim
+// company facts), per concept: ordered us-gaap tags, ordered ifrs-full tags, and ifrs-sum groups (IFRS lines that
+// are ADDED when a filer reports debt as bonds + bank loans instead of one Borrowings line).
+import { fxPair, type FxPair, type FxTable, FX_MAX_GAP_DAYS, rateOn } from "./fx";
+import T from "./xbrlTags.json";
+
 type Kind = "flow" | "instant";
 interface ConceptDef {
   label: string;
   kind: Kind;
   tags: string[];
+  ifrs: string[];
+  ifrsSum: string[];
 }
+export type Taxonomy = "us-gaap" | "ifrs-full";
+/** IFRS tags that are broader than the concept (e.g. all current financial assets): used only as a last resort and flagged. */
+const BROAD_IFRS = new Set<string>(T._broad_ifrs_tags);
 const C = <T extends Record<string, ConceptDef>>(x: T) => x;
 export const CONCEPTS = C({
-  revenue: { label: "Revenue", kind: "flow", tags: ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "RevenuesNetOfInterestExpense", "SalesRevenueGoodsNet"] },
-  operatingIncome: { label: "Operating income", kind: "flow", tags: ["OperatingIncomeLoss"] },
-  costsAndExpenses: { label: "Costs and expenses (reported total)", kind: "flow", tags: ["CostsAndExpenses"] },
-  netIncome: { label: "Net income", kind: "flow", tags: ["NetIncomeLoss", "ProfitLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"] },
-  interestPaid: { label: "Interest paid (cash)", kind: "flow", tags: ["InterestPaidNet", "InterestPaid"] },
-  interestExpense: { label: "Interest expense", kind: "flow", tags: ["InterestExpense", "InterestExpenseNonoperating", "InterestAndDebtExpense", "InterestExpenseDebt"] },
-  taxesPaid: { label: "Income taxes paid (cash)", kind: "flow", tags: ["IncomeTaxesPaidNet", "IncomeTaxesPaid"] },
-  taxExpense: { label: "Income tax expense", kind: "flow", tags: ["IncomeTaxExpenseBenefit"] },
-  cfo: { label: "Cash from operations", kind: "flow", tags: ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"] },
-  cfi: { label: "Cash from investing", kind: "flow", tags: ["NetCashProvidedByUsedInInvestingActivities", "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"] },
-  cff: { label: "Cash from financing", kind: "flow", tags: ["NetCashProvidedByUsedInFinancingActivities", "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations"] },
-  fxEffect: { label: "FX effect on cash", kind: "flow", tags: ["EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations", "EffectOfExchangeRateOnCashAndCashEquivalents"] },
-  cashChange: { label: "Net change in cash", kind: "flow", tags: ["CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect", "CashAndCashEquivalentsPeriodIncreaseDecrease", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect"] },
-  capex: { label: "Capital expenditures", kind: "flow", tags: ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsForCapitalImprovements"] },
-  acquisitions: { label: "Acquisitions (net of cash acquired)", kind: "flow", tags: ["PaymentsToAcquireBusinessesNetOfCashAcquired"] },
-  dividends: { label: "Dividends paid", kind: "flow", tags: ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock"] },
-  buybacks: { label: "Share repurchases", kind: "flow", tags: ["PaymentsForRepurchaseOfCommonStock"] },
-  shareIssuance: { label: "Share issuance proceeds", kind: "flow", tags: ["ProceedsFromIssuanceOfCommonStock"] },
-  da: { label: "Depreciation & amortization", kind: "flow", tags: ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet", "Depreciation"] },
-  assets: { label: "Total assets", kind: "instant", tags: ["Assets"] },
-  liabilities: { label: "Total liabilities", kind: "instant", tags: ["Liabilities"] },
-  equity: { label: "Total equity", kind: "instant", tags: ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "StockholdersEquity"] },
-  liabilitiesAndEquity: { label: "Liabilities and equity (reported total)", kind: "instant", tags: ["LiabilitiesAndStockholdersEquity"] },
-  assetsCurrent: { label: "Current assets", kind: "instant", tags: ["AssetsCurrent"] },
-  liabilitiesCurrent: { label: "Current liabilities", kind: "instant", tags: ["LiabilitiesCurrent"] },
-  cash: { label: "Cash & equivalents", kind: "instant", tags: ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"] },
-  longTermDebt: { label: "Long-term debt (incl. current portion)", kind: "instant", tags: ["LongTermDebt"] },
-  longTermDebtNoncurrent: { label: "Long-term debt, non-current", kind: "instant", tags: ["LongTermDebtNoncurrent"] },
-  longTermDebtCurrent: { label: "Long-term debt, current portion", kind: "instant", tags: ["LongTermDebtCurrent"] },
-  shortTermDebt: { label: "Commercial paper / short-term borrowings", kind: "instant", tags: ["ShortTermBorrowings", "CommercialPaper"] },
+  revenue: { label: "Revenue", kind: "flow", tags: T.revenue["us-gaap"], ifrs: T.revenue["ifrs-full"], ifrsSum: T.revenue["ifrs-sum"] },
+  operatingIncome: { label: "Operating income", kind: "flow", tags: T.operatingIncome["us-gaap"], ifrs: T.operatingIncome["ifrs-full"], ifrsSum: T.operatingIncome["ifrs-sum"] },
+  costsAndExpenses: { label: "Costs and expenses (reported total)", kind: "flow", tags: T.costsAndExpenses["us-gaap"], ifrs: T.costsAndExpenses["ifrs-full"], ifrsSum: T.costsAndExpenses["ifrs-sum"] },
+  netIncome: { label: "Net income", kind: "flow", tags: T.netIncome["us-gaap"], ifrs: T.netIncome["ifrs-full"], ifrsSum: T.netIncome["ifrs-sum"] },
+  interestPaid: { label: "Interest paid (cash)", kind: "flow", tags: T.interestPaid["us-gaap"], ifrs: T.interestPaid["ifrs-full"], ifrsSum: T.interestPaid["ifrs-sum"] },
+  interestExpense: { label: "Interest expense", kind: "flow", tags: T.interestExpense["us-gaap"], ifrs: T.interestExpense["ifrs-full"], ifrsSum: T.interestExpense["ifrs-sum"] },
+  taxesPaid: { label: "Income taxes paid (cash)", kind: "flow", tags: T.taxesPaid["us-gaap"], ifrs: T.taxesPaid["ifrs-full"], ifrsSum: T.taxesPaid["ifrs-sum"] },
+  taxExpense: { label: "Income tax expense", kind: "flow", tags: T.taxExpense["us-gaap"], ifrs: T.taxExpense["ifrs-full"], ifrsSum: T.taxExpense["ifrs-sum"] },
+  cfo: { label: "Cash from operations", kind: "flow", tags: T.cfo["us-gaap"], ifrs: T.cfo["ifrs-full"], ifrsSum: T.cfo["ifrs-sum"] },
+  cfi: { label: "Cash from investing", kind: "flow", tags: T.cfi["us-gaap"], ifrs: T.cfi["ifrs-full"], ifrsSum: T.cfi["ifrs-sum"] },
+  cff: { label: "Cash from financing", kind: "flow", tags: T.cff["us-gaap"], ifrs: T.cff["ifrs-full"], ifrsSum: T.cff["ifrs-sum"] },
+  fxEffect: { label: "FX effect on cash", kind: "flow", tags: T.fxEffect["us-gaap"], ifrs: T.fxEffect["ifrs-full"], ifrsSum: T.fxEffect["ifrs-sum"] },
+  cashChange: { label: "Net change in cash", kind: "flow", tags: T.cashChange["us-gaap"], ifrs: T.cashChange["ifrs-full"], ifrsSum: T.cashChange["ifrs-sum"] },
+  capex: { label: "Capital expenditures", kind: "flow", tags: T.capex["us-gaap"], ifrs: T.capex["ifrs-full"], ifrsSum: T.capex["ifrs-sum"] },
+  acquisitions: { label: "Acquisitions (net of cash acquired)", kind: "flow", tags: T.acquisitions["us-gaap"], ifrs: T.acquisitions["ifrs-full"], ifrsSum: T.acquisitions["ifrs-sum"] },
+  dividends: { label: "Dividends paid", kind: "flow", tags: T.dividends["us-gaap"], ifrs: T.dividends["ifrs-full"], ifrsSum: T.dividends["ifrs-sum"] },
+  buybacks: { label: "Share repurchases", kind: "flow", tags: T.buybacks["us-gaap"], ifrs: T.buybacks["ifrs-full"], ifrsSum: T.buybacks["ifrs-sum"] },
+  shareIssuance: { label: "Share issuance proceeds", kind: "flow", tags: T.shareIssuance["us-gaap"], ifrs: T.shareIssuance["ifrs-full"], ifrsSum: T.shareIssuance["ifrs-sum"] },
+  da: { label: "Depreciation & amortization", kind: "flow", tags: T.da["us-gaap"], ifrs: T.da["ifrs-full"], ifrsSum: T.da["ifrs-sum"] },
+  assets: { label: "Total assets", kind: "instant", tags: T.assets["us-gaap"], ifrs: T.assets["ifrs-full"], ifrsSum: T.assets["ifrs-sum"] },
+  liabilities: { label: "Total liabilities", kind: "instant", tags: T.liabilities["us-gaap"], ifrs: T.liabilities["ifrs-full"], ifrsSum: T.liabilities["ifrs-sum"] },
+  equity: { label: "Total equity", kind: "instant", tags: T.equity["us-gaap"], ifrs: T.equity["ifrs-full"], ifrsSum: T.equity["ifrs-sum"] },
+  liabilitiesAndEquity: { label: "Liabilities and equity (reported total)", kind: "instant", tags: T.liabilitiesAndEquity["us-gaap"], ifrs: T.liabilitiesAndEquity["ifrs-full"], ifrsSum: T.liabilitiesAndEquity["ifrs-sum"] },
+  assetsCurrent: { label: "Current assets", kind: "instant", tags: T.assetsCurrent["us-gaap"], ifrs: T.assetsCurrent["ifrs-full"], ifrsSum: T.assetsCurrent["ifrs-sum"] },
+  liabilitiesCurrent: { label: "Current liabilities", kind: "instant", tags: T.liabilitiesCurrent["us-gaap"], ifrs: T.liabilitiesCurrent["ifrs-full"], ifrsSum: T.liabilitiesCurrent["ifrs-sum"] },
+  cash: { label: "Cash & equivalents", kind: "instant", tags: T.cash["us-gaap"], ifrs: T.cash["ifrs-full"], ifrsSum: T.cash["ifrs-sum"] },
+  longTermDebt: { label: "Long-term debt (incl. current portion)", kind: "instant", tags: T.longTermDebt["us-gaap"], ifrs: T.longTermDebt["ifrs-full"], ifrsSum: T.longTermDebt["ifrs-sum"] },
+  longTermDebtNoncurrent: { label: "Long-term debt, non-current", kind: "instant", tags: T.longTermDebtNoncurrent["us-gaap"], ifrs: T.longTermDebtNoncurrent["ifrs-full"], ifrsSum: T.longTermDebtNoncurrent["ifrs-sum"] },
+  longTermDebtCurrent: { label: "Long-term debt, current portion", kind: "instant", tags: T.longTermDebtCurrent["us-gaap"], ifrs: T.longTermDebtCurrent["ifrs-full"], ifrsSum: T.longTermDebtCurrent["ifrs-sum"] },
+  shortTermDebt: { label: "Commercial paper / short-term borrowings", kind: "instant", tags: T.shortTermDebt["us-gaap"], ifrs: T.shortTermDebt["ifrs-full"], ifrsSum: T.shortTermDebt["ifrs-sum"] },
   // total current debt (short-term borrowings + current portion of long-term debt): used ONLY when the
   // two parts are not tagged separately, so parent and child tags are never both added
-  debtCurrent: { label: "Debt, current (total)", kind: "instant", tags: ["DebtCurrent"] },
+  debtCurrent: { label: "Debt, current (total)", kind: "instant", tags: T.debtCurrent["us-gaap"], ifrs: T.debtCurrent["ifrs-full"], ifrsSum: T.debtCurrent["ifrs-sum"] },
   // valuation inputs (BLOCK MICRO-02)
-  sbc: { label: "Stock-based compensation", kind: "flow", tags: ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"] },
-  pretaxIncome: { label: "Pre-tax income", kind: "flow", tags: ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"] },
-  shortTermInvestments: { label: "Short-term investments", kind: "instant", tags: ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"] },
-  preferredStock: { label: "Preferred stock", kind: "instant", tags: ["PreferredStockValue"] },
-  minorityInterest: { label: "Non-controlling interest", kind: "instant", tags: ["MinorityInterest"] },
+  sbc: { label: "Stock-based compensation", kind: "flow", tags: T.sbc["us-gaap"], ifrs: T.sbc["ifrs-full"], ifrsSum: T.sbc["ifrs-sum"] },
+  pretaxIncome: { label: "Pre-tax income", kind: "flow", tags: T.pretaxIncome["us-gaap"], ifrs: T.pretaxIncome["ifrs-full"], ifrsSum: T.pretaxIncome["ifrs-sum"] },
+  shortTermInvestments: { label: "Short-term investments", kind: "instant", tags: T.shortTermInvestments["us-gaap"], ifrs: T.shortTermInvestments["ifrs-full"], ifrsSum: T.shortTermInvestments["ifrs-sum"] },
+  preferredStock: { label: "Preferred stock", kind: "instant", tags: T.preferredStock["us-gaap"], ifrs: T.preferredStock["ifrs-full"], ifrsSum: T.preferredStock["ifrs-sum"] },
+  minorityInterest: { label: "Non-controlling interest", kind: "instant", tags: T.minorityInterest["us-gaap"], ifrs: T.minorityInterest["ifrs-full"], ifrsSum: T.minorityInterest["ifrs-sum"] },
 });
 export type ConceptId = keyof typeof CONCEPTS;
 
 export interface Value {
   value: number;
+  unit?: string; // native currency of the filed value ("USD" unless a foreign filer reports in EUR, TWD, ...)
   tag: string;
   accn: string;
   form: string;
@@ -114,22 +126,67 @@ export interface Value {
   end: string;
 }
 /** A number that is either reported, derived from reported numbers, or absent. */
+export interface FxRecord {
+  currency: string;
+  rate: number; // USD per 1 unit of `currency`
+  rateDate: string; // FRED observation used (on or before the period end)
+  series: string; // FRED series id
+  native: number; // the value as filed, in `currency`
+}
 export interface Measure {
   value: number | null;
   basis: "reported" | "derived" | "not_reported";
   label: string;
   note?: string;
   sources: Value[];
+  fx?: FxRecord;
 }
 
 const DAY = 86_400_000;
 const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY;
-const isAnnualForm = (f: string) => f === "10-K" || f === "10-K/A" || f === "10-KT" || f === "10-KT/A";
+const isAnnualForm = (f: string) => ["10-K", "10-K/A", "10-KT", "10-KT/A", "20-F", "20-F/A", "40-F", "40-F/A"].includes(f);
+export type AnnualFormType = "10-K" | "20-F" | "40-F";
+const formType = (f: string): AnnualFormType => (f.startsWith("20-F") ? "20-F" : f.startsWith("40-F") ? "40-F" : "10-K");
 
-/** Annual (10-K) values of one tag keyed by period end; the latest filing per period wins. */
-function annualSeries(p: CompanyFactsPayload, tag: string, kind: Kind): Map<string, Value> {
+/** What the filing is written in: taxonomy (us-gaap | ifrs-full), the currency of its annual amounts, and the annual form. */
+export interface Reporting {
+  taxonomy: Taxonomy;
+  currency: string;
+  form: AnnualFormType;
+}
+const isCurrency = (u: string) => /^[A-Z]{3}$/.test(u);
+/** Pick the taxonomy and unit with the most annual facts for the key statement lines (revenue, net income, operating cash flow, assets).
+ *  A filer can tag one statement in several currencies (TSMC adds a USD convenience translation to its TWD figures): the one
+ *  with the longest history wins, ties go to us-gaap then USD. */
+export function detectReporting(p: CompanyFactsPayload): Reporting | null {
+  const best: { r: Reporting; n: number; forms: Map<AnnualFormType, number> }[] = [];
+  for (const taxonomy of ["us-gaap", "ifrs-full"] as Taxonomy[]) {
+    const facts = p.facts[taxonomy];
+    if (!facts) continue;
+    const tally = new Map<string, { n: number; forms: Map<AnnualFormType, number> }>();
+    for (const id of ["revenue", "netIncome", "cfo", "assets"] as const) {
+      const tags = taxonomy === "us-gaap" ? T[id]["us-gaap"] : T[id]["ifrs-full"];
+      for (const tag of tags) for (const [unit, rows] of Object.entries(facts[tag]?.units ?? {})) {
+        if (!isCurrency(unit)) continue;
+        const e = tally.get(unit) ?? { n: 0, forms: new Map() };
+        for (const f of rows) if (isAnnualForm(f.form) && Number.isFinite(f.val)) { e.n++; e.forms.set(formType(f.form), (e.forms.get(formType(f.form)) ?? 0) + 1); }
+        tally.set(unit, e);
+      }
+    }
+    for (const [currency, e] of tally) {
+      if (e.n === 0) continue;
+      const form = [...e.forms.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      best.push({ r: { taxonomy, currency, form }, n: e.n, forms: e.forms });
+    }
+  }
+  best.sort((a, b) => b.n - a.n || (a.r.taxonomy === "us-gaap" ? -1 : 1) - (b.r.taxonomy === "us-gaap" ? -1 : 1) || (a.r.currency === "USD" ? -1 : 1) - (b.r.currency === "USD" ? -1 : 1));
+  return best[0]?.r ?? null;
+}
+
+/** Annual (10-K / 20-F / 40-F) values of one tag keyed by period end, in the filing's reporting unit; the latest filing per period wins. */
+function annualSeries(p: CompanyFactsPayload, tag: string, kind: Kind, taxonomy: Taxonomy = "us-gaap", unit = "USD"): Map<string, Value> {
   const out = new Map<string, Value>();
-  const usd = p.facts["us-gaap"]?.[tag]?.units?.["USD"];
+  const usd = p.facts[taxonomy]?.[tag]?.units?.[unit];
   if (!usd) return out;
   for (const f of usd) {
     if (!isAnnualForm(f.form) || !Number.isFinite(f.val)) continue;
@@ -140,7 +197,7 @@ function annualSeries(p: CompanyFactsPayload, tag: string, kind: Kind): Map<stri
     } else if (f.start) continue;
     const prev = out.get(f.end);
     if (!prev || f.filed > prev.filed || (f.filed === prev.filed && f.accn > prev.accn)) {
-      out.set(f.end, { value: f.val, tag, accn: f.accn, form: f.form, filed: f.filed, start: f.start, end: f.end });
+      out.set(f.end, { value: f.val, unit, tag, accn: f.accn, form: f.form, filed: f.filed, start: f.start, end: f.end });
     }
   }
   return out;
@@ -154,14 +211,37 @@ export interface FiscalYear {
   label: string; // "FY2025" or "Q3 FY2025"
   m: Record<ConceptId, Measure>;
 }
+/** Union of company-facts payloads (first = current registrant, whose name is kept). Duplicate facts are dropped. */
+export function mergeFacts(first: CompanyFactsPayload, ...rest: CompanyFactsPayload[]): CompanyFactsPayload {
+  const out: CompanyFactsPayload = { cik: first.cik, entityName: first.entityName, facts: {} };
+  for (const p of [first, ...rest]) {
+    for (const [tax, tags] of Object.entries(p.facts)) {
+      const dst = (out.facts[tax] ??= {});
+      for (const [tag, node] of Object.entries(tags)) {
+        const d = (dst[tag] ??= { units: {} });
+        for (const [unit, rows] of Object.entries(node.units ?? {})) {
+          const have = (d.units[unit] ??= []);
+          const key = (r: XbrlFact) => `${r.accn}|${r.start ?? ""}|${r.end}|${r.val}|${r.form}`;
+          const seen = new Set(have.map(key));
+          for (const r of rows) if (!seen.has(key(r))) { have.push(r); seen.add(key(r)); }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export interface CompanyModel {
   cik: number;
+  combinedCiks: number[]; // [current, predecessor...] when the filing history spans a successor registrant
   name: string;
   ticker: string;
   years: FiscalYear[]; // fiscal years, oldest -> newest
   quarters: FiscalYear[]; // fiscal quarters, oldest -> newest (may be empty)
   shares: ShareCount[]; // dei cover-page shares outstanding, oldest -> newest
-  unsupported: string | null; // e.g. IFRS-only (20-F) filers
+  unsupported: string | null; // e.g. a currency with no FRED FX series, or no annual statements
+  reporting: Reporting | null; // taxonomy, native currency and annual form type
+  fx: { currency: string; series: string } | null; // set when amounts were converted to USD
 }
 
 const notReported = (label: string, note?: string): Measure => ({ value: null, basis: "not_reported", label, note, sources: [] });
@@ -197,14 +277,36 @@ export function sharesOutstanding(p: CompanyFactsPayload): ShareCount[] {
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 10): CompanyModel {
-  const series = {} as Record<ConceptId, Map<string, Value>[]>;
+const FPI_NOTE = (r: Reporting) => (r.form === "10-K" ? undefined : `Not Disclosed in ${r.form}`);
+
+export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 10, fx: FxTable | null = null, combinedCiks: number[] = []): CompanyModel {
+  const reporting = detectReporting(p);
+  const base = { cik: p.cik, combinedCiks, name: p.entityName, ticker, years: [] as FiscalYear[], quarters: [] as FiscalYear[], shares: sharesOutstanding(p), reporting, fx: null };
+  if (!reporting) {
+    return { ...base, unsupported: p.facts["us-gaap"] || p.facts["ifrs-full"] ? "No annual (10-K, 20-F or 40-F) financial statements found in SEC XBRL for this company." : "No US-GAAP or IFRS financial statements in SEC XBRL for this company." };
+  }
+  const { taxonomy, currency } = reporting;
+  const pair = currency === "USD" ? null : fxPair(currency);
+  if (currency !== "USD" && !pair) {
+    return { ...base, unsupported: `This company reports in ${currency}. The radar converts EUR, GBP, TWD, JPY, KRW, CHF and CAD to USD with FRED exchange rates; no series is configured for ${currency}.` };
+  }
+  if (pair && !fx?.[pair.series]?.length) {
+    return { ...base, unsupported: `This company reports in ${currency}; its USD conversion needs the FRED series ${pair.series}, which is not loaded.` };
+  }
+  const missingNote = FPI_NOTE(reporting);
+  const ifrs = taxonomy === "ifrs-full";
+  const precise = (def: ConceptDef) => def.ifrs.filter((t) => !BROAD_IFRS.has(t));
+  const broad = (def: ConceptDef) => def.ifrs.filter((t) => BROAD_IFRS.has(t));
+  const series = {} as Record<ConceptId, { tag: string; m: Map<string, Value> }[]>;
+  const sums = {} as Record<ConceptId, { tag: string; m: Map<string, Value> }[]>;
   for (const [id, def] of Object.entries(CONCEPTS) as [ConceptId, ConceptDef][]) {
-    series[id] = def.tags.map((t) => annualSeries(p, t, def.kind));
+    const tags = ifrs ? [...precise(def), ...broad(def)] : def.tags;
+    series[id] = tags.map((t) => ({ tag: t, m: annualSeries(p, t, def.kind, taxonomy, currency) }));
+    sums[id] = ifrs ? def.ifrsSum.map((t) => ({ tag: t, m: annualSeries(p, t, def.kind, taxonomy, currency) })) : [];
   }
   // fiscal year ends = annual net-income / revenue periods (a period counts once, by end date)
   const ends = new Set<string>();
-  for (const id of ["netIncome", "revenue", "cfo"] as ConceptId[]) for (const m of series[id]) for (const k of m.keys()) ends.add(k);
+  for (const id of ["netIncome", "revenue", "cfo"] as ConceptId[]) for (const s of series[id]) for (const k of s.m.keys()) ends.add(k);
   // collapse near-duplicate ends (e.g. 52/53-week calendars tagged a day apart): keep one per ~300 days
   const sorted = [...ends].sort();
   const fyEnds: string[] = [];
@@ -212,13 +314,25 @@ export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 
     if (fyEnds.length && days(fyEnds[fyEnds.length - 1], e) < 300) fyEnds[fyEnds.length - 1] = e;
     else fyEnds.push(e);
   }
+  const broadNote = (tag: string, label: string) => `IFRS tag ${tag} is broader than "${label}" (it can include items that are not ${label.toLowerCase()}); shown as filed.`;
   const pick = (id: ConceptId, end: string): Measure => {
     const def = CONCEPTS[id];
-    for (const m of series[id]) {
-      const v = m.get(end);
+    const rank = (s: { tag: string }) => (ifrs && BROAD_IFRS.has(s.tag) ? 1 : 0);
+    const preciseFirst = series[id].filter((s) => rank(s) === 0);
+    for (const s of preciseFirst) {
+      const v = s.m.get(end);
       if (v) return { value: v.value, basis: "reported", label: def.label, sources: [v] };
     }
-    return notReported(def.label);
+    const parts = sums[id].map((s) => s.m.get(end)).filter((x): x is Value => !!x);
+    if (parts.length) {
+      return { value: parts.reduce((a, x) => a + x.value, 0), basis: "derived", label: def.label, sources: parts,
+        note: `IFRS: ${parts.map((x) => x.tag).join(" + ")} (this filer reports debt as separate bond and bank-loan lines).` };
+    }
+    for (const s of series[id].filter((x) => rank(x) === 1)) {
+      const v = s.m.get(end);
+      if (v) return { value: v.value, basis: "reported", label: def.label, note: broadNote(s.tag, def.label), sources: [v] };
+    }
+    return notReported(def.label, missingNote);
   };
   const years: FiscalYear[] = fyEnds.slice(-maxYears).map((end) => {
     const m = {} as Record<ConceptId, Measure>;
@@ -226,23 +340,38 @@ export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 
     const start = (["netIncome", "revenue", "cfo"] as ConceptId[]).map((id) => m[id].sources[0]?.start).find(Boolean);
     return { kind: "FY" as const, start, end, label: `FY${fiscalYearLabel(end)}`, m };
   });
-  const quarters = buildQuarters(p, years.slice(-5));
-  const hasUsGaap = !!p.facts["us-gaap"];
-  return {
-    cik: p.cik,
-    name: p.entityName,
-    ticker,
-    years,
-    quarters,
-    shares: sharesOutstanding(p),
-    unsupported: !hasUsGaap
-      ? p.facts["ifrs-full"]
-        ? "This company files under IFRS (Form 20-F); the radar reads US-GAAP 10-K filings only."
-        : "No US-GAAP financial statements in SEC XBRL for this company."
-      : years.length === 0
-        ? "No annual (10-K) financial statements found in SEC XBRL for this company."
-        : null,
+  // quarters come from 10-Q filings only (20-F / 40-F filers have no structured interim statements in XBRL)
+  const quarters = reporting.form === "10-K" && taxonomy === "us-gaap" ? buildQuarters(p, years.slice(-5), currency) : [];
+  const convert = (ps: FiscalYear[]) => (pair ? ps.map((y) => applyFx(y, pair, fx)) : ps);
+  const model: CompanyModel = {
+    ...base,
+    years: convert(years),
+    quarters: convert(quarters),
+    fx: pair ? { currency, series: pair.series } : null,
+    unsupported: years.length === 0 ? "No annual financial statements found in SEC XBRL for this company." : null,
   };
+  return model;
+}
+
+/** Convert every measure of one period to USD at the period-end rate. A measure with no usable rate becomes Not reported with the reason. */
+export function applyFx(y: FiscalYear, pair: FxPair, fx: FxTable | null): FiscalYear {
+  const rate = rateOn(fx, pair, y.end);
+  const m = {} as Record<ConceptId, Measure>;
+  for (const id of Object.keys(y.m) as ConceptId[]) {
+    const x = y.m[id];
+    if (x.value === null || !Number.isFinite(x.value)) { m[id] = x; continue; }
+    if (!rate) {
+      m[id] = notReported(x.label, `No ${pair.series} exchange rate within ${FX_MAX_GAP_DAYS} days before ${y.end}: ${pair.currency} amount not converted.`);
+      continue;
+    }
+    const usd = x.value * rate.usdPerUnit;
+    m[id] = {
+      ...x, value: usd, basis: "derived",
+      note: joinNotes(`${pair.currency}→USD at ${rate.usdPerUnit.toPrecision(6)} USD per ${pair.currency} (FRED ${pair.series} ${rate.date}, period-end spot).`, x.note),
+      fx: { currency: pair.currency, rate: rate.usdPerUnit, rateDate: rate.date, series: pair.series, native: x.value },
+    };
+  }
+  return { ...y, m };
 }
 
 /** Fiscal years are labelled by the calendar year in which they end (SEC "fy" tags vary by filer). */
@@ -263,13 +392,13 @@ const near = (a: string, b: string, tol = 4) => Math.abs(days(a, b)) <= tol;
 
 interface DurFact extends Value { start: string }
 
-export function buildQuarters(p: CompanyFactsPayload, fys: FiscalYear[]): FiscalYear[] {
+export function buildQuarters(p: CompanyFactsPayload, fys: FiscalYear[], unit = "USD"): FiscalYear[] {
   const gaap = p.facts["us-gaap"] ?? {};
   const durs = new Map<string, DurFact[]>();
   const inst = new Map<string, Map<string, Value>>();
   const allTags = new Set(Object.values(CONCEPTS).flatMap((c) => c.tags));
   for (const tag of allTags) {
-    const usd = gaap[tag]?.units?.["USD"];
+    const usd = gaap[tag]?.units?.[unit];
     if (!usd) continue;
     const d: DurFact[] = [];
     const i = new Map<string, Value>();
@@ -561,6 +690,10 @@ export function spokesOf(f: Flows): Spoke[] {
     { id: "capital", title: "Capital assets (capex + M&A)", short: "Capital assets", color: "#60A5FA", direction: "out", measure: f.capitalAssets, breakdown: [f.capex, f.acquisitions] },
   ];
 }
+
+/** What to show for a measure that is absent: "Not Disclosed in 20-F" for foreign filers that omit a line, else "Not reported". */
+export const absentText = (m?: { basis: string; note?: string } | null): string =>
+  m && m.basis === "not_reported" && m.note?.startsWith("Not Disclosed in") ? m.note : "Not reported";
 
 /** Money values arrive in USD; render in $B / $M / $T. */
 export function fmtUsd(x: number | null | undefined, opts: { signed?: boolean } = {}): string {

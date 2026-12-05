@@ -99,6 +99,12 @@ def synthetic_fred(start: date = date(1995, 1, 1), end: date = date(2026, 11, 30
     put("DGS10", b, y10, "{:.2f}")
     put("DGS2", b, y2, "{:.2f}")
     put("RRPONTSYD", b, [max(0.0, 300 + 800 * math.sin(i / 800)) for i in range(len(b))], "{:.3f}")
+    # company micro-radar: HY spread and FX (synthetic, labelled fixture origin like everything else here)
+    put("BAMLH0A0HYM2", b, [max(1.5, 4.0 + 1.5 * math.sin(i / 300) + rng.gauss(0, 0.05)) for i in range(len(b))], "{:.2f}")
+    put("DEXUSEU", b, [1.1 + 0.15 * math.sin(i / 700) + rng.gauss(0, 0.003) for i in range(len(b))], "{:.4f}")
+    put("DEXUSUK", b, [1.3 + 0.12 * math.sin(i / 650) + rng.gauss(0, 0.003) for i in range(len(b))], "{:.4f}")
+    for sid, base, amp in (("DEXTAUS", 30.0, 2.0), ("DEXJPUS", 120.0, 15.0), ("DEXKOUS", 1200.0, 100.0), ("DEXSZUS", 0.92, 0.06), ("DEXCAUS", 1.3, 0.08)):
+        put(sid, b, [base + amp * math.sin(i / 800) + rng.gauss(0, amp / 100) for i in range(len(b))], "{:.4f}")
     # FRED-style missing markers on holidays (".")
     for sid in ("DGS10", "DGS2"):
         S[sid] = [(d, "." if i % 97 == 0 else v) for i, (d, v) in enumerate(S[sid])]
@@ -106,7 +112,7 @@ def synthetic_fred(start: date = date(1995, 1, 1), end: date = date(2026, 11, 30
 
 
 _FRED_UNIT_LABELS = {"millions_usd": "Millions of U.S. Dollars", "billions_usd": "Billions of Dollars",
-                     "percent": "Percent", "index": "Index 2017=100", "ratio": "Ratio"}
+                     "percent": "Percent", "index": "Index 2017=100", "ratio": "Ratio", "fx_rate": "Currency Units to One U.S. Dollar"}
 
 
 def fred_payload(series: list[tuple[str, Optional[str]]], obs_start: str, obs_end: str) -> dict[str, Any]:

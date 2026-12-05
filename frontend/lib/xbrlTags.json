@@ -1,0 +1,375 @@
+{
+ "revenue": {
+  "us-gaap": [
+   "Revenues",
+   "RevenueFromContractWithCustomerExcludingAssessedTax",
+   "RevenueFromContractWithCustomerIncludingAssessedTax",
+   "SalesRevenueNet",
+   "RevenuesNetOfInterestExpense",
+   "SalesRevenueGoodsNet",
+   "OilAndGasRevenue"
+  ],
+  "ifrs-full": [
+   "Revenue",
+   "RevenueFromContractsWithCustomers"
+  ],
+  "ifrs-sum": []
+ },
+ "operatingIncome": {
+  "us-gaap": [
+   "OperatingIncomeLoss"
+  ],
+  "ifrs-full": [
+   "ProfitLossFromOperatingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "costsAndExpenses": {
+  "us-gaap": [
+   "CostsAndExpenses"
+  ],
+  "ifrs-full": [],
+  "ifrs-sum": []
+ },
+ "netIncome": {
+  "us-gaap": [
+   "NetIncomeLoss",
+   "ProfitLoss",
+   "NetIncomeLossAvailableToCommonStockholdersBasic"
+  ],
+  "ifrs-full": [
+   "ProfitLossAttributableToOwnersOfParent",
+   "ProfitLoss"
+  ],
+  "ifrs-sum": []
+ },
+ "interestPaid": {
+  "us-gaap": [
+   "InterestPaidNet",
+   "InterestPaid"
+  ],
+  "ifrs-full": [
+   "InterestPaidClassifiedAsOperatingActivities",
+   "InterestPaidClassifiedAsFinancingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "interestExpense": {
+  "us-gaap": [
+   "InterestExpense",
+   "InterestExpenseNonoperating",
+   "InterestAndDebtExpense",
+   "InterestExpenseDebt"
+  ],
+  "ifrs-full": [
+   "FinanceCosts"
+  ],
+  "ifrs-sum": []
+ },
+ "taxesPaid": {
+  "us-gaap": [
+   "IncomeTaxesPaidNet",
+   "IncomeTaxesPaid"
+  ],
+  "ifrs-full": [
+   "IncomeTaxesPaidRefundClassifiedAsOperatingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "taxExpense": {
+  "us-gaap": [
+   "IncomeTaxExpenseBenefit"
+  ],
+  "ifrs-full": [
+   "IncomeTaxExpenseContinuingOperations"
+  ],
+  "ifrs-sum": []
+ },
+ "cfo": {
+  "us-gaap": [
+   "NetCashProvidedByUsedInOperatingActivities",
+   "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
+  ],
+  "ifrs-full": [
+   "CashFlowsFromUsedInOperatingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "cfi": {
+  "us-gaap": [
+   "NetCashProvidedByUsedInInvestingActivities",
+   "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"
+  ],
+  "ifrs-full": [
+   "CashFlowsFromUsedInInvestingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "cff": {
+  "us-gaap": [
+   "NetCashProvidedByUsedInFinancingActivities",
+   "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations"
+  ],
+  "ifrs-full": [
+   "CashFlowsFromUsedInFinancingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "fxEffect": {
+  "us-gaap": [
+   "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+   "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+   "EffectOfExchangeRateOnCashAndCashEquivalents"
+  ],
+  "ifrs-full": [
+   "EffectOfExchangeRateChangesOnCashAndCashEquivalents"
+  ],
+  "ifrs-sum": []
+ },
+ "cashChange": {
+  "us-gaap": [
+   "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+   "CashAndCashEquivalentsPeriodIncreaseDecrease",
+   "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect"
+  ],
+  "ifrs-full": [
+   "IncreaseDecreaseInCashAndCashEquivalents"
+  ],
+  "ifrs-sum": []
+ },
+ "capex": {
+  "us-gaap": [
+   "PaymentsToAcquirePropertyPlantAndEquipment",
+   "PaymentsToAcquireProductiveAssets",
+   "PaymentsForCapitalImprovements",
+   "PaymentsToExploreAndDevelopOilAndGasProperties"
+  ],
+  "ifrs-full": [
+   "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+   "AdditionsOtherThanThroughBusinessCombinationsPropertyPlantAndEquipment"
+  ],
+  "ifrs-sum": []
+ },
+ "acquisitions": {
+  "us-gaap": [
+   "PaymentsToAcquireBusinessesNetOfCashAcquired"
+  ],
+  "ifrs-full": [
+   "CashFlowsUsedInObtainingControlOfSubsidiariesOrOtherBusinessesClassifiedAsInvestingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "dividends": {
+  "us-gaap": [
+   "PaymentsOfDividends",
+   "PaymentsOfDividendsCommonStock"
+  ],
+  "ifrs-full": [
+   "DividendsPaidClassifiedAsFinancingActivities"
+  ],
+  "ifrs-sum": []
+ },
+ "buybacks": {
+  "us-gaap": [
+   "PaymentsForRepurchaseOfCommonStock"
+  ],
+  "ifrs-full": [
+   "PaymentsToAcquireOrRedeemEntityShares"
+  ],
+  "ifrs-sum": []
+ },
+ "shareIssuance": {
+  "us-gaap": [
+   "ProceedsFromIssuanceOfCommonStock"
+  ],
+  "ifrs-full": [
+   "ProceedsFromIssuingShares"
+  ],
+  "ifrs-sum": []
+ },
+ "da": {
+  "us-gaap": [
+   "DepreciationDepletionAndAmortization",
+   "DepreciationAndAmortization",
+   "DepreciationAmortizationAndAccretionNet",
+   "Depreciation"
+  ],
+  "ifrs-full": [
+   "DepreciationAndAmortisationExpense"
+  ],
+  "ifrs-sum": []
+ },
+ "assets": {
+  "us-gaap": [
+   "Assets"
+  ],
+  "ifrs-full": [
+   "Assets"
+  ],
+  "ifrs-sum": []
+ },
+ "liabilities": {
+  "us-gaap": [
+   "Liabilities"
+  ],
+  "ifrs-full": [
+   "Liabilities"
+  ],
+  "ifrs-sum": []
+ },
+ "equity": {
+  "us-gaap": [
+   "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+   "StockholdersEquity"
+  ],
+  "ifrs-full": [
+   "Equity",
+   "EquityAttributableToOwnersOfParent"
+  ],
+  "ifrs-sum": []
+ },
+ "liabilitiesAndEquity": {
+  "us-gaap": [
+   "LiabilitiesAndStockholdersEquity"
+  ],
+  "ifrs-full": [
+   "EquityAndLiabilities"
+  ],
+  "ifrs-sum": []
+ },
+ "assetsCurrent": {
+  "us-gaap": [
+   "AssetsCurrent"
+  ],
+  "ifrs-full": [
+   "CurrentAssets"
+  ],
+  "ifrs-sum": []
+ },
+ "liabilitiesCurrent": {
+  "us-gaap": [
+   "LiabilitiesCurrent"
+  ],
+  "ifrs-full": [
+   "CurrentLiabilities"
+  ],
+  "ifrs-sum": []
+ },
+ "cash": {
+  "us-gaap": [
+   "CashAndCashEquivalentsAtCarryingValue",
+   "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+   "Cash"
+  ],
+  "ifrs-full": [
+   "CashAndCashEquivalents"
+  ],
+  "ifrs-sum": []
+ },
+ "longTermDebt": {
+  "us-gaap": [
+   "LongTermDebt"
+  ],
+  "ifrs-full": [
+   "Borrowings"
+  ],
+  "ifrs-sum": []
+ },
+ "longTermDebtNoncurrent": {
+  "us-gaap": [
+   "LongTermDebtNoncurrent"
+  ],
+  "ifrs-full": [
+   "NoncurrentFinancialLiabilities"
+  ],
+  "ifrs-sum": [
+   "NoncurrentPortionOfNoncurrentBondsIssued",
+   "LongtermBorrowings"
+  ]
+ },
+ "longTermDebtCurrent": {
+  "us-gaap": [
+   "LongTermDebtCurrent"
+  ],
+  "ifrs-full": [
+   "CurrentFinancialLiabilities"
+  ],
+  "ifrs-sum": [
+   "CurrentBondsIssuedAndCurrentPortionOfNoncurrentBondsIssued",
+   "CurrentPortionOfLongtermBorrowings"
+  ]
+ },
+ "shortTermDebt": {
+  "us-gaap": [
+   "ShortTermBorrowings",
+   "CommercialPaper"
+  ],
+  "ifrs-full": [
+   "ShorttermBorrowings"
+  ],
+  "ifrs-sum": []
+ },
+ "debtCurrent": {
+  "us-gaap": [
+   "DebtCurrent"
+  ],
+  "ifrs-full": [],
+  "ifrs-sum": []
+ },
+ "sbc": {
+  "us-gaap": [
+   "ShareBasedCompensation",
+   "AllocatedShareBasedCompensationExpense"
+  ],
+  "ifrs-full": [
+   "ExpenseFromSharebasedPaymentTransactionsWithEmployees"
+  ],
+  "ifrs-sum": []
+ },
+ "pretaxIncome": {
+  "us-gaap": [
+   "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+   "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"
+  ],
+  "ifrs-full": [
+   "ProfitLossBeforeTax"
+  ],
+  "ifrs-sum": []
+ },
+ "shortTermInvestments": {
+  "us-gaap": [
+   "ShortTermInvestments",
+   "MarketableSecuritiesCurrent",
+   "AvailableForSaleSecuritiesDebtSecuritiesCurrent"
+  ],
+  "ifrs-full": [
+   "CurrentFinancialAssets"
+  ],
+  "ifrs-sum": []
+ },
+ "preferredStock": {
+  "us-gaap": [
+   "PreferredStockValue"
+  ],
+  "ifrs-full": [],
+  "ifrs-sum": []
+ },
+ "minorityInterest": {
+  "us-gaap": [
+   "MinorityInterest"
+  ],
+  "ifrs-full": [
+   "NoncontrollingInterests"
+  ],
+  "ifrs-sum": []
+ },
+ "_broad_ifrs_tags": [
+  "CurrentFinancialAssets",
+  "NoncurrentFinancialLiabilities",
+  "CurrentFinancialLiabilities",
+  "AdditionsOtherThanThroughBusinessCombinationsPropertyPlantAndEquipment"
+ ],
+ "_dei": [
+  "EntityCommonStockSharesOutstanding"
+ ]
+}

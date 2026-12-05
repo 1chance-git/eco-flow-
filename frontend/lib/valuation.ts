@@ -5,6 +5,7 @@
 // input is missing). Missing inputs give null -- never 0, NaN or Infinity -- except preferred stock and
 // non-controlling interest, which count as 0 only when the balance sheet has no such line (labelled).
 import { type CompanyModel, type FiscalYear, flowsOf, type Measure, type ShareCount } from "./company";
+import { type AdrResult, detectAdr } from "./fx";
 
 export type Basis = "REPORTED" | "DERIVED" | "UNOFFICIAL" | "AWAITING";
 export interface VMetric {
@@ -26,6 +27,7 @@ const pct = (a: number | null, b: number | null) => {
   const r = safeDiv(a, b);
   return r === null ? null : r * 100;
 };
+const joinNote = (...n: (string | undefined)[]) => n.filter(Boolean).join(" ");
 const fromMeasure = (m: Measure, label = m.label): VMetric =>
   fin(m.value)
     ? { value: m.value, basis: m.basis === "reported" ? "REPORTED" : "DERIVED", label, note: m.note }
@@ -62,12 +64,27 @@ export function sharesFor(shares: ShareCount[], periodEnd: string): ShareCount |
   return before ?? null;
 }
 
+// ---- valuation periods ---------------------------------------------------------------------------------
+/** Quarterly periods (TTM = four quarters) when 10-Q data exist; otherwise fiscal years (20-F / 40-F filers, or filers with no
+ *  quarters), where the TTM figure IS the fiscal-year value as filed. */
+export const periodsOf = (model: CompanyModel): FiscalYear[] => (model.quarters.length ? model.quarters : model.years);
+const annualOnly = (model: CompanyModel) => model.quarters.length === 0;
+
 // ---- TTM flows (internal input only; the radar's views stay Annual | Quarterly) ------------------------
 type FlowKey = "cfo" | "capex" | "sbc" | "operatingIncome" | "taxExpense" | "pretaxIncome" | "netIncome";
 
 /** Trailing twelve months ending at quarter `i`: the 10-K value when the window is a fiscal year,
  *  else the sum of four contiguous quarters; null if any quarter lacks the concept. */
 export function ttm(model: CompanyModel, i: number, key: FlowKey): VMetric {
+  if (annualOnly(model)) {
+    const y = model.years[i];
+    const label = `${y?.m[key]?.label ?? key} (TTM)`;
+    if (!y) return awaiting(label, "No fiscal year.");
+    const m = y.m[key];
+    return fin(m.value)
+      ? { value: m.value, basis: m.basis === "reported" ? "REPORTED" : "DERIVED", label, note: joinNote(`= ${y.label} as filed (annual filer: no interim statements in SEC XBRL).`, m.note) }
+      : awaiting(label, m.note ?? "Not reported in SEC XBRL for this period.");
+  }
   const q = model.quarters[i];
   const label = `${q?.m[key]?.label ?? key} (TTM)`;
   if (!q || i < 3) return awaiting(label, "Fewer than four quarters available.");
@@ -128,13 +145,17 @@ function investedCapitalAt(q: FiscalYear): { value: number | null; parts: string
  * Valuation at quarter `i`. `price` is the as-traded close to use (period-end close for history, the
  * latest close for "today"); `dgs10` is the latest 10Y Treasury yield in percent.
  */
-export function valuationAt(model: CompanyModel, i: number, price: { date: string; price: number } | null, dgs10: number | null): ValuationSnapshot {
-  const q = model.quarters[i];
+export function valuationAt(model: CompanyModel, i: number, price: { date: string; price: number } | null, dgs10: number | null, adrRatio: number | null = null): ValuationSnapshot {
+  const per = periodsOf(model);
+  const q = per[i];
   const f = flowsOf(q);
   const sc = sharesFor(model.shares, q.end);
   const priceM: VMetric = price ? { value: price.price, basis: "UNOFFICIAL", label: "Close", note: `Yahoo close ${price.date}, as traded` } : awaiting("Close", "No market quote (local app with yfinance only).");
   const sharesM: VMetric = sc
-    ? { value: sc.shares, basis: "REPORTED", label: "Shares outstanding", note: `dei cover page ${sc.date} (${sc.form}${sc.classes > 1 ? `, ${sc.classes} classes summed` : ""})` }
+    ? adrRatio
+      ? { value: sc.shares / adrRatio, basis: "DERIVED", label: "Shares outstanding (ADR-equivalent)", formula: `ordinary shares ÷ ${adrRatio} per ADR`,
+          note: `dei cover page ${sc.date} (${sc.form}): ${sc.shares.toLocaleString("en-US")} ordinary shares ÷ ${adrRatio} = ADR-equivalent shares` }
+      : { value: sc.shares, basis: "REPORTED", label: "Shares outstanding", note: `dei cover page ${sc.date} (${sc.form}${sc.classes > 1 ? `, ${sc.classes} classes summed` : ""})` }
     : awaiting("Shares outstanding", "No cover-page share count near this period.");
   const mcap = der("Market cap", fin(priceM.value) && fin(sharesM.value) ? priceM.value * sharesM.value : null, "close × SEC shares outstanding");
   const debt = fromMeasure(f.totalDebt, "Total debt");
@@ -158,7 +179,7 @@ export function valuationAt(model: CompanyModel, i: number, price: { date: strin
   const sbc = ttm(model, i, "sbc");
   const fcf = der("Free cash flow (TTM)", fin(cfo.value) && fin(capex.value) ? cfo.value - capex.value : null, "CFO − capex (TTM)");
   const oe = der("Owner earnings (TTM)", fin(fcf.value) && fin(sbc.value) ? fcf.value - sbc.value : null, "CFO − capex − SBC (TTM)",
-    fin(sbc.value) ? undefined : "Stock-based compensation not reported in XBRL: not assumed to be 0.");
+    fin(sbc.value) ? undefined : sbc.note?.startsWith("Not Disclosed") ? sbc.note + ": owner earnings need it, so they stay Awaiting Data. FCF / EV does not use SBC and is unaffected." : "Stock-based compensation not reported in XBRL: not assumed to be 0.");
 
   const fcfYieldEv = der("FCF / EV", pct(fcf.value, ev.value), "FCF_TTM ÷ EV × 100", fin(ev.value) && ev.value <= 0 ? "EV ≤ 0: not meaningful." : undefined);
   const fcfYieldMcap = der("FCF / market cap", pct(fcf.value, mcap.value), "FCF_TTM ÷ market cap × 100");
@@ -183,10 +204,11 @@ export function valuationAt(model: CompanyModel, i: number, price: { date: strin
   const nopat = der("NOPAT (TTM)", fin(opInc.value) && rate !== null ? opInc.value * (1 - rate) : null, "operating income_TTM × (1 − tax rate)",
     fin(opInc.value) ? undefined : "No operating-income line (typical for banks and insurers).");
   const icNow = investedCapitalAt(q);
-  const icPrev = i >= 4 ? investedCapitalAt(model.quarters[i - 4]) : { value: null, parts: "" };
+  const back = annualOnly(model) ? 1 : 4;
+  const icPrev = i >= back ? investedCapitalAt(per[i - back]) : { value: null, parts: "" };
   const investedCapital = der("Invested capital", icNow.value, icNow.parts);
   const avgIc = der("Average invested capital", fin(icNow.value) && fin(icPrev.value) ? (icNow.value + icPrev.value) / 2 : null,
-    "mean of invested capital now and four quarters earlier");
+    annualOnly(model) ? "mean of invested capital now and one year earlier" : "mean of invested capital now and four quarters earlier");
   const roic = der("Cash ROIC", pct(nopat.value, avgIc.value), "NOPAT_TTM ÷ average invested capital × 100", fin(avgIc.value) && avgIc.value <= 0 ? "Invested capital ≤ 0: not meaningful." : undefined);
   const spread10y = der("Owner-earnings yield − 10Y Treasury", fin(oeYieldEv.value) && fin(dgs10) ? oeYieldEv.value - dgs10 : null, "owner earnings / EV − DGS10 (pp)",
     fin(dgs10) ? undefined : "10Y Treasury yield (DGS10) not available.");
@@ -296,20 +318,25 @@ export interface ValuationReport {
   fcfEvRange: Range;
   oeEvRange: Range;
   checks: { id: string; label: string; status: "pass" | "flagged" | "not_checkable"; detail: string; lhs: number | null; rhs: number | null }[];
+  adr: AdrResult; // ADR bundle detection (price × SEC shares vs quoted market cap)
 }
 
 export function valuationReport(model: CompanyModel, latestClose: { date: string; price: number } | null, history: PriceHistory | null,
   dgs10: number | null, yahooMarketCap: number | null = null): ValuationReport {
-  const n = model.quarters.length;
+  const per = periodsOf(model);
+  const n = per.length;
   const emptyB = baselineOf([], null);
+  const lastShares = n ? sharesFor(model.shares, per[n - 1].end) : null;
+  const adr = detectAdr(latestClose?.price ?? null, lastShares?.shares ?? null, yahooMarketCap);
+  const ratio = adr.status === "adr" ? adr.ratio : null;
   if (n === 0)
-    return { current: null, history: [], riskFree: fin(dgs10) ? dgs10 : null, fcfEvRange: rangeOf([], null), oeEvRange: rangeOf([], null), checks: [],
+    return { current: null, history: [], riskFree: fin(dgs10) ? dgs10 : null, fcfEvRange: rangeOf([], null), oeEvRange: rangeOf([], null), checks: [], adr,
       baselines: { fcfYieldEv: emptyB, oeYieldEv: emptyB, roic: emptyB, evToOe: emptyB, evToFcf: emptyB } };
-  const first = Math.max(3, n - 20);
+  const first = annualOnly(model) ? 0 : Math.max(3, n - 20);
   const hist: ValuationSnapshot[] = [];
-  for (let i = first; i < n; i++) hist.push(valuationAt(model, i, closeOn(history, model.quarters[i].end), dgs10));
-  const current = valuationAt(model, n - 1, latestClose, dgs10);
-  const pts = (k: "fcfYieldEv" | "oeYieldEv") => hist.map((h, j) => ({ label: model.quarters[first + j].label, end: h.periodEnd, value: h[k].value }));
+  for (let i = first; i < n; i++) hist.push(valuationAt(model, i, closeOn(history, per[i].end), dgs10, ratio));
+  const current = valuationAt(model, n - 1, latestClose, dgs10, ratio);
+  const pts = (k: "fcfYieldEv" | "oeYieldEv") => hist.map((h, j) => ({ label: per[first + j].label, end: h.periodEnd, value: h[k].value }));
   const checks: ValuationReport["checks"] = [];
   const c = current;
   if (fin(c.ev.value) && fin(c.marketCap.value) && fin(c.totalDebt.value) && fin(c.cashAndSti.value)) {
@@ -320,12 +347,13 @@ export function valuationReport(model: CompanyModel, latestClose: { date: string
   } else checks.push({ id: "ev", label: "EV = market cap + debt + preferred + NCI − cash", lhs: null, rhs: null, status: "not_checkable", detail: "Needs a market quote, total debt and cash." });
   if (fin(c.marketCap.value) && fin(yahooMarketCap) && yahooMarketCap > 0) {
     const diff = Math.abs(c.marketCap.value - yahooMarketCap) / yahooMarketCap;
+    const adrNote = adr.status === "adr" ? ` ${adr.ratio}:1 ADR bundle detected; share count normalized.` : adr.status === "mismatch" ? ` ${adr.note}` : "";
     checks.push({ id: "shares", label: "SEC shares × close ≈ Yahoo market cap", lhs: c.marketCap.value, rhs: yahooMarketCap, status: diff <= 0.05 ? "pass" : "flagged",
-      detail: diff <= 0.05 ? `Within ${(diff * 100).toFixed(1)}%: share count and quote are aligned.` : `Off by ${(diff * 100).toFixed(1)}%: share classes, buybacks since the cover date, or a quote issue.` });
+      detail: (diff <= 0.05 ? `Within ${(diff * 100).toFixed(1)}%: share count and quote are aligned.` : `Off by ${(diff * 100).toFixed(1)}%: share classes, buybacks since the cover date, or a quote issue.`) + adrNote });
   } else checks.push({ id: "shares", label: "SEC shares × close ≈ Yahoo market cap", lhs: null, rhs: null, status: "not_checkable", detail: "Needs a market quote (local app)." });
   const bl = (k: BaselineKey) => baselineOf(hist.map((h) => h[k].value), c[k].value);
   const baselines = { fcfYieldEv: bl("fcfYieldEv"), oeYieldEv: bl("oeYieldEv"), roic: bl("roic"), evToOe: bl("evToOe"), evToFcf: bl("evToFcf") };
-  return { current, history: hist, riskFree: fin(dgs10) ? dgs10 : null, baselines, fcfEvRange: rangeOf(pts("fcfYieldEv"), c.fcfYieldEv.value), oeEvRange: rangeOf(pts("oeYieldEv"), c.oeYieldEv.value), checks };
+  return { current, history: hist, riskFree: fin(dgs10) ? dgs10 : null, baselines, fcfEvRange: rangeOf(pts("fcfYieldEv"), c.fcfYieldEv.value), oeEvRange: rangeOf(pts("oeYieldEv"), c.oeYieldEv.value), checks, adr };
 }
 
 /** Valuation snapshot for a period end shown in the statements table (annual or quarterly column). */

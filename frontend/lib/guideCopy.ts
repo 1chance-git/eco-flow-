@@ -72,7 +72,7 @@ const COMPANY: GuideSection[] = [
     title: "1 · The big picture",
     blocks: [
       { p: "A price chart only shows what traders agreed on a moment ago. This radar looks at the company's own filings instead: the cash that actually flows in from customers and out to suppliers, government, lenders, shareholders and investment, and whether that engine is healthy." },
-      { p: "Figures come from SEC 10-K (annual) and 10-Q (quarterly) filings. The share price is the only market input; it is labelled UNOFFICIAL and is delayed. " + NO_ADVICE },
+      { p: "Figures come from SEC 10-K (annual) and 10-Q (quarterly) filings, and for foreign companies from their 20-F annual reports (US-GAAP or IFRS). Amounts reported in euros, Taiwan dollars, yen and other supported currencies are converted to US dollars with official FRED exchange rates at each period end, and a pill says so. The share price is the only market input; it is labelled UNOFFICIAL and is delayed. " + NO_ADVICE },
     ],
   },
   {
@@ -113,6 +113,14 @@ const COMPANY: GuideSection[] = [
           ["Baselines", "5Y Avg and median are the company's own yield over about the last 20 quarters at the prices of those dates. The 10Y Treasury tick is what a risk-free 10-year bond pays now. Below the Treasury tick means today's cash return is lower than a risk-free bond; above it means higher. The spread is shown in basis points (100 bps = 1 percentage point)."],
           ["ROIC", "After-tax operating profit ÷ average invested capital (equity + debt − cash): how much each dollar put into the business earns."],
           ["Reference bands", "The band labels (Compressed / Decent / Wide for yield versus Treasuries; under 8% / 8–15% / over 15% for ROIC; under 10% / 10–25% / over 25% for SBC drag) are analytical reference benchmarks set by the radar owner. They are not data and not advice."],
+        ],
+      },
+      {
+        ul: [
+          ["Accounting pills", "US-GAAP · USD means dollar statements from 10-K filings. IFRS 20-F · TWD→USD means a foreign filer's annual report in Taiwan dollars, converted at the period-end exchange rate (so converted figures are DERIVED). Lines a 20-F omits show Not Disclosed in 20-F, never a zero."],
+          ["ADR pill", "A US-listed ADR can stand for several ordinary shares (for example 5:1). When price × SEC share count is a standard 2, 4, 5 or 10 times the quoted market cap, the share count is divided by that bundle so enterprise value and FCF / EV are not inflated."],
+          ["Insider Form 4", "Executives and directors report their own trades on Form 4. The card counts open-market purchases and sales only; tax withholding, grants and option exercises are ignored. Foreign 20-F filers are exempt and show Exempt (Foreign 20-F Filer) instead of zeros."],
+          ["Credit pills", "The Debt service and Leverage cards show the 10-year Treasury yield and the ICE BofA US high-yield spread from FRED. A tight spread means markets charge little extra for corporate risk; a wide one means refinancing debt costs more."],
         ],
       },
     ],
@@ -231,6 +239,12 @@ export const TIPS: Record<string, string> = {
     "Divides 24-hour trading volume by market cap to show how much of the asset changed hands in a day. A higher share means busier trading relative to size; RSI-14 beside it is a descriptive momentum reading from daily closes.",
   crypto_xray_fees:
     "Shows what users paid an on-chain app or chain over the last 30 days scaled to a year, and the value locked in it; for a Layer-1 coin it adds fees as a percent of the coin's market cap. Assets with no DeFiLlama chain or protocol show Base Layer / Non-Protocol Asset, and missing data stays Awaiting Data.",
+  insider_form4:
+    "Shows what insiders paid or received for their own shares in open-market purchases and sales on SEC Form 4, next to how much stock-based pay dilutes free cash flow. Buying with personal cash and selling are both normal; foreign 20-F filers are exempt and show that instead of zeros.",
+  credit_regime:
+    "Shows the 10-year Treasury yield and the US high-yield credit spread (FRED), the extra yield markets demand from riskier companies. A low spread means refinancing costs less; a high one means credit markets are stressed.",
+  adr_ratio:
+    "Shows how many ordinary shares one US-listed ADR represents, found by comparing price × SEC share count with the quoted market cap. The share count is divided by that bundle so market cap and enterprise value describe the whole company once.",
   // company engine gauges (keyed by gauge id)
   liquidity:
     "Measures whether short-term assets cover bills due within a year (the current ratio). Above about 1× they do; a marker near the company's own low end is tighter than it has usually been.",

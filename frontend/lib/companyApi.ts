@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, parseTickers, type TickerEntry } from "./company";
+import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, detectReporting, mergeFacts, parseTickers, type TickerEntry } from "./company";
+import { archetypeTickers, PREDECESSORS, precachedFactsUrl, precachedForm4Url } from "./companyArchetypes";
+import { type CreditContext, creditFrom } from "./credit";
+import { exemptResult, fetchForm4, type Form4Result } from "./form4";
+import { fxPair, FX_SERIES, type FxTable, fxTableFrom } from "./fx";
 import { SNAPSHOT, snapshotDataFile } from "./snapshot";
 
 // Public site (static snapshot on Cloudflare Pages): the Pages Function at /sec/* passes SEC EDGAR
@@ -67,8 +71,16 @@ export function useCompany(ticker: string | null): CompanyState {
       const all = await loadTickers();
       const entry = all.find((t) => t.ticker === ticker.toUpperCase());
       if (!entry) throw new Error(`${ticker.toUpperCase()} is not in SEC's ticker list (US-listed SEC filers only).`);
-      const facts = await getJson<CompanyFactsPayload>(`${SEC_BASE}/facts/${cik10(entry.cik)}`, ctrl.signal);
-      return { entry, model: buildCompany(facts, entry.ticker) };
+      // archetypes (MSFT, XOM, ASML, TSM) are pre-cached at build time as TRIMMED company facts: instant, same parser; any failure falls back to live SEC
+      const cached = SNAPSHOT && archetypeTickers.includes(entry.ticker) ? await getJson<CompanyFactsPayload>(precachedFactsUrl(entry.ticker), ctrl.signal).catch(() => null) : null;
+      const old = PREDECESSORS[entry.ticker] ?? [];
+      const facts = cached ?? (old.length
+        ? mergeFacts(...(await Promise.all([entry.cik, ...old].map((c) => getJson<CompanyFactsPayload>(`${SEC_BASE}/facts/${cik10(c)}`, ctrl.signal)))) as [CompanyFactsPayload, ...CompanyFactsPayload[]])
+        : await getJson<CompanyFactsPayload>(`${SEC_BASE}/facts/${cik10(entry.cik)}`, ctrl.signal));
+      // foreign filers report in EUR, TWD, JPY...: convert with FRED exchange rates (period-end); a failed rate load leaves the model unconverted and says so
+      const rep = detectReporting(facts);
+      const fx = rep && rep.currency !== "USD" && fxPair(rep.currency) ? await loadFx().catch(() => null) : null;
+      return { entry, model: buildCompany(facts, entry.ticker, 10, fx, old.length ? [entry.cik, ...old] : []) };
     })()
       .then(({ entry, model }) => setState({ model, entry, error: null, loading: false }))
       .catch((e: unknown) => {
@@ -143,5 +155,64 @@ export function useDgs10() {
       .catch(() => setState({ value: null, date: null }));
     return () => ctrl.abort();
   }, []);
+  return state;
+}
+
+// ---- FRED exchange rates and corporate credit context (BLOCK MICRO-04) -------------------------------------------------------
+export const FX_PATH = `/macro/timeseries?series=${FX_SERIES.join(",")}&window=10y`;
+export const CREDIT_PATH = "/macro/timeseries?series=DGS10,BAMLH0A0HYM2&window=5y";
+const seriesUrl = (path: string) => (SNAPSHOT ? snapshotDataFile(path) : `/api/v1${path}`);
+
+let fxPromise: Promise<FxTable> | null = null;
+export function loadFx(): Promise<FxTable> {
+  fxPromise ??= getJson<Parameters<typeof fxTableFrom>[0]>(seriesUrl(FX_PATH)).then(fxTableFrom).catch((e) => {
+    fxPromise = null;
+    throw e;
+  });
+  return fxPromise;
+}
+
+export function useCredit(): CreditContext {
+  const [state, setState] = useState<CreditContext>(creditFrom(null));
+  useEffect(() => {
+    const ctrl = new AbortController();
+    getJson<Parameters<typeof creditFrom>[0]>(seriesUrl(CREDIT_PATH), ctrl.signal)
+      .then((d) => setState(creditFrom(d)))
+      .catch(() => !ctrl.signal.aborted && setState(creditFrom(null)));
+    return () => ctrl.abort();
+  }, []);
+  return state;
+}
+
+/** Insider Form 4 flows: exempt foreign filers need no network; archetypes come pre-cached; everything else is read live from SEC via the proxy. */
+export function useForm4(entry: TickerEntry | null, model: CompanyModel | null): Form4Result | null {
+  const [state, setState] = useState<Form4Result | null>(null);
+  useEffect(() => {
+    setState(null);
+    if (!entry || !model) return;
+    const form = model.reporting?.form;
+    if (form === "20-F" || form === "40-F") {
+      setState(exemptResult(entry.ticker, entry.cik, form));
+      return;
+    }
+    let live = true;
+    const run = async () => {
+      if (SNAPSHOT && archetypeTickers.includes(entry.ticker)) {
+        const pre = await getJson<Form4Result>(precachedForm4Url(entry.ticker)).catch(() => null);
+        if (pre && live) return setState(pre);
+      }
+      setState({ status: "loading", ticker: entry.ticker, cik: entry.cik });
+      const today = new Date().toISOString().slice(0, 10);
+      const io = {
+        json: (u: string) => getJson<unknown>(u),
+        text: async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); },
+        sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+      };
+      const res = await fetchForm4(entry.ticker, [entry.cik, ...(PREDECESSORS[entry.ticker] ?? [])], SEC_BASE, io, today, (p) => live && setState(p));
+      if (live) setState(res);
+    };
+    run().catch((e: unknown) => live && setState({ status: "unavailable", ticker: entry.ticker, cik: entry.cik, detail: e instanceof Error ? e.message : String(e) }));
+    return () => { live = false; };
+  }, [entry, model]);
   return state;
 }

@@ -7,18 +7,22 @@ import { Sparkline } from "@/components/Sparkline";
 import { InspectorSheet } from "@/components/InspectorSheet";
 import { KV, Loading } from "@/components/ui";
 import {
-  type Check, checksOf, type CompanyModel, CONCEPTS, type ConceptId, filingUrl, type Flows, flowsOf, fmtUsd, gaugesOf, type Measure,
+  absentText, type Check, checksOf, type CompanyModel, CONCEPTS, type ConceptId, filingUrl, type Flows, flowsOf, fmtUsd, gaugesOf, type Measure,
   type MicroGauge, searchTickers, type Spoke, spokesOf,
 } from "@/lib/company";
 import { SNAPSHOT } from "@/lib/snapshot";
-import { type MarketQuote, useCompany, useDgs10, useMarket, usePriceHistory, useTickers } from "@/lib/companyApi";
+import { ARCHETYPES } from "@/lib/companyArchetypes";
+import { type CreditContext, CREDIT_BENCHMARK_NOTE, creditRegime } from "@/lib/credit";
+import { type Form4Result } from "@/lib/form4";
+import { type MarketQuote, useCompany, useCredit, useDgs10, useForm4, useMarket, usePriceHistory, useTickers } from "@/lib/companyApi";
 import { snapshotForEnd, type ValuationReport, valuationReport, type VMetric } from "@/lib/valuation";
 import { useMedia } from "@/lib/useMedia";
 
 import { C_TALL, C_WIDE, CompanyGraph, type CSel } from "./CompanyGraph";
+import { InsiderCard } from "./InsiderCard";
 import { ValuationStrip } from "./ValuationStrip";
 
-const QUICK = ["AAPL", "MSFT", "NVDA", "JPM", "XOM", "MCD"];
+const QUICK = ["AAPL", "NVDA", "JPM", "MCD"];
 type Mode = "annual" | "quarterly";
 type Period = CompanyModel["years"][number];
 
@@ -27,6 +31,8 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
   const market = useMarket(company.model ? ticker : null);
   const prices = usePriceHistory(company.model ? ticker : null);
   const dgs10 = useDgs10();
+  const credit = useCredit();
+  const form4 = useForm4(company.entry, company.model);
   const [mode, setMode] = useState<Mode>("annual");
   const [idx, setIdx] = useState<number | null>(null);
   useEffect(() => setIdx(null), [ticker, mode]);
@@ -36,6 +42,7 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
   return (
     <div className="space-y-5">
       <SearchBar ticker={ticker} onTicker={onTicker} />
+      <CategoryPills ticker={ticker} onTicker={onTicker} />
       {!ticker && <Intro onTicker={onTicker} />}
       {company.loading && (
         <div className="glass rounded-3xl p-6">
@@ -45,9 +52,54 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
       {company.error && <Problem title={`Could not load ${ticker}`} detail={company.error} />}
       {model?.unsupported && <Problem title={model.name} detail={model.unsupported} />}
       {usable && (
-        <CompanyBody model={model} prices={prices} dgs10={dgs10} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
+        <CompanyBody model={model} prices={prices} dgs10={dgs10} credit={credit} form4={form4} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
           idx={idx ?? (mode === "quarterly" && model.quarters.length ? model.quarters.length : model.years.length) - 1} onIdx={setIdx} />
       )}
+    </div>
+  );
+}
+
+/** One-tap archetype starters directly under the search: software, energy, semiconductor equipment (a foreign filer) and a foundry ADR. */
+function CategoryPills({ ticker, onTicker }: { ticker: string | null; onTicker: (t: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Category quick select" data-category-pills="">
+      {ARCHETYPES.map((a) => (
+        <button key={a.ticker} type="button" onClick={() => onTicker(a.ticker)} aria-pressed={ticker?.toUpperCase() === a.ticker}
+          className={"rounded-full border px-3 py-1 font-mono text-[11px] transition-colors " + (ticker?.toUpperCase() === a.ticker ? "border-violet-400 bg-violet-400 text-ink" : "border-line text-slate-300 hover:border-violet-400/60 hover:text-violet-200")}>
+          {a.ticker} · {a.category}
+        </button>
+      ))}
+      <span className="px-1 font-mono text-[10.5px] text-slate-500">Search any SEC ticker…</span>
+    </div>
+  );
+}
+
+const PILL_TONE = { ok: "border-emerald-700/60 bg-emerald-950/40 text-emerald-300", info: "border-violet-500/50 bg-violet-950/30 text-violet-200", warn: "border-amber-700/60 bg-amber-950/30 text-amber-300", plain: "border-slate-600 bg-white/5 text-slate-300" } as const;
+const Pill = ({ tone, title, children }: { tone: keyof typeof PILL_TONE; title?: string; children: React.ReactNode }) => (
+  <span title={title} className={"inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] " + PILL_TONE[tone]}>{children}</span>
+);
+
+/** Accounting provenance: taxonomy, form, currency conversion, ADR bundle, successor registrant. */
+function ProvenanceRow({ model, vreport }: { model: CompanyModel; vreport: ValuationReport }) {
+  const r = model.reporting;
+  if (!r) return null;
+  const gaap = r.taxonomy === "ifrs-full" ? "IFRS" : "US-GAAP";
+  const form = r.form === "10-K" ? "" : " " + r.form;
+  const ccy = model.fx ? r.currency + "→USD" : "USD";
+  const adr = vreport.adr;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-provenance="">
+      <Pill tone="info" title={model.fx ? "Statement amounts are converted at the period-end FRED rate " + model.fx.series + " (spot, not an average rate); every converted figure is DERIVED and keeps its native amount." : "Reported in US dollars."}>
+        {gaap}{form} · {ccy}
+      </Pill>
+      {adr.status === "adr" && <Pill tone="ok" title={adr.note}>ADR Ratio {adr.ratio}:1</Pill>}
+      {adr.status === "mismatch" && <Pill tone="warn" title={adr.note}>ADR ratio unclear · not adjusted</Pill>}
+      {model.combinedCiks.length > 1 && (
+        <Pill tone="plain" title={"Filing history spans CIKs " + model.combinedCiks.join(" and ") + ": the current registrant succeeded the earlier one in a holding-company reorganization."}>
+          successor registrant · CIK {model.combinedCiks.join(" + ")}
+        </Pill>
+      )}
+      {r.form !== "10-K" && <Pill tone="plain" title="Foreign private issuers file annual reports on Form 20-F and are not required to file 10-Q or Form 4.">annual only · no 10-Q</Pill>}
     </div>
   );
 }
@@ -68,7 +120,8 @@ function Intro({ onTicker }: { onTicker: (t: string) => void }) {
       <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-slate-300">
         Search any US-listed SEC filer. The radar puts the company at the hub and draws where its money came from and went in each fiscal year or quarter:
         customers, suppliers and operations, government, lenders, shareholders and capital assets. Every figure is read from the company&apos;s 10-K and 10-Q
-        filings (SEC EDGAR XBRL), with the source tag and filing linked; anything a company does not report is shown as Not reported, never estimated.
+        filings, or the 20-F of a foreign issuer such as ASML or TSMC (SEC EDGAR XBRL, US-GAAP or IFRS, converted to USD with FRED exchange rates), with the source
+        tag and filing linked; anything a company does not report is shown as Not reported (Not Disclosed in 20-F for foreign filers), never estimated.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {QUICK.map((t) => (
@@ -165,10 +218,12 @@ function SearchBar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: 
 }
 
 // ---------------------------------------------------------------------------------------------------
-function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }: {
+function CompanyBody({ model, prices, dgs10, credit, form4, mode, onMode, idx, onIdx, market }: {
   model: CompanyModel;
   prices: { data: { closes: [string, number][] } | null; error: string | null };
   dgs10: { value: number | null; date: string | null };
+  credit: CreditContext;
+  form4: Form4Result | null;
   mode: Mode;
   onMode: (m: Mode) => void;
   idx: number;
@@ -204,6 +259,7 @@ function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }:
 
   return (
     <>
+      <ProvenanceRow model={model} vreport={vreport} />
       <section aria-label={`${model.name} money-flow radar`} className="glass relative overflow-hidden rounded-3xl">
         <div className="flex flex-wrap items-end justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
           <div className="min-w-0">
@@ -211,7 +267,7 @@ function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }:
             <p className="mt-0.5 text-[12px] text-slate-400">
               {model.name} · CIK {model.cik} · {q
                 ? `${year.label}, quarter ended ${year.end} · USD per quarter, from 10-Q filings (Q4 from the 10-K)`
-                : `fiscal year ended ${year.end} · USD per year, from 10-K filings`}
+                : `fiscal year ended ${year.end} · USD per year, from ${model.reporting?.form ?? "10-K"} filings${model.fx ? ` (converted from ${model.fx.currency} at the period-end rate)` : ""}`}
             </p>
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
@@ -260,9 +316,10 @@ function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }:
         </div>
       </section>
 
-      <MicroGauges gauges={gauges} />
+      <MicroGauges gauges={gauges} credit={credit} />
 
-      <ValuationStrip report={vreport} marketOn={!!quote} dgs10={dgs10} />
+      <ValuationStrip report={vreport} marketOn={!!quote} dgs10={dgs10}
+        insider={<InsiderCard form4={form4} sbcDrag={vreport.current?.sbcDrag ?? null} form={model.reporting?.form} />} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <Checks checks={checks} fy={year.label} extra={vreport.checks} />
@@ -270,8 +327,8 @@ function CompanyBody({ model, prices, dgs10, mode, onMode, idx, onIdx, market }:
       </div>
 
       <footer className="border-t border-line pt-4 font-mono text-[10.5px] leading-relaxed text-slate-500">
-        Source: SEC EDGAR XBRL company facts (10-K and 10-Q, latest filing per period, so restatements replace originals) · tags fall back through an ordered us-gaap list
-        year by year · nothing is imputed · {SNAPSHOT ? "market quote: Yahoo Finance snapshot taken at build time for a short watchlist (unofficial, delayed; dated on the card)" : "market quote: Yahoo Finance via yfinance (unofficial, personal use)"} ·
+        Source: SEC EDGAR XBRL company facts (10-K, 10-Q and 20-F, latest filing per period, so restatements replace originals) · tags fall back through an ordered us-gaap
+        or ifrs-full list year by year · foreign-currency amounts are converted at the period-end FRED rate (DERIVED) · insider trades: SEC Form 4 · credit context: FRED · nothing is imputed · {SNAPSHOT ? "market quote: Yahoo Finance snapshot taken at build time for a short watchlist (unofficial, delayed; dated on the card)" : "market quote: Yahoo Finance via yfinance (unofficial, personal use)"} ·
         not investment advice, no forecasts.
       </footer>
 
@@ -354,7 +411,29 @@ function gaugeTone(g: MicroGauge): string {
 }
 const fmtG = (g: MicroGauge, x: number | null) => (x === null ? "Not reported" : g.unit === "%" ? `${x.toFixed(0)}%` : `${x.toFixed(2)}×`);
 
-function MicroGauges({ gauges }: { gauges: MicroGauge[] }) {
+/** 10Y Treasury and US high-yield spread (FRED) with a credit-regime label: context for reading a company's debt profile. */
+function CreditPills({ credit }: { credit: CreditContext }) {
+  const band = creditRegime(credit.hy?.value ?? null);
+  const tone = band ? PILL_TONE[band.tone === "emerald" ? "ok" : band.tone === "amber" ? "warn" : "plain"] : PILL_TONE.plain;
+  const hyTitle = credit.hy
+    ? "ICE BofA US High Yield OAS (FRED BAMLH0A0HYM2) " + credit.hy.date + (band ? " · " + band.rule : "")
+      + (credit.hyPercentile !== null ? " · " + credit.hyPercentile.toFixed(0) + "th percentile of the " + credit.hyN + " available days" : "")
+      + (credit.hyChange1m !== null ? " · " + (credit.hyChange1m >= 0 ? "+" : "") + credit.hyChange1m.toFixed(2) + " pp vs ~1 month earlier" : "") + ". " + CREDIT_BENCHMARK_NOTE
+    : "FRED BAMLH0A0HYM2 is not available";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1" data-credit-pills="">
+      <span title={credit.dgs10 ? "10-year Treasury yield (FRED DGS10) " + credit.dgs10.date : "FRED DGS10 is not available"}
+        className="inline-flex rounded-full border border-slate-600 bg-white/5 px-2 py-0.5 font-mono text-[9.5px] text-slate-300">
+        10Y {credit.dgs10 ? credit.dgs10.value.toFixed(2) + "%" : "n/a"}
+      </span>
+      <span title={hyTitle} className={"inline-flex rounded-full border px-2 py-0.5 font-mono text-[9.5px] " + tone}>
+        HY OAS {credit.hy ? credit.hy.value.toFixed(2) + "%" : "n/a"}{band ? " · " + band.label : ""}
+      </span>
+    </div>
+  );
+}
+
+function MicroGauges({ gauges, credit }: { gauges: MicroGauge[]; credit: CreditContext }) {
   return (
     <section aria-label="Micro gauges" className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
@@ -385,6 +464,7 @@ function MicroGauges({ gauges }: { gauges: MicroGauge[] }) {
                   <span>own high</span>
                 </div>
               </div>
+              {(g.id === "debt_service" || g.id === "leverage") && <CreditPills credit={credit} />}
               <p className="mt-2 text-[10px] leading-snug text-slate-500">{g.note}</p>
             </article>
           );
@@ -503,7 +583,7 @@ function Statements({ model, history, yearIdx, mode, valuation }: { model: Compa
           <a href={csvHref} download={`${model.ticker}_${mode}_figures.csv`}
             className="shrink-0 rounded-full border border-line px-3 py-0.5 font-mono text-[10.5px] text-slate-300 hover:border-violet-400/60 hover:text-violet-200">↓ CSV</a>
         </div>
-        <p className="mt-0.5 text-xs text-slate-500">Hover a value for its us-gaap tag and filing. — = not reported. * = derived. Valuation rows: TTM at each period-end close.</p>
+        <p className="mt-0.5 text-xs text-slate-500">Hover a value for its XBRL tag and filing. — = not reported (Not Disclosed in 20-F for foreign filers). * = derived (converted foreign-currency figures included). Valuation rows: TTM at each period-end close.</p>
       </header>
       <div className="overflow-x-auto p-3">
         <table className="w-full min-w-[560px] font-mono text-[11px]">
@@ -524,7 +604,7 @@ function Statements({ model, history, yearIdx, mode, valuation }: { model: Compa
                   const src = m.sources[0];
                   return (
                     <td key={y.end} className={`py-1 text-right tabular-nums ${first + i === yearIdx ? "bg-violet-400/[0.06]" : ""} ${m.value === null ? "text-slate-600" : m.value < 0 ? "text-rose-300" : "text-slate-200"}`}
-                      title={m.value === null ? `${m.label}: not reported${m.note ? " — " + m.note : ""}` : `${m.label} · ${m.sources.map((s) => s.tag).join(" + ")}${src ? ` · ${src.form} filed ${src.filed}` : ""}${m.note ? " · " + m.note : ""}`}>
+                      title={m.value === null ? `${m.label}: ${absentText(m).toLowerCase()}${m.note && m.note !== absentText(m) ? " — " + m.note : ""}` : `${m.label} · ${m.sources.map((s) => s.tag).join(" + ")}${src ? ` · ${src.form} filed ${src.filed}` : ""}${m.note ? " · " + m.note : ""}`}>
                       {m.value === null ? "—" : fmtUsd(m.value)}
                     </td>
                   );
@@ -613,7 +693,7 @@ function SpokeDetail({ model, mode, spoke, revenue, history }: { model: CompanyM
             {history.map((h) => (
               <tr key={h.end} className="border-t border-line">
                 <td className="py-0.5 text-slate-400">{h.label}</td>
-                <td className="py-0.5 text-right text-slate-200">{h.m.value === null ? "Not reported" : fmtUsd(h.m.value)}</td>
+                <td className="py-0.5 text-right text-slate-200">{h.m.value === null ? absentText(h.m) : fmtUsd(h.m.value)}</td>
                 <td className="py-0.5 pl-2 text-right text-slate-500">{h.m.basis === "derived" ? "derived" : h.m.sources[0]?.tag.slice(0, 26) ?? ""}</td>
               </tr>
             ))}

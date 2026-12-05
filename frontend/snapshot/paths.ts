@@ -3,7 +3,7 @@
 import { CRYPTO_CSV, CRYPTO_GAUGE_PATH, CRYPTO_OVERVIEW_PATH, CRYPTO_SPARK_PATH } from "../components/crypto/CryptoRadar";
 import { PULSE_PATH } from "../components/PulseStrip";
 import { PANELS } from "../components/TimeSeriesExplorer";
-import { DGS10_PATH } from "../lib/companyApi";
+import { CREDIT_PATH, DGS10_PATH, FX_PATH } from "../lib/companyApi";
 import { TABLE_CSV, TABLE_PATH } from "../lib/macroTable";
 import { snapshotCsvFile, snapshotDataFile } from "../lib/snapshot";
 
@@ -18,6 +18,8 @@ const data = [
   PULSE_PATH,
   TABLE_PATH,
   DGS10_PATH,
+  CREDIT_PATH,
+  FX_PATH,
   CRYPTO_OVERVIEW_PATH,
   CRYPTO_GAUGE_PATH,
   CRYPTO_SPARK_PATH,

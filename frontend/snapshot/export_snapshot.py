@@ -49,7 +49,7 @@ from fastapi import HTTPException
 
 from us_macro_monitor.api import company as company_api
 
-QUOTE_TICKERS = [t.strip().upper() for t in os.environ.get("QUOTE_TICKERS", "AAPL,MSFT,NVDA,JPM,XOM,MCD").split(",") if t.strip()]
+QUOTE_TICKERS = [t.strip().upper() for t in os.environ.get("QUOTE_TICKERS", "AAPL,MSFT,NVDA,JPM,XOM,MCD,ASML,TSM").split(",") if t.strip()]
 quotes_ok = []
 for t in QUOTE_TICKERS:
     try:
@@ -65,6 +65,18 @@ for t in QUOTE_TICKERS:
         detail = getattr(e, "detail", str(e))
         print(f"WARNING: no market quote for {t}: {type(e).__name__}: {detail}", file=sys.stderr)
 print(f"market quotes exported for {len(quotes_ok)}/{len(QUOTE_TICKERS)} tickers: {quotes_ok}")
+
+# Company micro-radar archetypes (BLOCK MICRO-04): trimmed SEC company facts + Form 4 insider summaries for MSFT, XOM, ASML and TSM, so the
+# public site loads them instantly; live search for any other ticker is unchanged. Fail-soft: an SEC error just means that file is absent.
+from us_macro_monitor.ingestion import company_precache, sec_form4
+from us_macro_monitor.ingestion.sec_client import SecClient
+
+_sec = SecClient()
+_pc = company_precache.precache_company_facts(out, client=_sec)
+_f4 = sec_form4.write_form4_snapshots(out, _pc["ciks"], _sec)
+for _e in _pc["errors"] + _f4["errors"]:
+    print(f"WARNING: company pre-cache {_e['step']}: {_e['error']}", file=sys.stderr)
+print(f"company pre-cache: facts {_pc['written']}, form4 {_f4['written']}")
 
 # Crypto starter-watchlist snapshots (BLOCK CRYPTO-03): the browser falls back to these (tagged CACHED SNAPSHOT) when live
 # CoinGecko is rate limited. Fail-soft: any failure just means fewer snapshot files; it never fails the build.

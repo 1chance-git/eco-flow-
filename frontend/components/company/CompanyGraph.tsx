@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { type CNodeId, type Flows, fmtUsd, type Measure, type Spoke, type SpokeId } from "@/lib/company";
+import { absentText, type CNodeId, type Flows, fmtUsd, type Measure, type Spoke, type SpokeId } from "@/lib/company";
 import { type GraphEdge, type Layout, placeEdges } from "@/lib/radar";
 
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
@@ -74,7 +74,7 @@ export function CompanyGraph({ L, spokes, flows, name, ticker, fy, per = "yr", s
   onSelect: (s: CSel) => void;
 }) {
   const edges = useMemo(() => companyEdges(spokes), [spokes]);
-  const placed = useMemo(() => placeEdges(edges, L, (e: CEdge) => (e.missing ? "Not reported" : `${fmtUsd(e.value)}/${per}`)), [edges, L, per]);
+  const placed = useMemo(() => placeEdges(edges, L, (e: CEdge) => (e.missing ? absentText(e.spoke.measure) : `${fmtUsd(e.value)}/${per}`)), [edges, L, per]);
   const compact = L.name === "tall";
   const rev = flows.revenue.value;
   const selSpoke = sel?.type === "edge" ? sel.id : sel?.type === "node" && sel.id !== "company" ? sel.id : null;
@@ -187,8 +187,8 @@ function SpokeCard({ L, s, rev, selected, dim, onSelect }: { L: Layout<CNodeId>;
         <text x={(compact ? x0 + pad : x0 + n.w - pad - pillW) + pillW / 2} y={compact ? y0 + 41 : y0 + 96} textAnchor="middle" fill={b.tone} fontSize="8.5"
           fontFamily="var(--font-mono)" letterSpacing="0.06em">{b.text}</text>
       </g>
-      <text x={x0 + pad} y={y0 + (compact ? 70 : 58)} fill={val === null ? "#64748B" : s.color} fontSize={compact ? (val === null ? 12 : 17) : val === null ? 15 : 22}
-        fontWeight="600" fontFamily="var(--font-mono)">{val === null ? "Not reported" : fmtUsd(val)}</text>
+      <text x={x0 + pad} y={y0 + (compact ? 70 : 58)} fill={val === null ? "#64748B" : s.color} fontSize={compact ? (val === null ? 11 : 17) : val === null ? (s.measure.note?.startsWith("Not Disclosed") ? 12 : 15) : 22}
+        fontWeight="600" fontFamily="var(--font-mono)">{val === null ? absentText(s.measure) : fmtUsd(val)}</text>
       {!compact && <text x={x0 + pad} y={y0 + 78} fill="#94A3B8" fontSize="10.5" fontFamily="var(--font-mono)">{clip(s.measure.label, 34)}</text>}
       <text x={x0 + pad} y={y0 + (compact ? 90 : 96)} fill="#64748B" fontSize={compact ? 9.5 : 10.5} fontFamily="var(--font-mono)">{compact ? clip(share, 18) : share}</text>
     </g>

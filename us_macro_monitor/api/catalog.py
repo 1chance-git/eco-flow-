@@ -41,6 +41,8 @@ SERIES_LABELS: dict[str, str] = {
     "GFDEBTN": "Federal debt (total public)", "CPIAUCSL": "CPI-U", "PCEPI": "PCE price index",
     "TDSP": "Household debt service ratio", "UNRATE": "Unemployment rate", "INDPRO": "Industrial production",
     "MORTGAGE30US": "30Y mortgage rate", "PPIACO": "PPI all commodities",
+    "BAMLH0A0HYM2": "US high-yield option-adjusted spread", "DEXUSEU": "USD per EUR", "DEXUSUK": "USD per GBP", "DEXTAUS": "TWD per USD",
+    "DEXJPUS": "JPY per USD", "DEXKOUS": "KRW per USD", "DEXSZUS": "CHF per USD", "DEXCAUS": "CAD per USD",
     "MTS_RECEIPTS": "Federal receipts (monthly)", "MTS_OUTLAYS": "Federal outlays (monthly)",
     "MTS_DEFICIT": "Federal deficit (monthly)", "MTS_INTEREST_GROSS": "Gross interest on Treasury debt",
     "BEA:gdp": "GDP (BEA)", "BEA:net_exports": "Net exports", "BEA:exports_goods_services": "Exports",

@@ -41,6 +41,16 @@ SEC requires automated clients to declare a contact. Add one repository secret:
 
 The deploy workflow copies it into the Pages project's encrypted environment variables before each
 deploy. Without it SEC refuses the ticker list (HTTP 403) and the search box shows "ticker list unavailable".
+The Pages Function also passes through `submissions/CIK##########.json` and Form 4 ownership XML
+(`/sec/form4/<cik>/<accession>/<file>.xml`) for the insider card; every other path is refused.
+Without the secret the build-time pre-cache and the proxy fall back to the descriptive User-Agent
+`CompanyMicroRadar/1.0 (research@local.app)`; set the secret so SEC can reach a real contact.
+
+**Foreign filers and archetypes.** 20-F filers (ASML, TSMC, ...) are read from IFRS or US-GAAP XBRL and converted
+to USD with FRED exchange rates (`DEXUSEU`, `DEXTAUS`, `DEXJPUS`, `DEXUSUK`, `DEXKOUS`, `DEXSZUS`, `DEXCAUS`), which the
+pipeline ingests as optional series. At build time the export saves trimmed SEC facts and Form 4 summaries for MSFT, XOM,
+ASML and TSM (`data/company_facts_*.json`, `data/company_form4_*.json`) so they load instantly; any other ticker is read
+live. A failed SEC call only means that file is absent; it never fails the build.
 
 Market prices are **not** on the public site (SEC filings carry none, and Yahoo data may not be
 redistributed). Locally, `./start.sh` installs `requirements-market.txt` (yfinance) and the Company view
