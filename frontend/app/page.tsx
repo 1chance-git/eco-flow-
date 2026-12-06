@@ -34,7 +34,7 @@ export default function RadarPage() {
       <>
         <CompoundingHeader nav={nav} />
         <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
-          <CompoundingView tickers={view.tickers} onTickers={(t) => setView({ kind: "compounding", tickers: t })} />
+          <CompoundingView tickers={view.tickers} years={view.years} onChange={(t, y) => setView({ kind: "compounding", tickers: t, years: y })} />
         </main>
       </>
     );

@@ -103,7 +103,8 @@ def test_completed_months_drops_the_current_partial_month():
 def test_reference_fixture_for_the_typescript_tests_is_current():
     ref = json.loads((FIX / "reference.json").read_text())
     for k, v in ref["series"].items():
-        assert cm.compound(v, ref["cpi"], ref["end"], spy=ref["spy"]) == ref["expected"][k], k
+        for w in ref["windows"]:
+            assert cm.compound(v, ref["cpi"], ref["end"], window=w, spy=ref["spy"]) == ref["expected"][f"{k}@{w}"], (k, w)
 
 
 # ---- Yahoo parsing: split- and dividend-adjusted closes, month stamping ------------------------------------------------------------
@@ -183,7 +184,7 @@ def test_fetch_retries_429_with_backoff_404_is_final_and_tickers_are_validated()
     s = Sess(Resp(429), Resp(503), Resp(200, GOOD))
     sleeps = []
     body = ing.fetch_monthly("msft", s, sleep=sleeps.append)
-    assert body["symbol"] == "T" and sleeps == [2.0, 4.0] and "range" in s.calls[0][1] and s.calls[0][1]["interval"] == "1mo"
+    assert body["symbol"] == "MSFT" and body["asset_type"] == "stock" and sleeps == [2.0, 4.0] and "range" in s.calls[0][1] and s.calls[0][1]["interval"] == "1mo"
     with pytest.raises(ing.PriceError) as e:
         ing.fetch_monthly("ZZZZ", Sess(Resp(404)), sleep=lambda x: None)
     assert e.value.status == 404
@@ -196,7 +197,7 @@ def test_fetch_retries_429_with_backoff_404_is_final_and_tickers_are_validated()
 
 
 def test_archetype_list_and_fail_soft_precache(tmp_path):
-    assert ing.ARCHETYPES == ["MSFT", "XOM", "ASML", "TSM", "NVDA", "V", "SPGI", "SPY", "QQQ", "GLD"]
+    assert ing.ARCHETYPES == ["MSFT", "XOM", "ASML", "TSM", "NVDA", "V", "SPGI", "SPY", "QQQ", "GLD", "BTC", "ETH", "SOL"]
     s = Sess(Resp(200, GOOD), Resp(404))
     rep = ing.precache(tmp_path, ["AAA", "BAD"], s, pause=0, today=date(2027, 6, 1), sleep=lambda x: None)
     assert rep["written"] == ["AAA"] and rep["errors"][0]["step"] == "compounding:BAD"
@@ -242,3 +243,66 @@ def test_cpi_gaps_longer_than_two_months_or_at_the_window_ends_are_not_bridged()
     assert cm.compound(grow(121, 3.0), [c for c in grow(121, 1.5) if c[0] not in ("2025-08", "2025-09", "2025-10")], END) is None
     assert cm.compound(grow(121, 3.0), [c for c in grow(121, 1.5) if c[0] != "2016-10"], END) is None
     assert cm.fill_cpi({"2016-10": 1.0}, "2016-10", END) is None
+
+
+# ---- BLOCK 04B: 5Y | 10Y windows and crypto ------------------------------------------------------------------------------------------
+def test_five_year_and_ten_year_windows_slice_the_same_series_and_rescale_the_cpi_hurdle():
+    px, cpi = grow(121, 4.0), grow(121, 1.5)
+    ten, five = cm.compound(px, cpi, END, window=120), cm.compound(px, cpi, END, window=60)
+    assert (ten["months"], ten["start"]) == (120, "2016-10") and (five["months"], five["start"]) == (60, "2021-10")
+    assert ten["multiple"] == pytest.approx(4.0) and five["multiple"] == pytest.approx(4.0 ** 0.5)       # geometric series: half the window, square root
+    assert ten["cagr_pct"] == pytest.approx((4.0 ** 0.1 - 1) * 100) and five["cagr_pct"] == pytest.approx(ten["cagr_pct"])      # a steady geometric path has one annual rate
+    assert ten["cpi_hurdle_multiple"] == pytest.approx(1.5) and five["cpi_hurdle_multiple"] == pytest.approx(1.5 ** 0.5)
+    assert ten["cpi_hurdle_ending"] == pytest.approx(15_000) and five["cpi_hurdle_cagr"] == pytest.approx(1.5 ** 0.1 - 1)
+    assert ten["ending_value"] == pytest.approx(40_000) and five["real_multiple"] == pytest.approx(2.0 / 1.5 ** 0.5)
+
+
+def test_a_stock_with_six_years_of_history_is_aligned_in_10y_but_full_in_5y():
+    out10, out5 = cm.compound(grow(73, 3.0), flat(121), END, window=120), cm.compound(grow(73, 3.0), flat(121), END, window=60)
+    assert out10["aligned"] is True and out10["months"] == 72 and out5["aligned"] is False and out5["months"] == 60
+
+
+def test_crypto_symbols_map_to_yahoo_pairs_and_are_tagged_crypto():
+    assert ing.CRYPTO == {"BTC": ("BTC-USD", "bitcoin"), "ETH": ("ETH-USD", "ethereum"), "SOL": ("SOL-USD", "solana")}
+    assert ing.asset_type("sol") == "crypto" and ing.asset_type("MSFT") == "stock" and ing.compounding_file("BTC") == "data/compounding_BTC.json"
+    s = Sess(Resp(200, payload([(f"{2020 + i // 12}-{i % 12 + 1:02d}-01 00:00", 100.0 + i, 100.0 + i) for i in range(30)], "BTC-USD")))
+    body = ing.fetch_monthly("btc", s, sleep=lambda x: None)
+    assert s.calls[0][0].endswith("/BTC-USD") and body["symbol"] == "BTC" and body["asset_type"] == "crypto" and body["first_month"] == "2020-01"
+
+
+@pytest.mark.parametrize("t,first", [("BTC", "2016-01"), ("ETH", "2017-12"), ("SOL", "2020-05")])
+def test_real_crypto_payloads_parse_contiguously_and_align_from_their_first_month(t, first):
+    b = ing.finish(ing.parse_chart(json.loads((FIX / f"yahoo_chart_{t}-USD.json").read_text()), t), ticker=t)
+    ms = b["months"]
+    assert b["first_month"] == first and b["asset_type"] == "crypto" and all(cm.month_index(y) - cm.month_index(x) == 1 for x, y in zip(ms, ms[1:]))
+    s10, s5 = ing.trailing_stats(b, date(2026, 12, 6)), ing.trailing_stats(b, date(2026, 12, 6), 60)
+    assert s5["months"] == 60 and s5["aligned"] is False                                    # every crypto asset has 5 full years
+    assert s10["aligned"] is (t != "BTC") and (s10["months"] == 120) is (t == "BTC")
+    json.dumps(b, allow_nan=False)
+
+
+def test_month_end_closes_takes_the_last_daily_price_of_each_utc_month():
+    d = lambda s: int(datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())  # noqa: E731
+    pts = [(d("2026-01-30"), 10.0), (d("2026-01-31"), 11.0), (d("2026-02-01"), 12.0), (d("2026-02-28"), 13.0), (d("2026-03-05"), float("nan")), (d("2026-03-06"), 14.0)]
+    assert ing.month_end_closes(pts) == [("2026-01", 11.0), ("2026-02", 13.0), ("2026-03", 14.0)]
+
+
+def test_crypto_falls_back_to_defillama_when_yahoo_fails_and_says_so():
+    class Both:
+        def __init__(self):
+            self.calls = []
+
+        def get(self, url, params, headers, timeout):
+            self.calls.append(url)
+            if "yahoo" in url:
+                return Resp(503)
+            days = int(params["span"])
+            start = int(params["start"])
+            return Resp(200, {"coins": {"coingecko:bitcoin": {"prices": [{"timestamp": start + i * 86400, "price": 100.0 + (start + i * 86400) / 1e8} for i in range(days)]}}})
+
+    s = Both()
+    body = ing.fetch_monthly("BTC", s, sleep=lambda x: None)
+    assert body["fallback"] is True and "DeFiLlama" in body["source"] and body["asset_type"] == "crypto" and body["symbol"] == "BTC"
+    assert len(body["months"]) > 100 and all(m < "2100" for m in body["months"]) and sum("llama" in c for c in s.calls) >= 7           # chunks of <= 480 daily points
+    with pytest.raises(ing.PriceError):
+        ing.fetch_llama_monthly("MSFT", s)                                                  # no fallback for stocks: Yahoo's error stands

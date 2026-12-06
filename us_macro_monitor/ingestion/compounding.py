@@ -22,7 +22,15 @@ from ..analytics import compounding as cm
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
 UA = "Mozilla/5.0 (compatible; CompanyMicroRadar/1.0; research@local.app)"
 TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-=^]{0,11}$")
-ARCHETYPES = ["MSFT", "XOM", "ASML", "TSM", "NVDA", "V", "SPGI", "SPY", "QQQ", "GLD"]   # mirrored by frontend/lib/compoundingConfig.ts
+ARCHETYPES = ["MSFT", "XOM", "ASML", "TSM", "NVDA", "V", "SPGI", "SPY", "QQQ", "GLD", "BTC", "ETH", "SOL"]   # mirrored by frontend/lib/compoundingConfig.ts
+# Crypto: the user-facing symbol -> (Yahoo symbol, CoinGecko id used by the DeFiLlama fallback). BTC / ETH / SOL here mean the coins, not same-named funds.
+CRYPTO: dict[str, tuple[str, str]] = {"BTC": ("BTC-USD", "bitcoin"), "ETH": ("ETH-USD", "ethereum"), "SOL": ("SOL-USD", "solana")}
+LLAMA_CHART = "https://coins.llama.fi/chart/coingecko:{coin}"
+LLAMA_MAX_POINTS = 480                      # the API refuses more than 500 points per request
+
+
+def asset_type(ticker: str) -> str:
+    return "crypto" if ticker.upper() in CRYPTO else "stock"
 RANGE = "11y"
 
 
@@ -65,21 +73,79 @@ def parse_chart(payload: Any, ticker: str) -> dict:
             "months": [m for m, _ in series], "adj": [round(v, 6) for _, v in series]}
 
 
+def month_end_closes(prices: list[tuple[int, float]]) -> list[tuple[str, float]]:
+    """Daily [(unix_seconds, price)] -> the last daily price of each UTC calendar month (what a monthly close is)."""
+    last: dict[str, tuple[int, float]] = {}
+    for t, v in prices:
+        if not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            continue
+        d = datetime.fromtimestamp(int(t), tz=timezone.utc)
+        key = f"{d.year:04d}-{d.month:02d}"
+        if key not in last or t >= last[key][0]:
+            last[key] = (int(t), float(v))
+    return sorted((k, v) for k, (_, v) in last.items())
+
+
+def fetch_llama_monthly(ticker: str, session: Any = None, today: Optional[date] = None, years: int = 11, sleep: Callable[[float], None] = time.sleep) -> dict:
+    """Crypto fallback: DeFiLlama's keyless coins API (daily prices, <= 500 points per request, so fetched in chunks) reduced to month-end closes.
+    CoinGecko's free tier no longer serves more than a year of history, so it cannot be the long-history fallback."""
+    t = ticker.upper()
+    if t not in CRYPTO:
+        raise PriceError("no crypto fallback for " + t, 404)
+    s = session or requests
+    today = today or date.today()
+    start = datetime(today.year - years, today.month, 1, tzinfo=timezone.utc)
+    end = datetime(today.year, today.month, today.day, tzinfo=timezone.utc)
+    pts: list[tuple[int, float]] = []
+    cur = start
+    while cur < end:
+        span = min(LLAMA_MAX_POINTS, (end - cur).days + 1)
+        try:
+            r = s.get(LLAMA_CHART.format(coin=CRYPTO[t][1]), params={"start": int(cur.timestamp()), "span": span, "period": "1d"}, headers={"User-Agent": UA}, timeout=30)
+        except requests.RequestException as e:
+            raise PriceError("DeFiLlama unreachable: " + type(e).__name__) from e
+        if r.status_code != 200:
+            raise PriceError(f"DeFiLlama HTTP {r.status_code}", r.status_code)
+        coin = ((r.json() or {}).get("coins") or {}).get("coingecko:" + CRYPTO[t][1]) or {}
+        pts += [(p["timestamp"], p["price"]) for p in coin.get("prices", []) if isinstance(p, dict) and "timestamp" in p and "price" in p]
+        cur += timedelta(days=span)
+        sleep(0.3)
+    series = cm.clean(month_end_closes(pts))
+    if len(series) < 2:
+        raise PriceError("not enough monthly history for " + t, 404)
+    return {"symbol": t, "currency": "USD", "first_month": series[0][0], "months": [m for m, _ in series], "adj": [round(v, 6) for _, v in series], "fallback": True,
+            "source": "DeFiLlama coins API (fallback; daily prices reduced to month-end)"}
+
+
 def fetch_monthly(ticker: str, session: Any = None, retries: int = 3, sleep: Callable[[float], None] = time.sleep) -> dict:
     t = ticker.strip().upper()
     if not TICKER_RE.match(t):
         raise PriceError("ticker must be 1-12 characters: letters, digits, '.', '-', '=' or '^'", 422)
+    if t in CRYPTO:
+        try:
+            body = _fetch_yahoo(CRYPTO[t][0], t, session, retries, sleep)
+        except PriceError as e:
+            if e.status == 422:
+                raise
+            body = fetch_llama_monthly(t, session, sleep=sleep)   # a clean fallback, flagged in `source`; its own failure surfaces as the error
+        return finish(body, ticker=t)
+    return finish(_fetch_yahoo(t, t, session, retries, sleep), ticker=t)
+
+
+def _fetch_yahoo(ysym: str, t: str, session: Any, retries: int, sleep: Callable[[float], None]) -> dict:
     s = session or requests
     last = "request failed"
     for attempt in range(retries):
         try:
-            r = s.get(CHART_URL.format(ticker=t), params={"range": RANGE, "interval": "1mo", "events": "div|split"}, headers={"User-Agent": UA}, timeout=30)
+            r = s.get(CHART_URL.format(ticker=ysym), params={"range": RANGE, "interval": "1mo", "events": "div|split"}, headers={"User-Agent": UA}, timeout=30)
         except requests.RequestException as e:
             last = type(e).__name__
         else:
             if r.status_code == 200:
                 try:
-                    return finish(parse_chart(r.json(), t))
+                    body = parse_chart(r.json(), t)
+                    body["symbol"] = t
+                    return body
                 except ValueError as e:
                     raise PriceError("non-JSON response from Yahoo") from e
             if r.status_code == 404:
@@ -92,20 +158,21 @@ def fetch_monthly(ticker: str, session: Any = None, retries: int = 3, sleep: Cal
     raise PriceError(f"{last} from Yahoo after {retries} attempts")
 
 
-def finish(body: dict, now: Optional[datetime] = None) -> dict:
+def finish(body: dict, now: Optional[datetime] = None, ticker: Optional[str] = None) -> dict:
+    t = ticker or body.get("symbol") or ""
     body.update({"basis": "UNOFFICIAL", "adjusted": "split- and dividend-adjusted close (total return, dividends reinvested)", "frequency": "monthly, month-end",
-                 "source": "Yahoo Finance chart API (unofficial, delayed)", "retrieved_at": (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat().replace("+00:00", "Z")})
+                 "asset_type": asset_type(t), "source": body.get("source") or "Yahoo Finance chart API (unofficial, delayed)", "retrieved_at": (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat().replace("+00:00", "Z")})
     return body
 
 
-def trailing_stats(body: dict, today: date) -> Optional[dict]:
-    """Nominal trailing-120-month reference computed at build time (the frontend recomputes it; a test requires both to agree)."""
+def trailing_stats(body: dict, today: date, window: int = cm.WINDOW_MONTHS) -> Optional[dict]:
+    """Nominal trailing-window reference (default 120 months; 60 for the 5Y view) computed at build time. The frontend recomputes it; a test requires both to agree."""
     pts = cm.completed_months(list(zip(body["months"], body["adj"])), today.isoformat())
     if not pts:
         return None
     end = pts[-1][0]
     first = pts[0][0]
-    start, aligned = cm.window_start(first, end)
+    start, aligned = cm.window_start(first, end, window)
     p = dict(pts)
     n = cm.month_index(end) - cm.month_index(start)
     if n < cm.MIN_MONTHS or start not in p:
@@ -122,7 +189,8 @@ def precache(out: Path, tickers: Optional[list[str]] = None, session: Any = None
     for t in tickers or ARCHETYPES:
         try:
             body = fetch_monthly(t, session, sleep=sleep)
-            body["stats"] = trailing_stats(body, today)
+            body["stats"] = trailing_stats(body, today)                      # 10Y
+            body["stats_5y"] = trailing_stats(body, today, 60)
             dest = out / compounding_file(t)
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(json.dumps(body, separators=(",", ":"), allow_nan=False))

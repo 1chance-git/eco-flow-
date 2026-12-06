@@ -1,6 +1,8 @@
 // 10Y $10K: trailing-window compounding of $10,000 (split- and dividend-adjusted total return) against CPI and M2. Historical only:
 // no forecast, projection or target. TypeScript twin of us_macro_monitor/analytics/compounding.py; tests/fixtures/compounding/reference.json
 // (computed by Python) must match this to 1e-9. Missing inputs give null, never 0, NaN or Infinity.
+import { isCrypto } from "./compoundingConfig";
+
 export type Monthly = [string, number][]; // ascending [YYYY-MM, value]
 export const START = 10_000;
 export const WINDOW_MONTHS = 120;
@@ -60,6 +62,9 @@ export interface Compounded {
   nominal_cagr: number | null; real_cagr: number | null; inflation_cagr: number | null;
   spread_vs_inflation: number | null; real_gain_per_year: number; max_drawdown: number | null; spread_vs_spy: number | null;
   cpi_filled: string[]; // interior CPI months that were not published and were interpolated
+  // leaderboard fields (BLOCK 04B), identical to Python: multiple = ending value / $10,000, cagr_pct in percent, the CPI hurdle for the same window
+  multiple: number; cagr_pct: number | null; ending_value: number; real_multiple: number;
+  cpi_hurdle_multiple: number; cpi_hurdle_cagr: number | null; cpi_hurdle_ending: number;
 }
 export function compound(prices: Monthly, cpi: Monthly, end: string, window = WINDOW_MONTHS, spy?: Monthly | null): Compounded | null {
   const p = new Map(clean(prices)), c0 = new Map(clean(cpi));
@@ -85,11 +90,15 @@ export function compound(prices: Monthly, cpi: Monthly, end: string, window = WI
   }
   return { start, end, months: n, aligned, nominal_end: wealth[wealth.length - 1], real_end: real[real.length - 1], hurdle_end: hurdleEnd,
     nominal_cagr: nomC, real_cagr: realC, inflation_cagr: inflC, spread_vs_inflation: nomC === null || inflC === null ? null : nomC - inflC,
-    real_gain_per_year: (real[real.length - 1] - START) / (n / 12), max_drawdown: maxDrawdown(wealth), spread_vs_spy: spread, cpi_filled: fc.filled };
+    real_gain_per_year: (real[real.length - 1] - START) / (n / 12), max_drawdown: maxDrawdown(wealth), spread_vs_spy: spread, cpi_filled: fc.filled,
+    multiple: wealth[wealth.length - 1] / START, cagr_pct: nomC === null ? null : nomC * 100, ending_value: wealth[wealth.length - 1], real_multiple: real[real.length - 1] / START,
+    cpi_hurdle_multiple: hurdleEnd / START, cpi_hurdle_cagr: inflC, cpi_hurdle_ending: hurdleEnd };
 }
 
 // ---- input normalization ----------------------------------------------------------------------------------------------------
-export interface SeriesPayload { symbol: string; points: Monthly; currency: string | null; source: string; retrieved_at: string | null; basis: "UNOFFICIAL" }
+export interface SeriesPayload { symbol: string; points: Monthly; currency: string | null; source: string; retrieved_at: string | null; basis: "UNOFFICIAL"; assetType: "stock" | "crypto" }
+/** "7.59x": the multiple of the starting $10,000, two decimals. */
+export const fmtMultiple = (x: number | null | undefined) => (typeof x === "number" && Number.isFinite(x) ? x.toFixed(2) + "x" : "—");
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
 const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 
@@ -113,7 +122,7 @@ export function parseYahooChart(payload: unknown, ticker: string): SeriesPayload
   const points = clean(pts);
   if (points.length < 2) throw new Error(`not enough monthly history for ${ticker}`);
   return { symbol: String(meta.symbol ?? ticker).toUpperCase(), points, currency: typeof meta.currency === "string" ? meta.currency : null,
-    source: "Yahoo Finance chart API (unofficial, delayed)", retrieved_at: null, basis: "UNOFFICIAL" };
+    source: "Yahoo Finance chart API (unofficial, delayed)", retrieved_at: null, basis: "UNOFFICIAL", assetType: isCrypto(ticker) ? "crypto" : "stock" };
 }
 /** Accepts the build-time / local-API shape ({months, adj}) or a raw Yahoo chart payload. */
 export function normalizeSeries(json: unknown, ticker: string): SeriesPayload {
@@ -123,7 +132,8 @@ export function normalizeSeries(json: unknown, ticker: string): SeriesPayload {
   const points = clean(months.map((m, i) => [String(m), adj[i] as number] as [string, number]));
   if (points.length < 2) throw new Error(`not enough monthly history for ${ticker}`);
   return { symbol: String(o.symbol ?? ticker).toUpperCase(), points, currency: typeof o.currency === "string" ? o.currency : null,
-    source: String(o.source ?? "Yahoo Finance"), retrieved_at: typeof o.retrieved_at === "string" ? o.retrieved_at : null, basis: "UNOFFICIAL" };
+    source: String(o.source ?? "Yahoo Finance"), retrieved_at: typeof o.retrieved_at === "string" ? o.retrieved_at : null, basis: "UNOFFICIAL",
+    assetType: o.asset_type === "crypto" || isCrypto(ticker) ? "crypto" : "stock" };
 }
 
 // ---- comparison: scorecards + chart rows ------------------------------------------------------------------------------------

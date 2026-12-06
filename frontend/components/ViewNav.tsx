@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { GuideButton } from "./guide/RadarGuideDrawer";
 
-export type View = { kind: "macro" } | { kind: "crypto"; asset: string | null } | { kind: "company"; ticker: string | null } | { kind: "compounding"; tickers: string[] | null };
+export type View = { kind: "macro" } | { kind: "crypto"; asset: string | null } | { kind: "company"; ticker: string | null } | { kind: "compounding"; tickers: string[] | null; years: 5 | 10 };
 
 const TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
 
@@ -13,7 +13,7 @@ export function parseHash(hash: string): View {
   if (m[0] === "crypto") return { kind: "crypto", asset: m[1] ? decodeURIComponent(m[1]) : null };
   if (m[0] === "compounding") {
     const t = decodeURIComponent(m[1] ?? "").toUpperCase().split(",").filter((x) => TICKER.test(x));
-    return { kind: "compounding", tickers: t.length ? [...new Set(t)].slice(0, 5) : null };
+    return { kind: "compounding", tickers: t.length ? [...new Set(t)].slice(0, 5) : null, years: /^5y?$/i.test(m[2] ?? "") ? 5 : 10 };
   }
   if (m[0] !== "company") return { kind: "macro" };
   const t = decodeURIComponent(m[1] ?? "").toUpperCase();
@@ -21,7 +21,7 @@ export function parseHash(hash: string): View {
 }
 export const viewHash = (v: View) =>
   v.kind === "macro" ? "#/" : v.kind === "crypto" ? `#/crypto${v.asset ? `/${encodeURIComponent(v.asset)}` : ""}`
-    : v.kind === "compounding" ? `#/compounding${v.tickers?.length ? `/${v.tickers.map(encodeURIComponent).join(",")}` : ""}` : `#/company${v.ticker ? `/${v.ticker}` : ""}`;
+    : v.kind === "compounding" ? `#/compounding${v.tickers?.length ? `/${v.tickers.map(encodeURIComponent).join(",")}${v.years === 5 ? "/5Y" : ""}` : ""}` : `#/company${v.ticker ? `/${v.ticker}` : ""}`;
 
 /** Hash routing (works in the Next app and in the static Cloudflare snapshot alike). */
 export function useView(): [View, (v: View) => void] {
@@ -45,7 +45,7 @@ export function ViewNav({ view, onView }: { view: View; onView: (v: View) => voi
     ["macro", "Macro"],
     ["crypto", "Crypto"],
     ["company", "Company"],
-    ["compounding", "10Y $10K"],
+    ["compounding", "$10K Arena"],
   ];
   const accent: Record<View["kind"], string> = { macro: "bg-cyan-400 text-ink", crypto: "bg-amber-400 text-ink", company: "bg-violet-400 text-ink", compounding: "bg-emerald-400 text-ink" };
   return (
@@ -58,7 +58,7 @@ export function ViewNav({ view, onView }: { view: View; onView: (v: View) => voi
           onClick={(e) => {
             e.preventDefault();
             onView(k === "macro" ? { kind: "macro" } : k === "crypto" ? { kind: "crypto", asset: view.kind === "crypto" ? view.asset : null }
-              : k === "compounding" ? { kind: "compounding", tickers: view.kind === "compounding" ? view.tickers : null } : { kind: "company", ticker: view.kind === "company" ? view.ticker : null });
+              : k === "compounding" ? { kind: "compounding", tickers: view.kind === "compounding" ? view.tickers : null, years: view.kind === "compounding" ? view.years : 10 } : { kind: "company", ticker: view.kind === "company" ? view.ticker : null });
           }}
           className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10.5px] tracking-wide transition-colors sm:px-3 ${
             view.kind === k ? accent[k] : "text-slate-400 hover:text-slate-100"
@@ -101,5 +101,5 @@ export function CryptoHeader({ nav }: { nav: React.ReactNode }) {
 }
 
 export function CompoundingHeader({ nav }: { nav: React.ReactNode }) {
-  return <ModeHeader nav={nav} title="10Y $10K COMPOUNDING" subtitle="Read-only · total return vs CPI & M2 · history only" beacon="bg-emerald-400" guide="compounding" />;
+  return <ModeHeader nav={nav} title="$10K ARENA · 5Y / 10Y" subtitle="Read-only · total return vs CPI & M2 · history only" beacon="bg-emerald-400" guide="compounding" />;
 }

@@ -124,6 +124,9 @@ def compound(prices: Series, cpi: Series, end_month: str, window: int = WINDOW_M
         "nominal_cagr": nom_cagr, "real_cagr": real_cagr, "inflation_cagr": infl_cagr,
         "spread_vs_inflation": None if nom_cagr is None or infl_cagr is None else nom_cagr - infl_cagr,
         "real_gain_per_year": (real[-1] - START) / (n / 12.0), "max_drawdown": max_drawdown(wealth), "spread_vs_spy": None, "cpi_filled": cpi_filled,
+        # leaderboard fields (BLOCK 04B): multiple = ending value / $10,000; cagr_pct in percent; the CPI hurdle for the same window
+        "multiple": wealth[-1] / START, "cagr_pct": None if nom_cagr is None else nom_cagr * 100.0, "ending_value": wealth[-1],
+        "real_multiple": real[-1] / START, "cpi_hurdle_multiple": hurdle[-1] / START, "cpi_hurdle_cagr": infl_cagr, "cpi_hurdle_ending": hurdle[-1],
     }
     if spy:
         s = dict(clean(spy))

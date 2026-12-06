@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { clean, type Monthly, normalizeSeries, type SeriesPayload } from "./compounding";
-import { ARCHETYPE_TICKERS, precachedSeriesUrl, TICKER_RE } from "./compoundingConfig";
+import { ARCHETYPE_TICKERS, precachedSeriesUrl, TICKER_RE, yahooSymbol } from "./compoundingConfig";
 import { SNAPSHOT, snapshotDataFile } from "./snapshot";
 
 // Public site: pre-cached archetypes (data/compounding_<T>.json) load instantly; any other ticker goes through the Pages Function /px/<T>
@@ -29,7 +29,7 @@ export function loadSeries(ticker: string): Promise<SeriesPayload> {
         const pre = await getJson(precachedSeriesUrl(t)).then((j) => normalizeSeries(j, t)).catch(() => null);
         if (pre) return pre;
       }
-      const url = SNAPSHOT ? `px/${encodeURIComponent(t)}` : `/api/v1/compounding/${encodeURIComponent(t)}`;
+      const url = SNAPSHOT ? `px/${encodeURIComponent(yahooSymbol(t))}` : `/api/v1/compounding/${encodeURIComponent(t)}`;
       return normalizeSeries(await getJson(url), t);
     })();
     memo.set(t, p);

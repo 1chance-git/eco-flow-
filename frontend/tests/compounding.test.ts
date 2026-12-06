@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { cagr, clean, compare, compound, completedMonths, type Monthly, maxDrawdown, normalizeSeries, parseYahooChart, shift, toCsv, windowStart } from "../lib/compounding";
-import { BASKETS, DEFAULT_BASKET, MAX_TICKERS, precachedSeriesUrl } from "../lib/compoundingConfig";
+import { cagr, clean, compare, compound, completedMonths, fmtMultiple, type Monthly, maxDrawdown, normalizeSeries, parseYahooChart, shift, toCsv, windowStart } from "../lib/compounding";
+import { ARCHETYPE_TICKERS, BASKETS, DEFAULT_BASKET, isCrypto, MAX_TICKERS, precachedSeriesUrl, yahooSymbol } from "../lib/compoundingConfig";
 
 const FIX = join(process.cwd(), "..", "tests", "fixtures", "compounding");
 const END = "2026-10";
@@ -14,13 +14,42 @@ const flat = (n: number, v = 1): Monthly => Array.from({ length: n }, (_, i) => 
 const grow = (n: number, total: number): Monthly => Array.from({ length: n }, (_, i) => [shift(END, -(n - 1 - i)), 100 * Math.pow(total, i / (n - 1))]);
 const near = (a: number | null, b: number, tol = 1e-9) => assert.ok(a !== null && Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test("matches the Python reference to 1e-9 (full 10 years, IPO-aligned, too-short)", () => {
+test("matches the Python reference to 1e-9 for 5Y and 10Y windows (synthetic, IPO-aligned, too-short, and real BTC / ETH / SOL)", () => {
   const ref = JSON.parse(readFileSync(join(FIX, "reference.json"), "utf8"));
+  assert.deepEqual(ref.windows, [60, 120]); assert.deepEqual(Object.keys(ref.series), ["FULL", "IPO", "SHORT", "BTC", "ETH", "SOL"]);
+  let checked = 0;
   for (const [k, v] of Object.entries<Monthly>(ref.series)) {
-    const got = compound(v, ref.cpi, ref.end, 120, ref.spy), exp = ref.expected[k];
-    if (exp === null) { assert.equal(got, null, k); continue; }
-    for (const [f, e] of Object.entries(exp)) { if (typeof e === "number") near((got as unknown as Record<string, number>)[f], e); else assert.deepEqual((got as unknown as Record<string, unknown>)[f], e, `${k}.${f}`); }
+    for (const w of ref.windows as number[]) {
+      const got = compound(v, ref.cpi, ref.end, w, ref.spy), exp = ref.expected[`${k}@${w}`];
+      if (exp === null) { assert.equal(got, null, `${k}@${w}`); continue; }
+      for (const [f, e] of Object.entries(exp)) { if (typeof e === "number") near((got as unknown as Record<string, number>)[f], e); else assert.deepEqual((got as unknown as Record<string, unknown>)[f], e, `${k}@${w}.${f}`); checked++; }
+    }
   }
+  assert.ok(checked > 150);
+  const sol10 = compound(ref.series.SOL, ref.cpi, ref.end, 120, ref.spy)!, sol5 = compound(ref.series.SOL, ref.cpi, ref.end, 60, ref.spy)!;
+  assert.deepEqual([sol10.aligned, sol10.start], [true, "2020-05"]); assert.deepEqual([sol5.aligned, sol5.months], [false, 60]);       // SOL: aligned in 10Y, a full window in 5Y
+  assert.equal(compound(ref.series.ETH, ref.cpi, ref.end, 120, ref.spy)!.start, "2017-12");
+});
+test("5Y vs 10Y: same series, half the window, CPI hurdle rescaled; leaderboard fields; multiple formatting", () => {
+  const ten = compound(grow(121, 4), grow(121, 1.5), END, 120)!, five = compound(grow(121, 4), grow(121, 1.5), END, 60)!;
+  assert.deepEqual([ten.months, five.months, five.start], [120, 60, "2021-10"]);
+  near(ten.multiple, 4); near(five.multiple, 2); near(ten.cagr_pct, (Math.pow(4, 0.1) - 1) * 100); near(five.cagr_pct, ten.cagr_pct!);
+  near(ten.cpi_hurdle_multiple, 1.5); near(five.cpi_hurdle_multiple, Math.sqrt(1.5)); near(ten.cpi_hurdle_ending, 15000); near(five.cpi_hurdle_cagr, Math.pow(1.5, 0.1) - 1);
+  near(five.real_multiple, 2 / Math.sqrt(1.5)); near(ten.ending_value, 40000);
+  const c5 = compare([{ ticker: "A", points: grow(133, 4) }], grow(140, 1.5), grow(140, 1.9), "2026-12-04", null, 60)!, c10 = compare([{ ticker: "A", points: grow(133, 4) }], grow(140, 1.5), grow(140, 1.9), "2026-12-04", null, 120)!;
+  assert.deepEqual([c5.baseline!.months, c10.baseline!.months, c5.rows.length, c10.rows.length], [60, 120, 61, 121]);
+  assert.ok(c5.baseline!.hurdle_end < c10.baseline!.hurdle_end); near(c5.rows[0].hurdle_n as number, 10000); near(c5.rows[0].m2_n as number, 10000);
+  assert.equal(fmtMultiple(7.5894), "7.59x"); assert.equal(fmtMultiple(0.5), "0.50x"); assert.equal(fmtMultiple(12), "12.00x"); assert.equal(fmtMultiple(null), "—"); assert.equal(fmtMultiple(NaN), "—");
+});
+test("crypto config: symbols map to Yahoo pairs, are typed crypto, and ship in the archetypes and baskets", () => {
+  assert.deepEqual(["BTC", "ETH", "SOL"].map(yahooSymbol), ["BTC-USD", "ETH-USD", "SOL-USD"]); assert.equal(yahooSymbol("msft"), "MSFT");
+  assert.ok(isCrypto("sol") && !isCrypto("MSFT")); for (const t of ["BTC", "ETH", "SOL"]) assert.ok((ARCHETYPE_TICKERS as readonly string[]).includes(t));
+  assert.equal(normalizeSeries({ symbol: "BTC", months: ["2025-01", "2025-02"], adj: [1, 2] }, "BTC").assetType, "crypto");
+  assert.equal(normalizeSeries({ symbol: "X", months: ["2025-01", "2025-02"], adj: [1, 2], asset_type: "crypto" }, "X").assetType, "crypto");
+  assert.equal(normalizeSeries({ symbol: "MSFT", months: ["2025-01", "2025-02"], adj: [1, 2] }, "MSFT").assetType, "stock");
+  const sc = BASKETS.find((b) => b.id === "stocks-crypto")!; assert.deepEqual([sc.tickers, sc.years], [["MSFT", "TSM", "BTC", "SOL"], 5]);
+  assert.deepEqual(BASKETS.find((b) => b.id === "semis-energy")!.tickers, ["MSFT", "ASML", "TSM", "XOM"]); assert.deepEqual(BASKETS.find((b) => b.id === "hard-spy")!.tickers, ["BTC", "GLD", "XOM", "SPY"]);
+  for (const b of BASKETS) assert.ok(b.tickers.length >= 2 && b.tickers.length <= MAX_TICKERS);
 });
 test("$10,000 doubles in ten years; CAGR exact; flat CPI means no hurdle", () => {
   const o = compound(grow(121, 2), flat(121), END)!;
@@ -98,7 +127,7 @@ test("compare(): one common end month, per-ticker IPO start, hurdle and M2 rows,
 });
 test("config: default basket, one-tap baskets and the cap", () => {
   assert.deepEqual(DEFAULT_BASKET, ["MSFT", "XOM", "ASML", "TSM", "SPY"]); assert.equal(MAX_TICKERS, 5);
-  assert.deepEqual(BASKETS.map((b) => b.tickers.join("·")), ["MSFT·NVDA·ASML·TSM", "XOM·GLD·V·SPY"]);
+  assert.deepEqual(BASKETS.slice(3).map((b) => b.tickers.join("·")), ["MSFT·NVDA·ASML·TSM", "XOM·GLD·V·SPY"]);
   assert.equal(precachedSeriesUrl("brk-b"), "data/compounding_BRK_B.json");
 });
 

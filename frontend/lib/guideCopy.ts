@@ -208,8 +208,8 @@ const COMPOUNDING: GuideSection[] = [
     id: "big-picture",
     title: "1 · The big picture",
     blocks: [
-      { p: "This view asks a backward-looking question: if you had put $10,000 into each stock ten years ago and reinvested every dividend, what would it be worth today, and how much of that is real purchasing power after inflation? Everything is measured from the past; nothing is projected." },
-      { p: "Prices are split- and dividend-adjusted month-end closes from Yahoo Finance (unofficial and delayed). Inflation is the US CPI and money supply is M2, both from the Federal Reserve's FRED database. " + NO_ADVICE },
+      { p: "This view asks a backward-looking question: if you had put $10,000 into each asset five or ten years ago (the 5Y | 10Y switch) and reinvested every dividend, what would it be worth today, and how much of that is real purchasing power after inflation? Stocks, funds and the crypto coins BTC, ETH and SOL can be mixed. Everything is measured from the past; nothing is projected." },
+      { p: "The leaderboard ranks each asset by what the $10,000 became, shown as a multiple (7.59x), an annual rate and a dollar amount, with the CPI hurdle as the baseline row. Prices are split- and dividend-adjusted month-end closes from Yahoo Finance (unofficial and delayed; crypto uses the USD pairs). Inflation is the US CPI and money supply is M2, both from the Federal Reserve's FRED database. " + NO_ADVICE },
     ],
   },
   {
@@ -252,7 +252,7 @@ const COMPOUNDING: GuideSection[] = [
 
 export const GUIDE: Record<GuideView, { title: string; subtitle: string; sections: GuideSection[] }> = {
   macro: { title: "How to read the Macro Weather Radar", subtitle: "US sector money flows, gauges and integrity checks", sections: MACRO },
-  compounding: { title: "How to read the 10Y $10K view", subtitle: "Trailing 10-year total return vs inflation and M2 (history only)", sections: COMPOUNDING },
+  compounding: { title: "How to read the $10K Arena", subtitle: "Trailing 5- or 10-year total return vs inflation and M2, stocks and crypto (history only)", sections: COMPOUNDING },
   crypto: { title: "How to read the Crypto Liquidity view", subtitle: "Stablecoins, on-chain fees and sentiment (unofficial data)", sections: CRYPTO },
   company: { title: "How to read the Company Micro-Radar", subtitle: "SEC filings: cash flows, engine gauges and valuation", sections: COMPANY },
 };
