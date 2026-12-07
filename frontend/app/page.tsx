@@ -15,6 +15,7 @@ import { CryptoRadar } from "@/components/crypto/CryptoRadar";
 import { CompanyRadar } from "@/components/company/CompanyRadar";
 import { CompanyHeader, CompoundingHeader, CryptoHeader, useView, ViewNav } from "@/components/ViewNav";
 import { CompoundingView } from "@/components/compounding/CompoundingView";
+import { FoxHedgehogIntelPanel } from "@/components/intel/FoxHedgehogIntelPanel";
 import { useApi } from "@/lib/api";
 import { TABLE_PATH, valueAtQuarterEnd } from "@/lib/macroTable";
 import type { BalanceSheets, Flows, Gauges, Overview, Reconciliation, SnapshotKey, Timeseries } from "@/lib/types";
@@ -87,6 +88,7 @@ function MacroPage({ nav }: { nav: React.ReactNode }) {
         <PulseStrip data={overview.data} error={overview.error} />
         <StockFlowRadar flows={flows.data} flowsError={flows.error} sheets={sheets.data} sheetsError={sheets.error} overview={overview.data} gauges={gauges.data} aligned={aligned} />
         <StormGauges data={gauges.data} error={gauges.error} />
+        <FoxHedgehogIntelPanel view="macro" />
         <MacroAudit flows={flows.data} recon={recon.data} sheets={sheets.data} table={table.data} tableError={table.error} />
 
         <section aria-label="Detail views" className="space-y-3">

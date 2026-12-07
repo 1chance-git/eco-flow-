@@ -57,6 +57,15 @@ redistributed). Locally, `./start.sh` installs `requirements-market.txt` (yfinan
 shows an unofficial quote, market cap and two valuation ratios, labelled UNOFFICIAL · YAHOO. For local SEC
 calls, export `SEC_USER_AGENT` in your shell before `./start.sh`.
 
+## Fox & Hedgehog X-intelligence (Supabase, read-only)
+
+The Macro, Crypto and $10K Arena views show a "Fox & Hedgehog" panel from your nightly 9 PM digests. The deploy workflow compiles in only the
+public project URL and the **publishable anon key** (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` secrets); the browser then
+does read-only `GET` requests to `/rest/v1/`. A service-role / `sb_secret_` key is refused at build time (never embedded or printed). Set the
+optional repository variable `NEXT_PUBLIC_GROK_DIGEST_TABLE` to name the table; otherwise it is found from the PostgREST OpenAPI document, or by
+probing common names (`grok_digests`, `x_intel`, ...). Add a `select` RLS policy for the `anon` role on that table or the panel shows
+"Awaiting 9 PM Supabase Digest". The summaries never feed any gauge, balance sheet or valuation.
+
 ## Optional: keep it private
 
 `*.pages.dev` sites are public by default (the page sets `noindex`, so search engines skip it).

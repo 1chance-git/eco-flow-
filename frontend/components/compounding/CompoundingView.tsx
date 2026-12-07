@@ -7,6 +7,7 @@ import { InfoTip } from "@/components/guide/InfoTip";
 import { type Comparison, compare, fmtMultiple, type Monthly, toCsv } from "@/lib/compounding";
 import { type SeriesState, useBaseline, useSeries } from "@/lib/compoundingApi";
 import { ARCHETYPE_TICKERS, ASSET_NAMES, BASKETS, BENCHMARK, CRYPTO_IDS, DEFAULT_BASKET, isCrypto, MAX_TICKERS, MIN_TICKERS, NON_COMPANY, PALETTE, TICKER_RE } from "@/lib/compoundingConfig";
+import { FoxHedgehogIntelPanel } from "@/components/intel/FoxHedgehogIntelPanel";
 import { Loading } from "@/components/ui";
 
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -183,6 +184,8 @@ export function CompoundingView({ tickers, years, onChange }: { tickers: string[
               </ResponsiveContainer>
             </div>
           </section>
+
+          <FoxHedgehogIntelPanel view="compounding" />
 
           {/* scorecards */}
           <section aria-label="Scorecards" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" data-scorecards="">

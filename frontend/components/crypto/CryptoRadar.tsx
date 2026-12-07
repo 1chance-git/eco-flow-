@@ -8,6 +8,7 @@ import { ExportLink } from "../ExportLink";
 import { InfoTip } from "../guide/InfoTip";
 import { Sparkline } from "../Sparkline";
 import { ErrorBox, Loading } from "../ui";
+import { FoxHedgehogIntelPanel } from "../intel/FoxHedgehogIntelPanel";
 import { CryptoSearchBar } from "./CryptoSearchBar";
 import { CryptoXray } from "./CryptoXray";
 
@@ -162,6 +163,7 @@ export function CryptoRadar({ asset, onAsset }: { asset: string | null; onAsset:
           {o.checks.map((c) => <p key={c.check_id} className="mt-3 font-mono text-[10px] text-slate-500">Cross-check {c.status} · residual {isNum(c.residual) ? `${(c.residual * 100).toFixed(2)}%` : "—"} (tolerance {isNum(c.tolerance) ? `${c.tolerance * 100}%` : "—"})</p>)}
         </article>
       </section>
+      <FoxHedgehogIntelPanel view="crypto" />
       <footer className="border-t border-line pt-3 font-mono text-[10.5px] leading-relaxed text-slate-500">
         Unofficial, provisional market data with native UTC timestamps · no forecasts or trading signals · nulls render as Awaiting Data.{" "}
         {o.attribution.map((a, i) => (
