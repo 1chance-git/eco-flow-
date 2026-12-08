@@ -1,6 +1,6 @@
 {
  "mode": "live",
- "run_date": "2026-12-03",
+ "run_date": "2026-12-05",
  "sources": {
   "treasury_federal_tax_deposits_last_record": "2023-02-13",
   "TREASURY": "live (keyless)",
@@ -10,13 +10,13 @@
  },
  "ingestion": {
   "TREASURY_DTS:operating_cash_balance": {
-   "observations": 4904,
-   "inserted": 4904,
+   "observations": 4912,
+   "inserted": 4912,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 1.9,
+   "seconds": 1.5,
    "units_from_metadata": {
     "close_today_bal": "millions_usd",
     "open_today_bal": "millions_usd",
@@ -26,13 +26,13 @@
    "parse_issues": []
   },
   "TREASURY_DTS:deposits_withdrawals_operating_cash": {
-   "observations": 135443,
-   "inserted": 135443,
+   "observations": 135811,
+   "inserted": 135811,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 27.4,
+   "seconds": 29.1,
    "units_from_metadata": {
     "transaction_today_amt": "millions_usd",
     "transaction_mtd_amt": "millions_usd",
@@ -47,7 +47,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": {
     "transaction_today_amt": "millions_usd",
     "transaction_mtd_amt": "millions_usd",
@@ -62,7 +62,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.6,
+   "seconds": 0.8,
    "units_from_metadata": {
     "tax_deposit_today_amt": "millions_usd",
     "tax_deposit_mtd_amt": "millions_usd",
@@ -77,7 +77,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 316,
    "data_origin": "live",
-   "seconds": 0.8,
+   "seconds": 1.0,
    "units_from_metadata": {
     "current_month_gross_rcpt_amt": "usd",
     "current_month_gross_outly_amt": "usd",
@@ -92,7 +92,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.3,
    "units_from_metadata": {
     "current_month_gross_outly_amt": "usd",
     "current_month_app_rcpt_amt": "usd",
@@ -113,7 +113,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 1.0,
+   "seconds": 1.7,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Gross Domestic Product",
@@ -127,7 +127,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "M2",
@@ -149,8 +149,8 @@
    "native_unit": "ratio"
   },
   "FRED:WALCL": {
-   "observations": 1250,
-   "inserted": 1250,
+   "observations": 1251,
+   "inserted": 1251,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
@@ -169,7 +169,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Federal Funds Effective Rate",
@@ -177,13 +177,13 @@
    "native_unit": "percent"
   },
   "FRED:DGS10": {
-   "observations": 9632,
-   "inserted": 9632,
+   "observations": 9634,
+   "inserted": 9634,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.7,
+   "seconds": 0.9,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity, Quoted on an Investment Basis",
@@ -191,13 +191,13 @@
    "native_unit": "percent"
   },
   "FRED:DGS2": {
-   "observations": 9632,
-   "inserted": 9632,
+   "observations": 9634,
+   "inserted": 9634,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 1.0,
+   "seconds": 0.9,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Market Yield on U.S. Treasury Securities at 2-Year Constant Maturity, Quoted on an Investment Basis",
@@ -205,13 +205,13 @@
    "native_unit": "percent"
   },
   "FRED:TOTBKCR": {
-   "observations": 1925,
-   "inserted": 1925,
+   "observations": 1926,
+   "inserted": 1926,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.9,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Bank Credit, All Commercial Banks",
@@ -225,7 +225,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Households and Nonprofit Organizations; Debt Securities and Loans; Liability, Level",
@@ -239,7 +239,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.7,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Domestic Nonfinancial Sectors; Debt Securities and Loans; Liability, Level",
@@ -253,7 +253,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "All Sectors; Debt Securities and Loans; Liability, Level",
@@ -267,7 +267,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Nonfinancial Corporate Business; Debt Securities and Loans; Liability, Level",
@@ -295,7 +295,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.4,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Personal Consumption Expenditures: Chain-type Price Index",
@@ -303,13 +303,13 @@
    "native_unit": "index"
   },
   "FRED:WRESBAL": {
-   "observations": 1926,
-   "inserted": 1926,
+   "observations": 1927,
+   "inserted": 1927,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.7,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Liabilities and Capital: Other Factors Draining Reserve Balances: Reserve Balances with Federal Reserve Banks: Week Average",
@@ -317,13 +317,13 @@
    "native_unit": "millions_usd"
   },
   "FRED:RRPONTSYD": {
-   "observations": 6214,
-   "inserted": 6214,
+   "observations": 6216,
+   "inserted": 6216,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.6,
+   "seconds": 0.8,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Overnight Reverse Repurchase Agreements: Treasury Securities Sold by the Federal Reserve in the Temporary Open Market Operations",
@@ -337,7 +337,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.6,
+   "seconds": 0.5,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Household Debt Service Payments as a Percent of Disposable Personal Income",
@@ -373,13 +373,13 @@
    "native_unit": "percent"
   },
   "FRED:UNRATE": {
-   "observations": 442,
-   "inserted": 442,
+   "observations": 443,
+   "inserted": 443,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.7,
+   "seconds": 0.6,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Unemployment Rate",
@@ -393,11 +393,11 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.9,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Industrial Production: Total Index",
-   "units_label": "Index 2022=100",
+   "units_label": "Index 2017=100",
    "native_unit": "index"
   },
   "FRED:PPIACO": {
@@ -407,12 +407,124 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.5,
+   "seconds": 0.7,
    "units_from_metadata": null,
    "parse_issues": [],
    "title": "Producer Price Index by Commodity: All Commodities",
    "units_label": "Index 1982=100",
    "native_unit": "index"
+  },
+  "FRED:BAMLH0A0HYM2": {
+   "observations": 794,
+   "inserted": 794,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.9,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "ICE BofA US High Yield Index Option-Adjusted Spread",
+   "units_label": "Percent",
+   "native_unit": "percent"
+  },
+  "FRED:DEXUSEU": {
+   "observations": 7276,
+   "inserted": 7276,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.9,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "U.S. Dollars to Euro Spot Exchange Rate",
+   "units_label": "U.S. Dollars to One Euro",
+   "native_unit": "fx_rate"
+  },
+  "FRED:DEXUSUK": {
+   "observations": 9626,
+   "inserted": 9626,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 1.2,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "U.S. Dollars to U.K. Pound Sterling Spot Exchange Rate",
+   "units_label": "U.S. Dollars to One U.K. Pound Sterling",
+   "native_unit": "fx_rate"
+  },
+  "FRED:DEXTAUS": {
+   "observations": 9626,
+   "inserted": 9626,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.9,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "Taiwan Dollars to U.S. Dollar Spot Exchange Rate",
+   "units_label": "Taiwan Dollars to One U.S. Dollar",
+   "native_unit": "fx_rate"
+  },
+  "FRED:DEXJPUS": {
+   "observations": 9626,
+   "inserted": 9626,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.8,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "Japanese Yen to U.S. Dollar Spot Exchange Rate",
+   "units_label": "Japanese Yen to One U.S. Dollar",
+   "native_unit": "fx_rate"
+  },
+  "FRED:DEXKOUS": {
+   "observations": 9626,
+   "inserted": 9626,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.8,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "South Korean Won to U.S. Dollar Spot Exchange Rate",
+   "units_label": "South Korean Won to One U.S. Dollar",
+   "native_unit": "fx_rate"
+  },
+  "FRED:DEXSZUS": {
+   "observations": 9626,
+   "inserted": 9626,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 1.0,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "Swiss Francs to U.S. Dollar Spot Exchange Rate",
+   "units_label": "Swiss Francs to One U.S. Dollar",
+   "native_unit": "fx_rate"
+  },
+  "FRED:DEXCAUS": {
+   "observations": 9626,
+   "inserted": 9626,
+   "duplicates_ignored": 0,
+   "conflicts_rejected": 0,
+   "revisions_detected": 0,
+   "data_origin": "live",
+   "seconds": 0.9,
+   "units_from_metadata": null,
+   "parse_issues": [],
+   "title": "Canadian Dollars to U.S. Dollar Spot Exchange Rate",
+   "units_label": "Canadian Dollars to One U.S. Dollar",
+   "native_unit": "fx_rate"
   },
   "BEA_NIPA:T10105,T50305,T11200": {
    "observations": 4466,
@@ -421,18 +533,18 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 17.9,
+   "seconds": 2.9,
    "units_from_metadata": null,
    "parse_issues": []
   },
   "DEFILLAMA:stablecoin_charts": {
-   "observations": 6582,
-   "inserted": 6582,
+   "observations": 6586,
+   "inserted": 6586,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.6,
+   "seconds": 1.0,
    "units_from_metadata": null,
    "parse_issues": []
   },
@@ -448,8 +560,8 @@
    "parse_issues": []
   },
   "DEFILLAMA:tvl": {
-   "observations": 3354,
-   "inserted": 3354,
+   "observations": 3356,
+   "inserted": 3356,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
@@ -459,13 +571,13 @@
    "parse_issues": []
   },
   "DEFILLAMA:fees": {
-   "observations": 3174,
-   "inserted": 3174,
+   "observations": 3176,
+   "inserted": 3176,
    "duplicates_ignored": 0,
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.3,
+   "seconds": 0.4,
    "units_from_metadata": null,
    "parse_issues": []
   },
@@ -487,7 +599,7 @@
    "conflicts_rejected": 0,
    "revisions_detected": 0,
    "data_origin": "live",
-   "seconds": 0.2,
+   "seconds": 0.1,
    "units_from_metadata": null,
    "parse_issues": []
   },
@@ -551,28 +663,28 @@
  },
  "treasury_reconciliation": {
   "TGA_DAILY_IDENTITY": {
-   "n": 1294,
-   "validated": 1158,
+   "n": 1296,
+   "validated": 1160,
    "failed": 0,
    "provisional": 0,
    "awaiting": 136,
    "max_abs_residual": 1.000000000139778e-06,
-   "max_abs_residual_date": "2026-10-27",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "TGA_CONTINUITY": {
-   "n": 1293,
-   "validated": 1293,
+   "n": 1295,
+   "validated": 1295,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "DTS_DEP_ITEMIZED_VS_TOTAL": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -581,18 +693,18 @@
    "data_origin": "live"
   },
   "DTS_DEP_TOTALS_CROSS_TABLE": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "DTS_WDL_ITEMIZED_VS_TOTAL": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -601,18 +713,18 @@
    "data_origin": "live"
   },
   "DTS_WDL_TOTALS_CROSS_TABLE": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "DTS_MTD_DAILY_DELTA_DEP": {
-   "n": 695,
-   "validated": 693,
+   "n": 697,
+   "validated": 695,
    "failed": 2,
    "provisional": 0,
    "awaiting": 0,
@@ -631,8 +743,8 @@
    "data_origin": "live"
   },
   "DTS_MTD_DAILY_DELTA_WDL": {
-   "n": 695,
-   "validated": 693,
+   "n": 697,
+   "validated": 695,
    "failed": 2,
    "provisional": 0,
    "awaiting": 0,
@@ -702,77 +814,77 @@
   }
  },
  "transactions": {
-  "posted": 131057,
-  "verified": 731,
-  "unallocated": 120092,
-  "provisional": 10234,
-  "discrepancy_entries": 1248,
-  "total_in_ledger": 132943,
+  "posted": 131413,
+  "verified": 733,
+  "unallocated": 120418,
+  "provisional": 10262,
+  "discrepancy_entries": 1250,
+  "total_in_ledger": 133301,
   "by_status": {
-   "unallocated": 120092,
-   "validated": 731,
-   "provisional": 12120
+   "unallocated": 120418,
+   "validated": 733,
+   "provisional": 12150
   },
   "by_instrument": {
-   "tga_cash": 132305,
+   "tga_cash": 132663,
    "goods_services_trade": 638
   }
  },
  "balance_sheets": {
-  "as_of": "2026-12-01",
+  "as_of": "2026-12-03",
   "inputs": {
    "DTS_TGA_CLOSE": {
-    "observation_date": "2026-12-01",
-    "period_end_date": "2026-12-01",
+    "observation_date": "2026-12-03",
+    "period_end_date": "2026-12-03",
     "age_days": 0,
     "max_days": 4,
-    "value_trillions_usd": 0.942107,
+    "value_trillions_usd": 0.888126,
     "status": "used"
    },
    "WALCL": {
-    "observation_date": "2026-11-25",
-    "period_end_date": "2026-11-25",
-    "age_days": 6,
+    "observation_date": "2026-12-02",
+    "period_end_date": "2026-12-02",
+    "age_days": 1,
     "max_days": 10,
-    "value_trillions_usd": 6.732044,
+    "value_trillions_usd": 6.737773,
     "status": "used"
    },
    "WRESBAL": {
-    "observation_date": "2026-11-25",
-    "period_end_date": "2026-11-25",
-    "age_days": 6,
+    "observation_date": "2026-12-02",
+    "period_end_date": "2026-12-02",
+    "age_days": 1,
     "max_days": 10,
-    "value_trillions_usd": 2.963667,
+    "value_trillions_usd": 2.905422,
     "status": "used"
    },
    "RRPONTSYD": {
-    "observation_date": "2026-12-01",
-    "period_end_date": "2026-12-01",
+    "observation_date": "2026-12-03",
+    "period_end_date": "2026-12-03",
     "age_days": 0,
     "max_days": 10,
-    "value_trillions_usd": 0.00057,
+    "value_trillions_usd": 0.00094,
     "status": "used"
    },
    "GFDEBTN": {
     "observation_date": "2026-04-01",
     "period_end_date": "2026-06-30",
-    "age_days": 154,
+    "age_days": 156,
     "max_days": 200,
     "value_trillions_usd": 39.462398,
     "status": "used"
    },
    "TOTBKCR": {
-    "observation_date": "2026-11-18",
-    "period_end_date": "2026-11-18",
-    "age_days": 13,
+    "observation_date": "2026-11-25",
+    "period_end_date": "2026-11-25",
+    "age_days": 8,
     "max_days": 15,
-    "value_trillions_usd": 20.147355400000002,
+    "value_trillions_usd": 20.1962528,
     "status": "used"
    },
    "BCNSDODNS": {
     "observation_date": "2026-04-01",
     "period_end_date": "2026-06-30",
-    "age_days": 154,
+    "age_days": 156,
     "max_days": 200,
     "value_trillions_usd": 15.698562,
     "status": "used"
@@ -780,7 +892,7 @@
    "CMDEBT": {
     "observation_date": "2026-04-01",
     "period_end_date": "2026-06-30",
-    "age_days": 154,
+    "age_days": 156,
     "max_days": 200,
     "value_trillions_usd": 21.377787,
     "status": "used"
@@ -788,17 +900,17 @@
   },
   "sheets": {
    "federal_reserve": {
-    "assets": 6.732044,
-    "liabilities": 3.9063440000000003,
-    "equity_or_derived": 2.8257,
-    "net_financial_position": 2.8257,
+    "assets": 6.737773,
+    "liabilities": 3.7944880000000003,
+    "equity_or_derived": 2.9432849999999995,
+    "net_financial_position": 2.9432849999999995,
     "missing_inputs": [],
     "positions": [
      {
       "sector": "federal_reserve",
       "instrument": "treasury_general_account",
-      "observation_date": "2026-12-01",
-      "amount": -0.942107,
+      "observation_date": "2026-12-03",
+      "amount": -0.888126,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "TREASURY_DTS",
@@ -809,8 +921,8 @@
      {
       "sector": "federal_reserve",
       "instrument": "fed_total_assets",
-      "observation_date": "2026-12-01",
-      "amount": 6.732044,
+      "observation_date": "2026-12-03",
+      "amount": 6.737773,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "FRED:WALCL",
@@ -821,8 +933,8 @@
      {
       "sector": "federal_reserve",
       "instrument": "bank_reserves",
-      "observation_date": "2026-12-01",
-      "amount": -2.963667,
+      "observation_date": "2026-12-03",
+      "amount": -2.905422,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "FRED:WRESBAL",
@@ -833,8 +945,8 @@
      {
       "sector": "federal_reserve",
       "instrument": "reverse_repo",
-      "observation_date": "2026-12-01",
-      "amount": -0.00057,
+      "observation_date": "2026-12-03",
+      "amount": -0.00094,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "FRED:RRPONTSYD",
@@ -845,8 +957,8 @@
      {
       "sector": "federal_reserve",
       "instrument": "fed_other_liabilities_and_capital",
-      "observation_date": "2026-12-01",
-      "amount": -2.8257,
+      "observation_date": "2026-12-03",
+      "amount": -2.9432849999999995,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -857,17 +969,17 @@
     ]
    },
    "us_treasury": {
-    "assets": 0.942107,
+    "assets": 0.888126,
     "liabilities": 39.462398,
-    "equity_or_derived": 38.520291,
-    "net_financial_position": -38.520291,
+    "equity_or_derived": 38.574272,
+    "net_financial_position": -38.574272,
     "missing_inputs": [],
     "positions": [
      {
       "sector": "us_treasury",
       "instrument": "treasury_general_account",
-      "observation_date": "2026-12-01",
-      "amount": 0.942107,
+      "observation_date": "2026-12-03",
+      "amount": 0.888126,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "TREASURY_DTS",
@@ -878,7 +990,7 @@
      {
       "sector": "us_treasury",
       "instrument": "treasury_securities",
-      "observation_date": "2026-12-01",
+      "observation_date": "2026-12-03",
       "amount": -39.462398,
       "side": "liability",
       "unit": "trillions_usd",
@@ -890,8 +1002,8 @@
      {
       "sector": "us_treasury",
       "instrument": "treasury_net_worth",
-      "observation_date": "2026-12-01",
-      "amount": 38.520291,
+      "observation_date": "2026-12-03",
+      "amount": 38.574272,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -902,17 +1014,17 @@
     ]
    },
    "commercial_banks": {
-    "assets": 23.111022400000003,
+    "assets": 23.1016748,
     "liabilities": 0,
-    "equity_or_derived": 23.111022400000003,
-    "net_financial_position": 23.111022400000003,
+    "equity_or_derived": 23.1016748,
+    "net_financial_position": 23.1016748,
     "missing_inputs": [],
     "positions": [
      {
       "sector": "commercial_banks",
       "instrument": "bank_reserves",
-      "observation_date": "2026-12-01",
-      "amount": 2.963667,
+      "observation_date": "2026-12-03",
+      "amount": 2.905422,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "FRED:WRESBAL",
@@ -923,8 +1035,8 @@
      {
       "sector": "commercial_banks",
       "instrument": "bank_credit",
-      "observation_date": "2026-12-01",
-      "amount": 20.147355400000002,
+      "observation_date": "2026-12-03",
+      "amount": 20.1962528,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "FRED:TOTBKCR",
@@ -935,8 +1047,8 @@
      {
       "sector": "commercial_banks",
       "instrument": "bank_deposits_funding_and_equity_unidentified",
-      "observation_date": "2026-12-01",
-      "amount": -23.111022400000003,
+      "observation_date": "2026-12-03",
+      "amount": -23.1016748,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -956,7 +1068,7 @@
      {
       "sector": "households_nonfinancial_firms",
       "instrument": "nonfinancial_corporate_debt",
-      "observation_date": "2026-12-01",
+      "observation_date": "2026-12-03",
       "amount": -15.698562,
       "side": "liability",
       "unit": "trillions_usd",
@@ -968,7 +1080,7 @@
      {
       "sector": "households_nonfinancial_firms",
       "instrument": "household_debt",
-      "observation_date": "2026-12-01",
+      "observation_date": "2026-12-03",
       "amount": -21.377787,
       "side": "liability",
       "unit": "trillions_usd",
@@ -980,7 +1092,7 @@
      {
       "sector": "households_nonfinancial_firms",
       "instrument": "hnf_net_worth_unidentified",
-      "observation_date": "2026-12-01",
+      "observation_date": "2026-12-03",
       "amount": 37.076349,
       "side": "equity",
       "unit": "trillions_usd",
@@ -1002,17 +1114,17 @@
     "positions": []
    },
    "residual_sector": {
-    "assets": 0.00057,
+    "assets": 0.00094,
     "liabilities": 0,
-    "equity_or_derived": 0.00057,
-    "net_financial_position": 0.00057,
+    "equity_or_derived": 0.00094,
+    "net_financial_position": 0.00094,
     "missing_inputs": [],
     "positions": [
      {
       "sector": "residual_sector",
       "instrument": "reverse_repo",
-      "observation_date": "2026-12-01",
-      "amount": 0.00057,
+      "observation_date": "2026-12-03",
+      "amount": 0.00094,
       "side": "asset",
       "unit": "trillions_usd",
       "source": "FRED:RRPONTSYD",
@@ -1023,8 +1135,8 @@
      {
       "sector": "residual_sector",
       "instrument": "residual_sector_net",
-      "observation_date": "2026-12-01",
-      "amount": -0.00057,
+      "observation_date": "2026-12-03",
+      "amount": -0.00094,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -1036,16 +1148,16 @@
    },
    "unallocated": {
     "assets": 76.538747,
-    "liabilities": 26.879399400000004,
-    "equity_or_derived": 49.659347600000004,
-    "net_financial_position": 49.6593476,
+    "liabilities": 26.9340258,
+    "equity_or_derived": 49.6047212,
+    "net_financial_position": 49.6047212,
     "missing_inputs": [],
     "positions": [
      {
       "sector": "unallocated",
       "instrument": "fed_total_assets",
-      "observation_date": "2026-12-01",
-      "amount": -6.732044,
+      "observation_date": "2026-12-03",
+      "amount": -6.737773,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "FRED:WALCL",
@@ -1056,7 +1168,7 @@
      {
       "sector": "unallocated",
       "instrument": "treasury_securities",
-      "observation_date": "2026-12-01",
+      "observation_date": "2026-12-03",
       "amount": 39.462398,
       "side": "asset",
       "unit": "trillions_usd",
@@ -1068,8 +1180,8 @@
      {
       "sector": "unallocated",
       "instrument": "bank_credit",
-      "observation_date": "2026-12-01",
-      "amount": -20.147355400000002,
+      "observation_date": "2026-12-03",
+      "amount": -20.1962528,
       "side": "liability",
       "unit": "trillions_usd",
       "source": "FRED:TOTBKCR",
@@ -1080,7 +1192,7 @@
      {
       "sector": "unallocated",
       "instrument": "nonfinancial_corporate_debt",
-      "observation_date": "2026-12-01",
+      "observation_date": "2026-12-03",
       "amount": 15.698562,
       "side": "asset",
       "unit": "trillions_usd",
@@ -1092,7 +1204,7 @@
      {
       "sector": "unallocated",
       "instrument": "household_debt",
-      "observation_date": "2026-12-01",
+      "observation_date": "2026-12-03",
       "amount": 21.377787,
       "side": "asset",
       "unit": "trillions_usd",
@@ -1104,8 +1216,8 @@
      {
       "sector": "unallocated",
       "instrument": "unallocated_net_claims",
-      "observation_date": "2026-12-01",
-      "amount": -49.659347600000004,
+      "observation_date": "2026-12-03",
+      "amount": -49.6047212,
       "side": "equity",
       "unit": "trillions_usd",
       "source": "derived",
@@ -1137,60 +1249,60 @@
   },
   "snapshots": {
    "latest": {
-    "as_of": "2026-12-01",
+    "as_of": "2026-12-03",
     "inputs": {
      "DTS_TGA_CLOSE": {
-      "observation_date": "2026-12-01",
-      "period_end_date": "2026-12-01",
+      "observation_date": "2026-12-03",
+      "period_end_date": "2026-12-03",
       "age_days": 0,
       "max_days": 4,
-      "value_trillions_usd": 0.942107,
+      "value_trillions_usd": 0.888126,
       "status": "used"
      },
      "WALCL": {
-      "observation_date": "2026-11-25",
-      "period_end_date": "2026-11-25",
-      "age_days": 6,
+      "observation_date": "2026-12-02",
+      "period_end_date": "2026-12-02",
+      "age_days": 1,
       "max_days": 10,
-      "value_trillions_usd": 6.732044,
+      "value_trillions_usd": 6.737773,
       "status": "used"
      },
      "WRESBAL": {
-      "observation_date": "2026-11-25",
-      "period_end_date": "2026-11-25",
-      "age_days": 6,
+      "observation_date": "2026-12-02",
+      "period_end_date": "2026-12-02",
+      "age_days": 1,
       "max_days": 10,
-      "value_trillions_usd": 2.963667,
+      "value_trillions_usd": 2.905422,
       "status": "used"
      },
      "RRPONTSYD": {
-      "observation_date": "2026-12-01",
-      "period_end_date": "2026-12-01",
+      "observation_date": "2026-12-03",
+      "period_end_date": "2026-12-03",
       "age_days": 0,
       "max_days": 10,
-      "value_trillions_usd": 0.00057,
+      "value_trillions_usd": 0.00094,
       "status": "used"
      },
      "GFDEBTN": {
       "observation_date": "2026-04-01",
       "period_end_date": "2026-06-30",
-      "age_days": 154,
+      "age_days": 156,
       "max_days": 200,
       "value_trillions_usd": 39.462398,
       "status": "used"
      },
      "TOTBKCR": {
-      "observation_date": "2026-11-18",
-      "period_end_date": "2026-11-18",
-      "age_days": 13,
+      "observation_date": "2026-11-25",
+      "period_end_date": "2026-11-25",
+      "age_days": 8,
       "max_days": 15,
-      "value_trillions_usd": 20.147355400000002,
+      "value_trillions_usd": 20.1962528,
       "status": "used"
      },
      "BCNSDODNS": {
       "observation_date": "2026-04-01",
       "period_end_date": "2026-06-30",
-      "age_days": 154,
+      "age_days": 156,
       "max_days": 200,
       "value_trillions_usd": 15.698562,
       "status": "used"
@@ -1198,7 +1310,7 @@
      "CMDEBT": {
       "observation_date": "2026-04-01",
       "period_end_date": "2026-06-30",
-      "age_days": 154,
+      "age_days": 156,
       "max_days": 200,
       "value_trillions_usd": 21.377787,
       "status": "used"
@@ -1206,17 +1318,17 @@
     },
     "sheets": {
      "federal_reserve": {
-      "assets": 6.732044,
-      "liabilities": 3.9063440000000003,
-      "equity_or_derived": 2.8257,
-      "net_financial_position": 2.8257,
+      "assets": 6.737773,
+      "liabilities": 3.7944880000000003,
+      "equity_or_derived": 2.9432849999999995,
+      "net_financial_position": 2.9432849999999995,
       "missing_inputs": [],
       "positions": [
        {
         "sector": "federal_reserve",
         "instrument": "treasury_general_account",
-        "observation_date": "2026-12-01",
-        "amount": -0.942107,
+        "observation_date": "2026-12-03",
+        "amount": -0.888126,
         "side": "liability",
         "unit": "trillions_usd",
         "source": "TREASURY_DTS",
@@ -1227,8 +1339,8 @@
        {
         "sector": "federal_reserve",
         "instrument": "fed_total_assets",
-        "observation_date": "2026-12-01",
-        "amount": 6.732044,
+        "observation_date": "2026-12-03",
+        "amount": 6.737773,
         "side": "asset",
         "unit": "trillions_usd",
         "source": "FRED:WALCL",
@@ -1239,8 +1351,8 @@
        {
         "sector": "federal_reserve",
         "instrument": "bank_reserves",
-        "observation_date": "2026-12-01",
-        "amount": -2.963667,
+        "observation_date": "2026-12-03",
+        "amount": -2.905422,
         "side": "liability",
         "unit": "trillions_usd",
         "source": "FRED:WRESBAL",
@@ -1251,8 +1363,8 @@
        {
         "sector": "federal_reserve",
         "instrument": "reverse_repo",
-        "observation_date": "2026-12-01",
-        "amount": -0.00057,
+        "observation_date": "2026-12-03",
+        "amount": -0.00094,
         "side": "liability",
         "unit": "trillions_usd",
         "source": "FRED:RRPONTSYD",
@@ -1263,8 +1375,8 @@
        {
         "sector": "federal_reserve",
         "instrument": "fed_other_liabilities_and_capital",
-        "observation_date": "2026-12-01",
-        "amount": -2.8257,
+        "observation_date": "2026-12-03",
+        "amount": -2.9432849999999995,
         "side": "equity",
         "unit": "trillions_usd",
         "source": "derived",
@@ -1275,17 +1387,17 @@
       ]
      },
      "us_treasury": {
-      "assets": 0.942107,
+      "assets": 0.888126,
       "liabilities": 39.462398,
-      "equity_or_derived": 38.520291,
-      "net_financial_position": -38.520291,
+      "equity_or_derived": 38.574272,
+      "net_financial_position": -38.574272,
       "missing_inputs": [],
       "positions": [
        {
         "sector": "us_treasury",
         "instrument": "treasury_general_account",
-        "observation_date": "2026-12-01",
-        "amount": 0.942107,
+        "observation_date": "2026-12-03",
+        "amount": 0.888126,
         "side": "asset",
         "unit": "trillions_usd",
         "source": "TREASURY_DTS",
@@ -1296,7 +1408,7 @@
        {
         "sector": "us_treasury",
         "instrument": "treasury_securities",
-        "observation_date": "2026-12-01",
+        "observation_date": "2026-12-03",
         "amount": -39.462398,
         "side": "liability",
         "unit": "trillions_usd",
@@ -1308,8 +1420,8 @@
        {
         "sector": "us_treasury",
         "instrument": "treasury_net_worth",
-        "observation_date": "2026-12-01",
-        "amount": 38.520291,
+        "observation_date": "2026-12-03",
+        "amount": 38.574272,
         "side": "equity",
         "unit": "trillions_usd",
         "source": "derived",
@@ -1320,17 +1432,17 @@
       ]
      },
      "commercial_banks": {
-      "assets": 23.111022400000003,
+      "assets": 23.1016748,
       "liabilities": 0,
-      "equity_or_derived": 23.111022400000003,
-      "net_financial_position": 23.111022400000003,
+      "equity_or_derived": 23.1016748,
+      "net_financial_position": 23.1016748,
       "missing_inputs": [],
       "positions": [
        {
         "sector": "commercial_banks",
         "instrument": "bank_reserves",
-        "observation_date": "2026-12-01",
-        "amount": 2.963667,
+        "observation_date": "2026-12-03",
+        "amount": 2.905422,
         "side": "asset",
         "unit": "trillions_usd",
         "source": "FRED:WRESBAL",
@@ -1341,8 +1453,8 @@
        {
         "sector": "commercial_banks",
         "instrument": "bank_credit",
-        "observation_date": "2026-12-01",
-        "amount": 20.147355400000002,
+        "observation_date": "2026-12-03",
+        "amount": 20.1962528,
         "side": "asset",
         "unit": "trillions_usd",
         "source": "FRED:TOTBKCR",
@@ -1353,8 +1465,8 @@
        {
         "sector": "commercial_banks",
         "instrument": "bank_deposits_funding_and_equity_unidentified",
-        "observation_date": "2026-12-01",
-        "amount": -23.111022400000003,
+        "observation_date": "2026-12-03",
+        "amount": -23.1016748,
         "side": "equity",
         "unit": "trillions_usd",
         "source": "derived",
@@ -1374,7 +1486,7 @@
        {
         "sector": "households_nonfinancial_firms",
         "instrument": "nonfinancial_corporate_debt",
-        "observation_date": "2026-12-01",
+        "observation_date": "2026-12-03",
         "amount": -15.698562,
         "side": "liability",
         "unit": "trillions_usd",
@@ -1386,7 +1498,7 @@
        {
         "sector": "households_nonfinancial_firms",
         "instrument": "household_debt",
-        "observation_date": "2026-12-01",
+        "observation_date": "2026-12-03",
         "amount": -21.377787,
         "side": "liability",
         "unit": "trillions_usd",
@@ -1398,7 +1510,7 @@
        {
         "sector": "households_nonfinancial_firms",
         "instrument": "hnf_net_worth_unidentified",
-        "observation_date": "2026-12-01",
+        "observation_date": "2026-12-03",
         "amount": 37.076349,
         "side": "equity",
         "unit": "trillions_usd",
@@ -1420,17 +1532,17 @@
       "positions": []
      },
      "residual_sector": {
-      "assets": 0.00057,
+      "assets": 0.00094,
       "liabilities": 0,
-      "equity_or_derived": 0.00057,
-      "net_financial_position": 0.00057,
+      "equity_or_derived": 0.00094,
+      "net_financial_position": 0.00094,
       "missing_inputs": [],
       "positions": [
        {
         "sector": "residual_sector",
         "instrument": "reverse_repo",
-        "observation_date": "2026-12-01",
-        "amount": 0.00057,
+        "observation_date": "2026-12-03",
+        "amount": 0.00094,
         "side": "asset",
         "unit": "trillions_usd",
         "source": "FRED:RRPONTSYD",
@@ -1441,8 +1553,8 @@
        {
         "sector": "residual_sector",
         "instrument": "residual_sector_net",
-        "observation_date": "2026-12-01",
-        "amount": -0.00057,
+        "observation_date": "2026-12-03",
+        "amount": -0.00094,
         "side": "equity",
         "unit": "trillions_usd",
         "source": "derived",
@@ -1454,16 +1566,16 @@
      },
      "unallocated": {
       "assets": 76.538747,
-      "liabilities": 26.879399400000004,
-      "equity_or_derived": 49.659347600000004,
-      "net_financial_position": 49.6593476,
+      "liabilities": 26.9340258,
+      "equity_or_derived": 49.6047212,
+      "net_financial_position": 49.6047212,
       "missing_inputs": [],
       "positions": [
        {
         "sector": "unallocated",
         "instrument": "fed_total_assets",
-        "observation_date": "2026-12-01",
-        "amount": -6.732044,
+        "observation_date": "2026-12-03",
+        "amount": -6.737773,
         "side": "liability",
         "unit": "trillions_usd",
         "source": "FRED:WALCL",
@@ -1474,7 +1586,7 @@
        {
         "sector": "unallocated",
         "instrument": "treasury_securities",
-        "observation_date": "2026-12-01",
+        "observation_date": "2026-12-03",
         "amount": 39.462398,
         "side": "asset",
         "unit": "trillions_usd",
@@ -1486,8 +1598,8 @@
        {
         "sector": "unallocated",
         "instrument": "bank_credit",
-        "observation_date": "2026-12-01",
-        "amount": -20.147355400000002,
+        "observation_date": "2026-12-03",
+        "amount": -20.1962528,
         "side": "liability",
         "unit": "trillions_usd",
         "source": "FRED:TOTBKCR",
@@ -1498,7 +1610,7 @@
        {
         "sector": "unallocated",
         "instrument": "nonfinancial_corporate_debt",
-        "observation_date": "2026-12-01",
+        "observation_date": "2026-12-03",
         "amount": 15.698562,
         "side": "asset",
         "unit": "trillions_usd",
@@ -1510,7 +1622,7 @@
        {
         "sector": "unallocated",
         "instrument": "household_debt",
-        "observation_date": "2026-12-01",
+        "observation_date": "2026-12-03",
         "amount": 21.377787,
         "side": "asset",
         "unit": "trillions_usd",
@@ -1522,8 +1634,8 @@
        {
         "sector": "unallocated",
         "instrument": "unallocated_net_claims",
-        "observation_date": "2026-12-01",
-        "amount": -49.659347600000004,
+        "observation_date": "2026-12-03",
+        "amount": -49.6047212,
         "side": "equity",
         "unit": "trillions_usd",
         "source": "derived",
@@ -3932,12 +4044,12 @@
   }
  },
  "fiscal_snapshot": {
-  "latest_dts_date": "2026-12-01",
-  "net_cash_flow_T": -0.08965499999999998,
-  "avg7obs_T": 0.007269142857142864,
-  "arr_business_day_T": -22.593059999999998,
-  "arr_7_business_day_T": 1.8318240000000017,
-  "arr_calendar_month_to_date_T": -32.745816337499996,
+  "latest_dts_date": "2026-12-03",
+  "net_cash_flow_T": -0.05653799999999998,
+  "avg7obs_T": -0.0015241428571428478,
+  "arr_business_day_T": -14.247575999999995,
+  "arr_7_business_day_T": -0.38408399999999765,
+  "arr_calendar_month_to_date_T": -17.487323909999994,
   "latest_mts_month": "2026-10-31",
   "receipts_T": 0.36894011860277004,
   "outlays_T": 0.77300366648036,
@@ -3948,7 +4060,7 @@
  },
  "monetary_and_allocation_snapshot": {
   "YC_10_2_latest": [
-   "2026-12-01",
+   "2026-12-03",
    0.21999999999999975
   ],
   "g_M2_YoY_latest": [
@@ -4094,35 +4206,35 @@
   },
   "yield_curve_treasury_liquidity_stress": {
    "gauge_id": "yield_curve_treasury_liquidity_stress",
-   "observation_date": "2026-11-25",
-   "score": 0.11461422251367193,
-   "historical_percentile": 72.22222222222223,
+   "observation_date": "2026-12-02",
+   "score": 0.059032491579261784,
+   "historical_percentile": 55.0,
    "classification": "elevated",
    "direction": "rising",
    "components": {
     "YC": {
-     "z": 0.1691858069365109,
+     "z": 0.22071711648909143,
      "weight": 0.3,
      "sign": "negated",
-     "value": 0.23999999999999932
+     "value": 0.20999999999999996
     },
     "WALCL_Growth": {
-     "z": 0.14525119341573542,
+     "z": 0.13186881220627916,
      "weight": 0.25,
      "sign": "negated",
-     "value": 2.7413539946087084
+     "value": 3.0905564308228772
     },
     "TGAImpulse": {
-     "z": 0.4311025328506965,
+     "z": 0.27744289567331826,
      "weight": 0.25,
      "sign": "negated",
-     "value": -46.42423608639512
+     "value": -31.31895360677772
     },
     "BankCreditGrowth": {
-     "z": -0.4011497556694465,
+     "z": -0.547552851686825,
      "weight": 0.2,
      "sign": "negated",
-     "value": 6.388832680518286
+     "value": 6.798960063167314
     },
     "explanatory": {
      "FEDFUNDS": {
@@ -4131,13 +4243,13 @@
       "unit": "percent"
      },
      "WRESBAL": {
-      "date": "2026-11-25",
-      "value": 2.963667,
+      "date": "2026-12-02",
+      "value": 2.905422,
       "unit": "trillions_usd"
      },
      "RRPONTSYD": {
-      "date": "2026-12-02",
-      "value": 0.000876,
+      "date": "2026-12-04",
+      "value": 0.000504,
       "unit": "trillions_usd"
      }
     }
@@ -4206,32 +4318,32 @@
    "quality_status": "validated"
   }
  },
- "gauge_records": 1841,
+ "gauge_records": 1842,
  "crypto_gauge": {
   "gauge_id": "crypto_liquidity_sentiment",
-  "observation_date": "2026-12-02",
-  "score": -1.2496963715856657,
-  "historical_percentile": 10.0,
+  "observation_date": "2026-12-04",
+  "score": -1.281530922964377,
+  "historical_percentile": 9.272727272727273,
   "classification": "low",
-  "direction": "rising",
+  "direction": "stable",
   "components": {
    "StablecoinGrowth30D": {
-    "z": -1.4870540572613509,
+    "z": -1.3695557092157833,
     "weight": 0.3333333333333333,
     "sign": "as_is",
-    "value": -4.659559761460916
+    "value": -4.456853367922239
    },
    "OnChainFeeMomentum30D": {
-    "z": -1.0529086050809178,
+    "z": -1.0018043199643853,
     "weight": 0.3333333333333333,
     "sign": "as_is",
-    "value": -13.919234844870838
+    "value": -13.261899280775099
    },
    "FearGreedIndex": {
-    "z": -1.2091264524147285,
+    "z": -1.4732327397129628,
     "weight": 0.3333333333333333,
     "sign": "as_is",
-    "value": 12.0
+    "value": 6.0
    }
   },
   "method": "rolling_weighted_zscore",
@@ -4256,7 +4368,7 @@
    "crypto_stablecoin_net_flow_7d_snapshot",
    "crypto_stablecoin_to_m2_pct"
   ],
-  "observations": 20933
+  "observations": 20945
  },
  "revisions": {
   "series": "MTS_OUTLAYS",
@@ -4325,7 +4437,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "BALANCE_SHEET:unallocated": {
@@ -4335,7 +4447,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 3.552713678800501e-15,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2025-09-30",
    "data_origin": "live"
   },
   "BALANCE_SHEET:us_treasury": {
@@ -4354,13 +4466,13 @@
    "failed": 0,
    "provisional": 1,
    "awaiting": 0,
-   "max_abs_residual": 0.0011534450880768838,
-   "max_abs_residual_date": "2026-12-02",
+   "max_abs_residual": 0.0011881368302802651,
+   "max_abs_residual_date": "2026-12-04",
    "data_origin": "live"
   },
   "DTS_DEP_ITEMIZED_VS_TOTAL": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -4369,13 +4481,13 @@
    "data_origin": "live"
   },
   "DTS_DEP_TOTALS_CROSS_TABLE": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "DTS_MTD_CROSSCHECK_DEP": {
@@ -4399,8 +4511,8 @@
    "data_origin": "live"
   },
   "DTS_MTD_DAILY_DELTA_DEP": {
-   "n": 695,
-   "validated": 693,
+   "n": 697,
+   "validated": 695,
    "failed": 2,
    "provisional": 0,
    "awaiting": 0,
@@ -4409,8 +4521,8 @@
    "data_origin": "live"
   },
   "DTS_MTD_DAILY_DELTA_WDL": {
-   "n": 695,
-   "validated": 693,
+   "n": 697,
+   "validated": 695,
    "failed": 2,
    "provisional": 0,
    "awaiting": 0,
@@ -4419,8 +4531,8 @@
    "data_origin": "live"
   },
   "DTS_WDL_ITEMIZED_VS_TOTAL": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -4429,13 +4541,13 @@
    "data_origin": "live"
   },
   "DTS_WDL_TOTALS_CROSS_TABLE": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "FINANCING_IDENTITY_OTHER_ADJ": {
@@ -4455,7 +4567,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:bank_reserves": {
@@ -4465,7 +4577,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:fed_total_assets": {
@@ -4475,7 +4587,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:household_debt": {
@@ -4485,7 +4597,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:nonfinancial_corporate_debt": {
@@ -4495,7 +4607,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:reverse_repo": {
@@ -4505,7 +4617,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:treasury_general_account": {
@@ -4515,7 +4627,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "INSTRUMENT_CONSERVATION:treasury_securities": {
@@ -4525,7 +4637,7 @@
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "MTS_DEFICIT_IDENTITY": {
@@ -4579,8 +4691,8 @@
    "data_origin": "live"
   },
   "SECTOR_SFC:us_treasury:tga": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -4589,23 +4701,23 @@
    "data_origin": "live"
   },
   "TGA_CONTINUITY": {
-   "n": 1293,
-   "validated": 1293,
+   "n": 1295,
+   "validated": 1295,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
    "max_abs_residual": 0.0,
-   "max_abs_residual_date": "2026-12-01",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "TGA_DAILY_IDENTITY": {
-   "n": 1294,
-   "validated": 1158,
+   "n": 1296,
+   "validated": 1160,
    "failed": 0,
    "provisional": 0,
    "awaiting": 136,
    "max_abs_residual": 1.000000000139778e-06,
-   "max_abs_residual_date": "2026-10-27",
+   "max_abs_residual_date": "2026-12-03",
    "data_origin": "live"
   },
   "TRANSACTION_CONSERVATION:goods_services_trade": {
@@ -4619,8 +4731,8 @@
    "data_origin": "live"
   },
   "TRANSACTION_CONSERVATION:tga_cash": {
-   "n": 731,
-   "validated": 731,
+   "n": 733,
+   "validated": 733,
    "failed": 0,
    "provisional": 0,
    "awaiting": 0,
@@ -4630,13 +4742,13 @@
   }
  },
  "table_counts": {
-  "raw_observations": 210697,
-  "normalized_observations": 23004,
-  "sector_transactions": 132943,
+  "raw_observations": 276917,
+  "normalized_observations": 23016,
+  "sector_transactions": 133301,
   "sector_positions": 154,
-  "calculated_metrics": 5133,
-  "reconciliation_residuals": 12657,
-  "data_provenance": 38,
+  "calculated_metrics": 5136,
+  "reconciliation_residuals": 12677,
+  "data_provenance": 46,
   "ingestion_conflicts": 0
  },
  "json_exports": {
