@@ -6,3 +6,4 @@ reports/*/exports/
 dist/
 .wrangler/
 frontend/.test-build/
+filing_cache/

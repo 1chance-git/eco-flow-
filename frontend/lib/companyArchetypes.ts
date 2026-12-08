@@ -13,6 +13,5 @@ export const PREDECESSORS: Record<string, number[]> = { XOM: [34088] };
 export const archetypeTickers: string[] = ARCHETYPES.map((a) => a.ticker);
 export const precachedFactsUrl = (ticker: string) => `data/company_facts_${ticker.toUpperCase()}.json`;
 export const precachedForm4Url = (ticker: string) => `data/company_form4_${ticker.toUpperCase()}.json`;
-/** Companies whose parsed 10-K / 20-F ships with the static build (mirrors FILING_WATCHLIST in sec_filing_sections.py); any other ticker needs the local API. */
-export const FILING_WATCHLIST: string[] = ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"];
+export const filingIndexUrl = "data/filing_index.json";
 export const precachedFilingUrl = (ticker: string) => `data/filing_qualitative_${ticker.toUpperCase()}.json`;

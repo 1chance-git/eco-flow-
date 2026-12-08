@@ -434,10 +434,39 @@ def test_asml_integrated_report_chapters_fill_multi_bullet_item_1_and_mdna_break
         assert sec == {"status": "awaiting", "label": S.AWAITING, "reason": sec["reason"]}
 
 
-def test_eight_company_watchlist_and_snapshot_names_match_the_frontend():
-    assert S.FILING_WATCHLIST == ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]
-    ts = (Path(__file__).resolve().parents[1] / "frontend" / "lib" / "companyArchetypes.ts").read_text()
-    assert 'FILING_WATCHLIST: string[] = ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]' in ts
+# ---- 10-Ks without "Item N." headings, and risk factors written as topic labels -------------------------------------------------------
+NOITEMS = doc(
+    table(row("Business Summary", "3"), row("Management's Discussion and Analysis", "7"), row("Risk Factors", "27")),
+    h("BUSINESS SUMMARY"),
+    p("We franchise and operate restaurants that serve a locally relevant menu of quality food and beverages in more than 100 countries and are primarily engaged in the franchising of restaurants. " * 8),
+    p("The majority of our revenues come from rent and royalties based on a percentage of sales that franchisees record, and from fees paid by franchisees. " * 8),
+    table(row("MANAGEMENT'S DISCUSSION AND ANALYSIS")),
+    p("Revenues increased 4% in 2025 driven by higher comparable sales and new restaurant openings in international markets. " * 14),
+    p("Cash provided by operations increased primarily due to higher net income and we returned $6.0 billion to shareholders through dividends and share repurchases. " * 14),
+    table(row("QUANTITATIVE AND QUALITATIVE DISCLOSURES ABOUT MARKET RISK")),
+    table(row("RISK FACTORS")),
+    h("We Face Intense Competition"),
+    p("Our businesses are rapidly evolving and intensely competitive, and we have many competitors across different industries and countries. " * 12),
+    h("COMPETITIVE PRODUCTS"),
+    p("Competitive product launches have and may erode future sales of our products, including our existing products and new launches. " * 12),
+    h("The Variability In Our Retail Business Places Increased Strain On Our Operations"),
+    p("Demand for our products and services can fluctuate significantly for many reasons, including as a result of seasonality and promotions. " * 12),
+    h("We Depend On A Limited Number Of Suppliers"),
+    p("We rely on a small number of suppliers for key ingredients and a disruption would harm our operations and results materially. " * 12),
+    table(row("UNRESOLVED STAFF COMMENTS")),
+)
+
+
+def test_ten_k_with_its_own_section_headings_uses_named_chapters_and_topic_label_risks():
+    bl = blocks_of(NOITEMS)
+    assert S.split_items(bl) == {}
+    out = S.extract_all(bl, meta("MCD", "10-K", "McDonald's Corp"))
+    assert out["business"]["status"] == "ok" and next(x for x in out["business"]["subsections"] if x["id"] == "core")["bullets"][0]["cite"]["section"].startswith("10-K Business section")
+    assert any("franchising of restaurants" in t for t in texts(out["business"], "core") + texts(out["business"], "revenue"))
+    assert out["mdna"]["status"] == "ok" and any(t.startswith("Revenues increased 4% in 2025 driven by higher comparable sales") for t in texts(out["mdna"], "topline"))
+    r = out["risks"]
+    assert r["status"] == "ok" and r["bullets"][0]["text"].startswith("We Face Intense Competition — Our businesses are rapidly evolving")
+    assert r["bullets"][1]["text"].startswith("Competitive Products — Competitive product launches") and r["bullets"][0]["cite"]["section"] == "10-K Risk Factors section"
 
 
 def test_missing_sections_report_awaiting_filing_section_everywhere():
@@ -601,18 +630,6 @@ def test_build_filing_qualitative_end_to_end_with_citations_and_awaiting_fallbac
     assert miss["status"] == "awaiting" and miss["label"] == "Awaiting Filing Section" and "could not be read" in miss["reason"] and miss["filing"]["form"] == "10-K"
     none = S.build_filing_qualitative("MSFT", [9], FakeClient({9: subs_of([("8-K", "2026-07-29", "a", "a.htm")])}), {})
     assert none["status"] == "awaiting" and "no 10-K or 20-F" in none["reason"]
-
-
-def test_write_filing_snapshots_is_fail_soft_and_names_files_by_ticker(tmp_path: Path):
-    url = "https://www.sec.gov/Archives/edgar/data/9/000000000926000001/msft.htm"
-    c = FakeClient({9: subs_of([("10-K", "2026-07-29", "0000000009-26-000001", "msft.htm")], "Microsoft Corp")}, {url: MSFT.encode()},
-                   {"0": {"cik_str": 1, "ticker": "GOOGL", "title": "Alphabet Inc."}})
-    res = S.write_filing_snapshots(tmp_path, {"MSFT": [9], "XOM": [404]}, c, ["MSFT", "XOM", "NOPE"])
-    assert res["written"] == ["MSFT", "XOM"]                     # XOM: unknown CIK -> an "awaiting" file, not a crash; NOPE has no CIK -> logged
-    assert [e["step"] for e in res["errors"]] == ["filing:NOPE"]
-    f = json.loads((tmp_path / "data" / "filing_qualitative_MSFT.json").read_text())
-    assert f["ticker"] == "MSFT" and f["status"] == "ok" and S.filing_file("msft") == "data/filing_qualitative_MSFT.json"
-    assert json.loads((tmp_path / "data" / "filing_qualitative_XOM.json").read_text())["status"] == "awaiting"
 
 
 # ---- API route ----------------------------------------------------------------------------------------------------------------------

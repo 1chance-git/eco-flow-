@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { AWAITING_LABEL, competitorTarget, edgarFilingsUrl, type FilingQualitative, filingBadge, isAwaiting, NOT_BROKEN_OUT, safeSecUrl, sectionsFound, subsectionsFilled, tabTitles } from "../lib/filing";
-import { FILING_WATCHLIST, precachedFilingUrl } from "../lib/companyArchetypes";
+import { AWAITING_LABEL, competitorTarget, edgarFilingsUrl, type FilingIndex, type FilingQualitative, filingBadge, indexHas, isAwaiting, NOT_BROKEN_OUT, safeSecUrl, sectionsFound, subsectionsFilled, tabTitles } from "../lib/filing";
+import { filingIndexUrl, precachedFilingUrl } from "../lib/companyArchetypes";
 
 test("badge, tab titles and awaiting label follow the filing form", () => {
   assert.equal(filingBadge({ form: "10-K", filed: "2026-07-29" }), "FORM 10-K · Filed 2026-07-29");
@@ -31,8 +31,11 @@ test("only https sec.gov links are rendered as filing links; EDGAR fallback link
   assert.equal(precachedFilingUrl("msft"), "data/filing_qualitative_MSFT.json");
 });
 
-test("the static build ships the eight watchlist filings, in the same order as the Python pre-cache", () => {
-  assert.deepEqual(FILING_WATCHLIST, ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]);
+test("the filing index decides which tickers have a pre-parsed file", () => {
+  const idx: FilingIndex = { count: 2, tickers: { MSFT: { form: "10-K", filed: "2026-07-29" }, TSM: { form: "20-F", filed: "2026-04-16" } } };
+  assert.equal(indexHas(idx, "msft"), true); assert.equal(indexHas(idx, "TSM"), true);
+  assert.equal(indexHas(idx, "AAPL"), false); assert.equal(indexHas(idx, "constructor"), false); assert.equal(indexHas(null, "MSFT"), false);
+  assert.equal(filingIndexUrl, "data/filing_index.json");
   assert.equal(NOT_BROKEN_OUT, "Not explicitly broken out in filing");
 });
 

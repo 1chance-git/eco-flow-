@@ -52,7 +52,7 @@ export interface FilingQualitative {
 export type FilingState =
   | { status: "loading" }
   | { status: "ready"; data: FilingQualitative }
-  | { status: "snapshot-only"; ticker: string; cik: number }   // the public static site only carries the four archetype filings
+  | { status: "snapshot-only"; ticker: string; cik: number; count: number }   // the public static site only carries the pre-parsed list (data/filing_index.json)
   | { status: "error"; detail: string };
 
 export const AWAITING_LABEL = "Awaiting Filing Section";
@@ -93,3 +93,7 @@ export function sectionsFound(d: FilingQualitative): number {
 export function subsectionsFilled(d: FilingQualitative): number {
   return [...(d.business?.subsections ?? []), ...(d.mdna?.subsections ?? [])].filter((x) => x.status === "ok" && x.bullets.length > 0).length;
 }
+
+/** data/filing_index.json: which tickers have a pre-parsed filing next to the static site. */
+export interface FilingIndex { generated_at?: string; count: number; tickers: Record<string, { form: "10-K" | "20-F"; filed: string }> }
+export const indexHas = (idx: FilingIndex | null, ticker: string): boolean => !!idx && Object.prototype.hasOwnProperty.call(idx.tickers, ticker.toUpperCase());

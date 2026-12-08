@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { FILING_WATCHLIST } from "@/lib/companyArchetypes";
 import {
   AWAITING_LABEL, type BulletSection, type Cite, competitorTarget, edgarFilingsUrl, type FBullet, type FilingQualitative, filingBadge, type FilingState, isAwaiting,
   NOT_BROKEN_OUT, safeSecUrl, sectionsFound, type StructuredSection, subsectionsFilled, type TableSection, tabTitles,
@@ -196,7 +195,7 @@ export function FilingXRay({ ticker, state, onTicker }: { ticker: string; state:
       )}
       {state?.status === "snapshot-only" && (
         <div className="mt-3 space-y-1.5" data-filing-snapshot-only="">
-          <AwaitingPill reason={`This public page carries pre-parsed filings for ${FILING_WATCHLIST.join(", ")} only. The local app parses any ticker's latest 10-K / 20-F on demand.`} />
+          <AwaitingPill reason={`This public page carries ${state.count} pre-parsed filings (large US and foreign companies); ${state.ticker} is not among them yet. The local app parses any ticker's latest 10-K / 20-F on demand.`} />
           <a href={edgarFilingsUrl(state.cik)} target="_blank" rel="noopener noreferrer" className="inline-block font-mono text-[10.5px] text-cyan-300 underline">Open {state.ticker}&apos;s filings on SEC EDGAR ↗</a>
         </div>
       )}

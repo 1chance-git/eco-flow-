@@ -30,7 +30,7 @@ env:
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -44,8 +44,18 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # Parsed 10-K / 20-F summaries (about 400 companies) persist between runs; a run re-parses only filings that changed, within FILING_BUDGET_SECONDS.
+      - name: Restore parsed filing cache
+        uses: actions/cache@v4
+        with:
+          path: filing_cache
+          key: filing-cache-v1-${{ github.run_id }}
+          restore-keys: |
+            filing-cache-v1-
+
       - name: Build snapshot from live data (pipeline + static site)
         env:
+          FILING_BUDGET_SECONDS: "720"
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}   # optional: declares your contact for the build-time SEC pre-cache (default: CompanyMicroRadar/1.0)

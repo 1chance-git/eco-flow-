@@ -74,14 +74,21 @@ from us_macro_monitor.ingestion.sec_client import SecClient
 _sec = SecClient()
 _pc = company_precache.precache_company_facts(out, client=_sec)
 _f4 = sec_form4.write_form4_snapshots(out, _pc["ciks"], _sec)
-# 10-K / 20-F filing X-ray (BLOCK MICRO-06): the latest annual report's Item 1 / MD&A / footnotes / risks, parsed here and saved as small cited JSON
-# (data/filing_qualitative_<TICKER>.json); the raw 5-25 MB HTML never reaches the browser. Fail-soft per ticker.
-from us_macro_monitor.ingestion import sec_filing_sections
+# 10-K / 20-F filing X-ray (BLOCK MICRO-06 / 09): ~400 large companies' latest annual reports (Item 1 / MD&A / footnotes / risks), parsed ahead of time and
+# saved as small cited JSON (data/filing_qualitative_<TICKER>.json) plus data/filing_index.json (which tickers exist). The parsed summaries live in a persistent
+# cache (filing_cache/, restored between CI runs): a run asks SEC for each company's newest filing reference and re-parses only what changed, within a time
+# budget so a deploy never stalls. The raw 5-25 MB HTML never reaches the browser. Fail-soft per ticker.
+import os
 
-_fq = sec_filing_sections.write_filing_snapshots(out, _pc["ciks"], _sec)
-for _e in _pc["errors"] + _f4["errors"] + _fq["errors"]:
+from us_macro_monitor.ingestion import filing_cache, filing_watchlist
+
+_cache_dir = Path(os.environ.get("FILING_CACHE_DIR") or Path(__file__).resolve().parents[2] / "filing_cache")
+_fc = filing_cache.refresh_filing_cache(_cache_dir, filing_watchlist.BROAD, _sec, budget_seconds=float(os.environ.get("FILING_BUDGET_SECONDS", "720")))
+_fi = filing_cache.publish(_cache_dir, out, filing_watchlist.BROAD)
+for _e in _pc["errors"] + _f4["errors"] + _fc["errors"][:15]:
     print(f"WARNING: company pre-cache {_e['step']}: {_e['error']}", file=sys.stderr)
-print(f"company pre-cache: facts {_pc['written']}, form4 {_f4['written']}, filings {_fq['written']}")
+print(f"company pre-cache: facts {_pc['written']}, form4 {_f4['written']}")
+print(f"filing x-ray: published {_fi['count']} of {len(filing_watchlist.BROAD)} (parsed {len(_fc['parsed'])}, unchanged {len(_fc['unchanged'])}, failed {len(_fc['failed'])}, deferred {len(_fc['deferred'])})")
 
 # 10Y $10K archetypes (BLOCK 04): 10-year monthly total-return (split- and dividend-adjusted) series from Yahoo, saved as data/compounding_<T>.json so the
 # view loads instantly with no rate limits; any other ticker is fetched live by the browser. Fail-soft per ticker.

@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 
 import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, detectReporting, mergeFacts, parseTickers, type TickerEntry } from "./company";
-import { archetypeTickers, FILING_WATCHLIST, PREDECESSORS, precachedFactsUrl, precachedFilingUrl, precachedForm4Url } from "./companyArchetypes";
+import { archetypeTickers, filingIndexUrl, PREDECESSORS, precachedFactsUrl, precachedFilingUrl, precachedForm4Url } from "./companyArchetypes";
 import { type CreditContext, creditFrom } from "./credit";
-import { type FilingQualitative, type FilingState } from "./filing";
+import { type FilingIndex, type FilingQualitative, type FilingState, indexHas } from "./filing";
 import { exemptResult, fetchForm4, type Form4Result } from "./form4";
 import { fxPair, FX_SERIES, type FxTable, fxTableFrom } from "./fx";
 import { SNAPSHOT, snapshotDataFile } from "./snapshot";
@@ -218,23 +218,36 @@ export function useForm4(entry: TickerEntry | null, model: CompanyModel | null):
   return state;
 }
 
-/** 10-K / 20-F Filing X-Ray. Archetypes come pre-parsed with the build (data/filing_qualitative_<T>.json); the local app asks the read-only API to parse the
- *  latest filing server-side (the raw HTML never reaches the browser); the public static site cannot parse other tickers and says so. */
+let filingIndexPromise: Promise<FilingIndex | null> | null = null;
+/** The static site's list of pre-parsed filings (null if the file is absent, e.g. an older build). Fetched once. */
+function loadFilingIndex(): Promise<FilingIndex | null> {
+  filingIndexPromise ??= getJson<FilingIndex>(filingIndexUrl).catch(() => null);
+  return filingIndexPromise;
+}
+
+/** 10-K / 20-F Filing X-Ray. Public site: every ticker in data/filing_index.json has a pre-parsed file; the local app asks the read-only API to parse the
+ *  latest filing server-side (the raw HTML never reaches the browser). A ticker the public site has not pre-parsed says so and links to EDGAR. */
 export function useFiling(entry: TickerEntry | null): FilingState | null {
   const [state, setState] = useState<FilingState | null>(null);
   useEffect(() => {
     setState(null);
     if (!entry) return;
-    if (SNAPSHOT && !FILING_WATCHLIST.includes(entry.ticker)) {
-      setState({ status: "snapshot-only", ticker: entry.ticker, cik: entry.cik });
-      return;
-    }
     let live = true;
     setState({ status: "loading" });
-    const url = SNAPSHOT ? precachedFilingUrl(entry.ticker) : `/api/v1/company/filing/${encodeURIComponent(entry.ticker)}`;
-    getJson<FilingQualitative>(url)
-      .then((data) => live && setState({ status: "ready", data }))
-      .catch((e: unknown) => live && setState({ status: "error", detail: e instanceof Error ? e.message : String(e) }));
+    const run = async () => {
+      let url = `/api/v1/company/filing/${encodeURIComponent(entry.ticker)}`;
+      if (SNAPSHOT) {
+        const idx = await loadFilingIndex();
+        if (!indexHas(idx, entry.ticker)) {
+          if (live) setState({ status: "snapshot-only", ticker: entry.ticker, cik: entry.cik, count: idx?.count ?? 0 });
+          return;
+        }
+        url = precachedFilingUrl(entry.ticker);
+      }
+      const data = await getJson<FilingQualitative>(url);
+      if (live) setState({ status: "ready", data });
+    };
+    run().catch((e: unknown) => live && setState({ status: "error", detail: e instanceof Error ? e.message : String(e) }));
     return () => { live = false; };
   }, [entry]);
   return state;

@@ -38,6 +38,7 @@ INDEX_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
 CACHE_FILE = "data/filing_qualitative_{ticker}.json"
 MAX_BULLET = 380
 SCHEMA = 1
+PARSER_VERSION = 5        # bump when extraction improves: every cached filing is re-parsed on the next refresh
 
 
 def filing_file(ticker: str) -> str:
@@ -539,14 +540,22 @@ MDNA_RULES = [
 def find_chapter(blocks: list[Block], starts: str, ends: str, min_size: int = 3000, max_blocks: int = 1500) -> Optional[Span]:
     """Integrated annual reports (ASML) have named chapters instead of Items: from the first heading matching `starts` to the first later heading matching `ends`."""
     s_rx, e_rx = re.compile(starts, re.I), re.compile(ends, re.I)
-    start = next((i for i, b in enumerate(blocks) if _is_heading(b, 80) and s_rx.search(b.text)), None)
+
+    def is_head(b: Block) -> bool:                      # a bold heading line, or a lone table cell used as a heading (contents rows carry a page number, so have a "|")
+        return _is_heading(b, 80) or (b.kind == "row" and " | " not in b.text and len(b.text) <= 80 and not b.text.endswith("."))
+
+    start = next((i for i, b in enumerate(blocks) if is_head(b) and s_rx.search(b.text)), None)
     if start is None:
         return None
-    end = next((j for j in range(start + 1, min(len(blocks), start + max_blocks)) if _is_heading(blocks[j], 80) and e_rx.search(blocks[j].text)), min(len(blocks), start + max_blocks))
+    end = next((j for j in range(start + 1, min(len(blocks), start + max_blocks)) if is_head(blocks[j]) and e_rx.search(blocks[j].text)), min(len(blocks), start + max_blocks))
     sp = Span("named", start + 1, end, blocks[start].text)
     return sp if sp.size(blocks) >= min_size else None
 
 
+# 10-K filings that print their own section headings instead of "Item N." lines (McDonald's, Honeywell, Intel, Expedia ...)
+CH10K_BUSINESS = (r"^(business|business summary|our business|business overview|company overview)$", r"^(risk factors|properties|legal proceedings|management.s discussion.*|unresolved staff comments)$")
+CH10K_MDNA = (r"^management.s discussion and analysis.*$", r"^(quantitative and qualitative.*|risk factors|financial statements.*|consolidated (?:statements?|balance|financial).*|report of independent.*|controls and procedures)$")
+CH10K_RISKS = (r"^risk factors$", r"^(unresolved staff comments|properties|cybersecurity|legal proceedings|management.s discussion.*|quantitative and qualitative.*)$")
 CH_BUSINESS = (r"^(our mission|who we are|business overview|our holistic approach to lithography|our products and services|our marketplace|our business model|about us|company overview)$",
                r"^(dear stakeholder.*|message from our cfo|cfo (?:message|review)|financial performance( kpis| review)?|operating and financial review.*)$")
 CH_MDNA = (r"^(dear stakeholder.*|message from our cfo|cfo (?:message|review)|financial performance( kpis| review)?|operating and financial review.*|management.s discussion.*)$",
@@ -811,6 +820,20 @@ def extract_risks(blocks: list[Block], span: Optional[Span], meta: Meta, label: 
         out.append({"label": category or "Risk factor", "text": clip(text, 300), "support": None if text != head else (clip(first, 300) if first else None), "cite": meta.cite(label)})
         if len(out) >= 4:
             break
+    if not out:                                                          # filings whose risk headings are short topic labels, not sentences (Amazon "We Face Intense Competition", Pfizer "COMPETITIVE PRODUCTS")
+        cat_rx = re.compile(r"(risks?( factors)?:?$|^risks? (related|relating)|^summary|^forward-looking)", re.I)
+        for i in range(span.lo, hi):
+            b = blocks[i]
+            if b.kind != "p" or b.emph < 0.9 or not (12 <= len(b.text) <= 160) or b.text.endswith((".", ":")) or cat_rx.search(b.text) or _RISK_BOILER.search(b.text):
+                continue
+            body = next((x.text for x in blocks[i + 1:i + 4] if x.kind == "p" and x.emph < 0.9 and len(x.text) > 80), "")
+            first = sentences(body)[0] if body else ""
+            if not first:
+                continue
+            title = b.text.title() if b.text.isupper() else b.text
+            out.append({"label": "Risk factor", "text": clip(f"{title} — {first}", 300), "support": None, "cite": meta.cite(label)})
+            if len(out) >= 4:
+                break
     if not out:                                                          # annual-report layouts list risk headlines in two-column table rows
         for i in range(span.lo, hi):
             if blocks[i].kind == "row":
@@ -844,6 +867,15 @@ def extract_all(blocks: list[Block], meta: Meta) -> dict:
         biz_span, mda_span, risk_span = items.get("1"), items.get("7"), items.get("1A")
         biz_label, mda_label, risk_label = "Item 1", "Item 7 MD&A", "Item 1A"
         alt_mda = find_named_mdna(blocks)
+        if not (biz_span and biz_span.size(blocks) >= 400):
+            ch = find_chapter(blocks, *CH10K_BUSINESS, min_size=1500)
+            biz_span, biz_label = (ch, "10-K Business section") if ch else (biz_span, biz_label)
+        if not ((mda_span and mda_span.size(blocks) >= 1500) or alt_mda):
+            ch = find_chapter(blocks, *CH10K_MDNA, min_size=2500)
+            mda_span, mda_label = (ch, "10-K MD&A section") if ch else (mda_span, mda_label)
+        if not (risk_span and risk_span.size(blocks) >= 800):
+            ch = find_chapter(blocks, *CH10K_RISKS, min_size=3000)
+            risk_span, risk_label = (ch, "10-K Risk Factors section") if ch else (risk_span, risk_label)
     else:  # 20-F
         biz_span, mda_span = items.get("4"), items.get("5")
         biz_label, mda_label, risk_label = "Item 4", "Item 5 Operating and Financial Review", "Item 3.D"
@@ -898,13 +930,13 @@ def latest_annual_filing(client: SecClient, ciks: list[int]) -> dict:
 
 
 def build_filing_qualitative(ticker: str, ciks: list[int], client: Optional[SecClient] = None, name_index: Optional[dict[str, str]] = None,
-                             now: Optional[datetime] = None) -> dict:
+                             now: Optional[datetime] = None, latest: Optional[dict] = None) -> dict:
     """Locate the latest 10-K / 20-F, parse it and return the structured, cited summary. Never raises for a missing filing: returns status "awaiting"."""
     client = client or SecClient()
     stamp = (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    base: dict[str, Any] = {"schema": SCHEMA, "ticker": ticker.upper(), "cik": ciks[0], "source": "SEC EDGAR (official filing, parsed by CompanyMicroRadar)", "generated_at": stamp}
+    base: dict[str, Any] = {"schema": SCHEMA, "parser": PARSER_VERSION, "ticker": ticker.upper(), "cik": ciks[0], "source": "SEC EDGAR (official filing, parsed by CompanyMicroRadar)", "generated_at": stamp}
     try:
-        f = latest_annual_filing(client, ciks)
+        f = latest or latest_annual_filing(client, ciks)
     except (FilingError, SecError) as e:
         return {**base, "status": "awaiting", "label": AWAITING, "reason": str(e)[:200]}
     base["filing"] = {"form": f["form"], "filed": f["filed"], "accession": f["accession"], "url": f["url"], "index_url": f["index_url"]}
@@ -923,42 +955,6 @@ def build_filing_qualitative(ticker: str, ciks: list[int], client: Optional[SecC
     sections = extract_all(blocks, meta)
     ok = [k for k, v in sections.items() if v.get("status") in ("ok", "none")]
     return {**base, "status": "ok" if ok else "awaiting", **({} if ok else {"label": AWAITING}), **sections}
-
-
-# the eight companies whose parsed filings ship with the static build (instant on Cloudflare Pages / mobile); any other ticker needs the local API.
-# Mirrored by frontend/lib/companyArchetypes.ts FILING_WATCHLIST.
-FILING_WATCHLIST = ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]
-
-
-def write_filing_snapshots(out: Path, ciks: Optional[dict[str, list[int]]] = None, client: Optional[SecClient] = None, tickers: Optional[list[str]] = None) -> dict:
-    """Build-time pre-cache: data/filing_qualitative_<TICKER>.json for the watchlist. CIKs not passed in are resolved from SEC's ticker list. Fail-soft per ticker."""
-    client = client or SecClient()
-    written: list[str] = []
-    errors: list[dict] = []
-    ciks = ciks or {}
-    cik_by: dict[str, int] = {}
-    try:
-        table = client.get_json(TICKERS_URL)
-        idx = build_name_index(table)
-        cik_by = {str(r["ticker"]).upper(): int(r["cik_str"]) for r in table.values() if isinstance(r, dict) and "ticker" in r and "cik_str" in r}
-    except (SecError, KeyError, ValueError, AttributeError) as e:
-        idx = {}
-        errors.append({"step": "tickers", "error": str(e)[:200]})
-    for t in tickers or FILING_WATCHLIST:
-        cks = ciks.get(t.upper()) or ([cik_by[t.upper()], *PREDECESSORS.get(t.upper(), [])] if t.upper() in cik_by else None)
-        if not cks:
-            errors.append({"step": f"filing:{t}", "error": "no CIK for ticker"})
-            continue
-        try:
-            body = build_filing_qualitative(t, cks, client, idx)
-        except Exception as e:  # noqa: BLE001 -- one company's odd filing must never fail the whole build
-            errors.append({"step": f"filing:{t}", "error": f"{type(e).__name__}: {str(e)[:160]}"})
-            continue
-        dest = out / filing_file(t)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(json.dumps(body, separators=(",", ":"), ensure_ascii=False, allow_nan=False))
-        written.append(t)
-    return {"written": written, "errors": errors}
 
 
 if __name__ == "__main__":      # python -m us_macro_monitor.ingestion.sec_filing_sections MSFT  -> prints the JSON for one ticker (live, polite)
