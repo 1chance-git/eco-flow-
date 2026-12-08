@@ -41,7 +41,7 @@ NUM_CIK_RE = re.compile(r"^\d{1,10}$")
 ACC_RE = re.compile(r"^\d{18}$")
 XML_DOC_RE = re.compile(r"^[A-Za-z0-9._-]+\.xml$")
 TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,9}$")
-TTL_SECONDS = {"tickers": 24 * 3600, "facts": 3600, "market": 300, "submissions": 3600, "form4": 24 * 3600}
+TTL_SECONDS = {"tickers": 24 * 3600, "facts": 3600, "market": 300, "submissions": 3600, "form4": 24 * 3600, "filing": 6 * 3600}
 _MAX_ENTRIES = 48
 
 _cache: dict[tuple, tuple[float, Any]] = {}
@@ -114,6 +114,40 @@ def sec_form4(cik: str, acc: str, doc: str) -> Response:
     if not (NUM_CIK_RE.match(cik) and ACC_RE.match(acc) and XML_DOC_RE.match(doc)):
         raise HTTPException(422, "expected /form4/<cik>/<18-digit accession>/<file>.xml")
     return _sec_get("form4", SEC_URLS["form4"].format(cik=cik, acc=acc, doc=doc), xml=True)
+
+
+@router.get("/filing/{ticker}")
+def filing(ticker: str) -> dict:
+    """10-K / 20-F filing X-ray (BLOCK MICRO-06): Item 1 business + named competitors, MD&A drivers, footnote schedules and top risks, each cited
+    to the filing. Parsed server-side from the latest annual report on SEC EDGAR (never in the browser); cached for 6 hours. Missing sections
+    come back as {"status": "awaiting"}; nothing is guessed or filled in."""
+    from ..ingestion import sec_filing_sections as sfs      # parser dependency (lxml) is only needed for this route
+    from ..ingestion.company_precache import PREDECESSORS
+    from ..ingestion.sec_client import SecClient, SecError
+
+    tk = ticker.upper()
+    if not TICKER_RE.match(tk):
+        raise HTTPException(422, "ticker must be 1-10 characters: letters, digits, '.' or '-'")
+    key = ("filing", tk)
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    client = SecClient()
+    try:
+        table = _cache_get(("filing-tickers",))
+        if table is None:
+            table = client.get_json(sfs.TICKERS_URL)
+            _cache_put(("filing-tickers",), TTL_SECONDS["tickers"], table)
+        cik = {str(r["ticker"]).upper(): int(r["cik_str"]) for r in table.values() if isinstance(r, dict) and "ticker" in r}.get(tk)
+        if cik is None:
+            raise HTTPException(404, f"{tk} is not in SEC's company ticker list")
+        body = sfs.build_filing_qualitative(tk, [cik, *PREDECESSORS.get(tk, [])], client, sfs.build_name_index(table))
+    except SecError as e:
+        raise HTTPException(502, f"SEC EDGAR: {str(e)[:160]}") from e
+    except ImportError as e:
+        raise HTTPException(503, "the filing parser needs lxml (pip install -r requirements.txt)") from e
+    _cache_put(key, TTL_SECONDS["filing"], body)
+    return body
 
 
 def _finite(x: Any) -> float | None:

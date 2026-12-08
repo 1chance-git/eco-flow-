@@ -74,9 +74,14 @@ from us_macro_monitor.ingestion.sec_client import SecClient
 _sec = SecClient()
 _pc = company_precache.precache_company_facts(out, client=_sec)
 _f4 = sec_form4.write_form4_snapshots(out, _pc["ciks"], _sec)
-for _e in _pc["errors"] + _f4["errors"]:
+# 10-K / 20-F filing X-ray (BLOCK MICRO-06): the latest annual report's Item 1 / MD&A / footnotes / risks, parsed here and saved as small cited JSON
+# (data/filing_qualitative_<TICKER>.json); the raw 5-25 MB HTML never reaches the browser. Fail-soft per ticker.
+from us_macro_monitor.ingestion import sec_filing_sections
+
+_fq = sec_filing_sections.write_filing_snapshots(out, _pc["ciks"], _sec)
+for _e in _pc["errors"] + _f4["errors"] + _fq["errors"]:
     print(f"WARNING: company pre-cache {_e['step']}: {_e['error']}", file=sys.stderr)
-print(f"company pre-cache: facts {_pc['written']}, form4 {_f4['written']}")
+print(f"company pre-cache: facts {_pc['written']}, form4 {_f4['written']}, filings {_fq['written']}")
 
 # 10Y $10K archetypes (BLOCK 04): 10-year monthly total-return (split- and dividend-adjusted) series from Yahoo, saved as data/compounding_<T>.json so the
 # view loads instantly with no rate limits; any other ticker is fetched live by the browser. Fail-soft per ticker.

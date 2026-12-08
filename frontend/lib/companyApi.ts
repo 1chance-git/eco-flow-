@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 
 import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, detectReporting, mergeFacts, parseTickers, type TickerEntry } from "./company";
-import { archetypeTickers, PREDECESSORS, precachedFactsUrl, precachedForm4Url } from "./companyArchetypes";
+import { archetypeTickers, PREDECESSORS, precachedFactsUrl, precachedFilingUrl, precachedForm4Url } from "./companyArchetypes";
 import { type CreditContext, creditFrom } from "./credit";
+import { type FilingQualitative, type FilingState } from "./filing";
 import { exemptResult, fetchForm4, type Form4Result } from "./form4";
 import { fxPair, FX_SERIES, type FxTable, fxTableFrom } from "./fx";
 import { SNAPSHOT, snapshotDataFile } from "./snapshot";
@@ -214,5 +215,27 @@ export function useForm4(entry: TickerEntry | null, model: CompanyModel | null):
     run().catch((e: unknown) => live && setState({ status: "unavailable", ticker: entry.ticker, cik: entry.cik, detail: e instanceof Error ? e.message : String(e) }));
     return () => { live = false; };
   }, [entry, model]);
+  return state;
+}
+
+/** 10-K / 20-F Filing X-Ray. Archetypes come pre-parsed with the build (data/filing_qualitative_<T>.json); the local app asks the read-only API to parse the
+ *  latest filing server-side (the raw HTML never reaches the browser); the public static site cannot parse other tickers and says so. */
+export function useFiling(entry: TickerEntry | null): FilingState | null {
+  const [state, setState] = useState<FilingState | null>(null);
+  useEffect(() => {
+    setState(null);
+    if (!entry) return;
+    if (SNAPSHOT && !archetypeTickers.includes(entry.ticker)) {
+      setState({ status: "snapshot-only", ticker: entry.ticker, cik: entry.cik });
+      return;
+    }
+    let live = true;
+    setState({ status: "loading" });
+    const url = SNAPSHOT ? precachedFilingUrl(entry.ticker) : `/api/v1/company/filing/${encodeURIComponent(entry.ticker)}`;
+    getJson<FilingQualitative>(url)
+      .then((data) => live && setState({ status: "ready", data }))
+      .catch((e: unknown) => live && setState({ status: "error", detail: e instanceof Error ? e.message : String(e) }));
+    return () => { live = false; };
+  }, [entry]);
   return state;
 }

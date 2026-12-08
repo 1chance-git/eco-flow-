@@ -66,6 +66,15 @@ optional repository variable `NEXT_PUBLIC_GROK_DIGEST_TABLE` to name the table; 
 probing common names (`grok_digests`, `x_intel`, ...). The `anon` role needs **both** a `select` RLS policy **and** `grant select on public.<table> to anon;` (a policy alone gives "permission denied"), or the tab shows
 "Awaiting 9 PM Supabase Digest". The summaries never feed any gauge, balance sheet or valuation.
 
+## 10-K / 20-F Filing X-Ray (Company view)
+
+The Company Micro-Radar shows a "10-K / 20-F Filing X-Ray" under the valuation cards: Item 1 business and named competitors, MD&A drivers, footnote schedules
+(debt maturities, leases, CapEx commitments, tax rate, contingencies, segments) and the first-listed risk factors, every line copied from the latest official
+filing with its form, filing date and section. The build parses the MSFT, XOM, ASML and TSM filings with `us_macro_monitor/ingestion/sec_filing_sections.py`
+(needs `lxml`, already in `requirements.txt`) and ships only the small JSON (`data/filing_qualitative_<TICKER>.json`); the raw 5-25 MB HTML never reaches the
+browser. The local app parses any other ticker on demand through `GET /api/v1/company/filing/<TICKER>` (6-hour cache). The public static site shows
+"Awaiting Filing Section" plus an EDGAR link for tickers outside those four. Set `SEC_USER_AGENT` to declare your contact to SEC.
+
 ## Optional: keep it private
 
 `*.pages.dev` sites are public by default (the page sets `noindex`, so search engines skip it).

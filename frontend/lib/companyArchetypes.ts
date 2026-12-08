@@ -13,3 +13,4 @@ export const PREDECESSORS: Record<string, number[]> = { XOM: [34088] };
 export const archetypeTickers: string[] = ARCHETYPES.map((a) => a.ticker);
 export const precachedFactsUrl = (ticker: string) => `data/company_facts_${ticker.toUpperCase()}.json`;
 export const precachedForm4Url = (ticker: string) => `data/company_form4_${ticker.toUpperCase()}.json`;
+export const precachedFilingUrl = (ticker: string) => `data/filing_qualitative_${ticker.toUpperCase()}.json`;
