@@ -7,6 +7,10 @@ No server runs between builds; the data keys stay in GitHub secrets and never re
 - Cloudflare Pages project: `macro-weather-radar` (direct upload, production branch `main`)
 - URL: https://macro-weather-radar.pages.dev
 
+## Competitive landscape (SEC SIC peer graph)
+
+The Filing X-Ray's Competitor strip adds peers from the official 4-digit SEC SIC code (`sic` in each company's `data.sec.gov/submissions` record, recorded in `filing_index.json`; widens to the 3-digit group when fewer than 3 exact matches). `peer_graph.py` resolves `NAMED IN FILING` and `SEC SIC PEERS`; cohort shares (`PUBLIC COHORT SHARE`) are the company's share of the tracked cohort's combined TTM revenue and positive FCF, never global market share. Metrics (`data/peer_metrics.json`) come from the same TypeScript valuation engine as the Company page, run with Node at build time (`peer_build.py`, budget `PEER_BUDGET_SECONDS`); anything unavailable is `Awaiting Data`. Outputs: `data/peer_graph.json`, `data/peer_metrics.json`.
+
 ## One-time setup
 
 GitHub repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, three times:

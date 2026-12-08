@@ -38,7 +38,7 @@ INDEX_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
 CACHE_FILE = "data/filing_qualitative_{ticker}.json"
 MAX_BULLET = 380
 SCHEMA = 1
-PARSER_VERSION = 5        # bump when extraction improves: every cached filing is re-parsed on the next refresh
+PARSER_VERSION = 6        # bump when extraction improves: every cached filing is re-parsed on the next refresh
 
 
 def filing_file(ticker: str) -> str:
@@ -906,6 +906,7 @@ def extract_all(blocks: list[Block], meta: Meta) -> dict:
 def latest_annual_filing(client: SecClient, ciks: list[int]) -> dict:
     """The most recent 10-K or 20-F across a registrant's CIKs (a holding-company successor keeps its history under the old CIK)."""
     best: Optional[dict] = None
+    sic, sic_desc = None, None
     for cik in ciks:
         try:
             sub = client.get_json(SUBMISSIONS_URL.format(cik=cik))
@@ -913,6 +914,8 @@ def latest_annual_filing(client: SecClient, ciks: list[int]) -> dict:
             if e.status == 404:
                 continue
             raise
+        if not sic and sub.get("sic"):
+            sic, sic_desc = str(sub["sic"]), sub.get("sicDescription") or None     # official 4-digit SEC industry code, as published by EDGAR
         rec = (sub.get("filings") or {}).get("recent") or {}
         for i, form in enumerate(rec.get("form") or []):
             if form in ANNUAL_FORMS:
@@ -923,6 +926,7 @@ def latest_annual_filing(client: SecClient, ciks: list[int]) -> dict:
                 break                                                     # the list is newest-first: the first annual form of this CIK is its latest
     if not best:
         raise FilingError("no 10-K or 20-F annual report found for this company on SEC EDGAR")
+    best["sic"], best["sicDescription"] = sic, sic_desc
     acc = best["accession"].replace("-", "")
     best["url"] = ARCHIVE_URL.format(cik=best["cik"], acc=acc, doc=best["doc"])
     best["index_url"] = INDEX_URL.format(cik=best["cik"], acc=acc)
@@ -941,6 +945,7 @@ def build_filing_qualitative(ticker: str, ciks: list[int], client: Optional[SecC
         return {**base, "status": "awaiting", "label": AWAITING, "reason": str(e)[:200]}
     base["filing"] = {"form": f["form"], "filed": f["filed"], "accession": f["accession"], "url": f["url"], "index_url": f["index_url"]}
     base["entity"] = f["name"]
+    base["sic"], base["sic_description"] = f.get("sic"), f.get("sicDescription")
     try:
         raw = client.get(f["url"], accept="text/html, */*").content
         blocks = clean_blocks(html_to_blocks(raw))

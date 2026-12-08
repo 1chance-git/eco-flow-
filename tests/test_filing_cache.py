@@ -26,6 +26,16 @@ def client(acc: str = "000000000926000001", dash: str = "0000000009-26-000001") 
     return FakeClient(subs, pages, TABLE)
 
 
+def test_sic_code_and_description_are_recorded_from_the_submissions_json_and_published(tmp_path: Path):
+    c = client()
+    c.subs[9] = {**c.subs[9], "sic": "7372", "sicDescription": "Services-Prepackaged Software"}
+    fc.refresh_filing_cache(tmp_path / "cache", ["MSFT"], c, now=NOW)
+    body = json.loads((tmp_path / "cache" / "MSFT.json").read_text())
+    assert body["sic"] == "7372" and body["sic_description"] == "Services-Prepackaged Software"
+    idx = fc.publish(tmp_path / "cache", tmp_path / "site", ["MSFT"], now=NOW)
+    assert idx["tickers"]["MSFT"]["sic"] == "7372" and idx["tickers"]["MSFT"]["sicDescription"] == "Services-Prepackaged Software"
+
+
 def doc_fetches(c: FakeClient) -> int:
     return sum(1 for u in c.urls if u.endswith(".htm"))
 
@@ -78,7 +88,7 @@ def test_publish_copies_only_usable_summaries_and_writes_the_index(tmp_path: Pat
     idx = fc.publish(cache, out, ["MSFT", "NOF", "TSM", "AAPL"], now=NOW)
     assert sorted(idx["tickers"]) == sorted(t for t in ("MSFT", "TSM") if fc.usable(fc.load(cache, t))) and "MSFT" in idx["tickers"]
     assert idx["count"] == len(idx["tickers"]) >= 1 and idx["generated_at"] == "2026-12-08T00:00:00Z"
-    assert idx["tickers"]["MSFT"] == {"form": "10-K", "filed": "2026-07-29"}
+    assert idx["tickers"]["MSFT"] == {"form": "10-K", "filed": "2026-07-29", "name": "Microsoft Corp", "sic": None, "sicDescription": None}
     assert (out / "data" / "filing_qualitative_MSFT.json").exists() and not (out / "data" / "filing_qualitative_NOF.json").exists() and not (out / "data" / "filing_qualitative_AAPL.json").exists()
     assert json.loads((out / "data" / "filing_index.json").read_text())["count"] == idx["count"]
 

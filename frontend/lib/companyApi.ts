@@ -6,6 +6,7 @@ import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, detec
 import { archetypeTickers, filingIndexUrl, PREDECESSORS, precachedFactsUrl, precachedFilingUrl, precachedForm4Url } from "./companyArchetypes";
 import { type CreditContext, creditFrom } from "./credit";
 import { type FilingIndex, type FilingQualitative, type FilingState, indexHas } from "./filing";
+import { type PeerGraph, type PeerMetricsFile, type PeersState } from "./peerView";
 import { exemptResult, fetchForm4, type Form4Result } from "./form4";
 import { fxPair, FX_SERIES, type FxTable, fxTableFrom } from "./fx";
 import { SNAPSHOT, snapshotDataFile } from "./snapshot";
@@ -250,5 +251,25 @@ export function useFiling(entry: TickerEntry | null): FilingState | null {
     run().catch((e: unknown) => live && setState({ status: "error", detail: e instanceof Error ? e.message : String(e) }));
     return () => { live = false; };
   }, [entry]);
+  return state;
+}
+
+let peerPromise: Promise<{ graph: PeerGraph | null; metrics: PeerMetricsFile | null }> | null = null;
+/** data/peer_graph.json + data/peer_metrics.json (the published site; absent files just mean no peer data). Fetched once. */
+function loadPeerData() {
+  peerPromise ??= Promise.all([getJson<PeerGraph>("data/peer_graph.json").catch(() => null), getJson<PeerMetricsFile>("data/peer_metrics.json").catch(() => null)]).then(([graph, metrics]) => ({ graph, metrics }));
+  return peerPromise;
+}
+
+/** Competitive-landscape data for one company: its provenance-tagged peers, cohort shares and every tracked company's peer metrics. */
+export function usePeers(ticker: string | null): PeersState {
+  const [state, setState] = useState<PeersState>({ entry: null, metrics: null, loaded: false });
+  useEffect(() => {
+    setState({ entry: null, metrics: null, loaded: false });
+    if (!ticker) return;
+    let live = true;
+    loadPeerData().then(({ graph, metrics }) => live && setState({ entry: graph?.tickers[ticker.toUpperCase()] ?? null, metrics: metrics?.metrics ?? null, loaded: true }));
+    return () => { live = false; };
+  }, [ticker]);
   return state;
 }

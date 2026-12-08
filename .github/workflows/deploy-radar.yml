@@ -56,6 +56,7 @@ jobs:
       - name: Build snapshot from live data (pipeline + static site)
         env:
           FILING_BUDGET_SECONDS: "720"
+          PEER_BUDGET_SECONDS: "900"   # SEC XBRL facts for the peer comparison (cached between runs; the first deploys fill the cache)
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}   # optional: declares your contact for the build-time SEC pre-cache (default: CompanyMicroRadar/1.0)

@@ -71,7 +71,7 @@ export const periodsOf = (model: CompanyModel): FiscalYear[] => (model.quarters.
 const annualOnly = (model: CompanyModel) => model.quarters.length === 0;
 
 // ---- TTM flows (internal input only; the radar's views stay Annual | Quarterly) ------------------------
-type FlowKey = "cfo" | "capex" | "sbc" | "operatingIncome" | "taxExpense" | "pretaxIncome" | "netIncome";
+export type FlowKey = "revenue" | "cfo" | "capex" | "sbc" | "operatingIncome" | "taxExpense" | "pretaxIncome" | "netIncome";
 
 /** Trailing twelve months ending at quarter `i`: the 10-K value when the window is a fiscal year,
  *  else the sum of four contiguous quarters; null if any quarter lacks the concept. */

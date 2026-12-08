@@ -112,7 +112,7 @@ def publish(cache_dir: Path, out_dir: Path, tickers: list[str], now: Optional[da
             continue
         assert body is not None
         (out_dir / sfs.filing_file(t)).write_text(json.dumps(body, separators=(",", ":"), ensure_ascii=False, allow_nan=False))
-        index[t.upper()] = {"form": body["filing"]["form"], "filed": body["filing"]["filed"]}
+        index[t.upper()] = {"form": body["filing"]["form"], "filed": body["filing"]["filed"], "name": body.get("entity"), "sic": body.get("sic"), "sicDescription": body.get("sic_description")}
     payload = {"generated_at": stamp, "count": len(index), "tickers": index}
     (out_dir / INDEX_FILE).write_text(json.dumps(payload, separators=(",", ":"), allow_nan=False))
     return payload

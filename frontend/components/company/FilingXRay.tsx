@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { PeerLandscape } from "./PeerLandscape";
+import type { PeersState } from "@/lib/peerView";
 
 import {
   AWAITING_LABEL, type BulletSection, type Cite, competitorTarget, edgarFilingsUrl, type FBullet, type FilingQualitative, filingBadge, type FilingState, isAwaiting,
@@ -123,7 +125,7 @@ function Competitors({ d, ticker, onTicker }: { d: FilingQualitative; ticker: st
   const c = d.competitors;
   return (
     <div className="min-w-0 space-y-2" data-filing-competitors="">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Named competitors · {c?.cite ? c.cite.section : d.filing?.form === "20-F" ? "Item 4 — Competition" : "Item 1 — Competition"}</div>
+      <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-slate-400"><span className="rounded-full border border-violet-700/60 bg-violet-950/30 px-2 py-0.5 text-[9px] tracking-wider text-violet-200">NAMED IN FILING</span>Named competitors · {c?.cite ? c.cite.section : d.filing?.form === "20-F" ? "Item 4 — Competition" : "Item 1 — Competition"}</div>
       {isAwaiting(c) && <AwaitingPill reason={c?.reason} />}
       {c?.status === "none" && (
         <div className="rounded-xl border border-line px-3 py-2" style={{ background: "#0A101D" }}>
@@ -161,7 +163,7 @@ function Competitors({ d, ticker, onTicker }: { d: FilingQualitative; ticker: st
 }
 
 /** 10-K / 20-F Filing X-Ray: the latest annual report's business, competition, MD&A drivers, footnote schedules and first-listed risks, each with its citation. */
-export function FilingXRay({ ticker, state, onTicker }: { ticker: string; state: FilingState | null; onTicker: (t: string) => void }) {
+export function FilingXRay({ ticker, state, peers, onTicker }: { ticker: string; state: FilingState | null; peers: PeersState; onTicker: (t: string) => void }) {
   const [open, setOpen] = useState<Record<string, boolean>>({ business: true });
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const d = state?.status === "ready" ? state.data : null;
@@ -205,6 +207,7 @@ export function FilingXRay({ ticker, state, onTicker }: { ticker: string; state:
         <div className="mt-3 space-y-3">
           <p className="font-mono text-[10px] text-slate-500">{sectionsFound(d)} of 4 sections found · {subsectionsFilled(d)} of 8 Item 1 / MD&A subsections filled · {d.entity ?? ticker} · extracted {d.generated_at?.slice(0, 10) ?? ""}</p>
           <Competitors d={d} ticker={ticker} onTicker={onTicker} />
+          <PeerLandscape ticker={ticker} peers={peers} onTicker={onTicker} />
           <Accordion id="business" title={t.business} open={!!open.business} onToggle={() => toggle("business")} status={isAwaiting(d.business) ? "awaiting" : "ok"}>
             <SubCards sec={d.business} group="business" />
           </Accordion>

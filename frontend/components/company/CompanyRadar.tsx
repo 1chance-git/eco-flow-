@@ -14,8 +14,9 @@ import { SNAPSHOT } from "@/lib/snapshot";
 import { ARCHETYPES } from "@/lib/companyArchetypes";
 import { type CreditContext, CREDIT_BENCHMARK_NOTE, creditRegime } from "@/lib/credit";
 import { type FilingState } from "@/lib/filing";
+import { type PeersState } from "@/lib/peerView";
 import { type Form4Result } from "@/lib/form4";
-import { type MarketQuote, useCompany, useCredit, useDgs10, useFiling, useForm4, useMarket, usePriceHistory, useTickers } from "@/lib/companyApi";
+import { type MarketQuote, useCompany, useCredit, useDgs10, useFiling, useForm4, usePeers, useMarket, usePriceHistory, useTickers } from "@/lib/companyApi";
 import { snapshotForEnd, type ValuationReport, valuationReport, type VMetric } from "@/lib/valuation";
 import { useMedia } from "@/lib/useMedia";
 
@@ -36,6 +37,7 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
   const credit = useCredit();
   const form4 = useForm4(company.entry, company.model);
   const filing = useFiling(company.model ? company.entry : null);
+  const peers = usePeers(company.model ? company.model.ticker : null);
   const [mode, setMode] = useState<Mode>("annual");
   const [idx, setIdx] = useState<number | null>(null);
   useEffect(() => setIdx(null), [ticker, mode]);
@@ -55,7 +57,7 @@ export function CompanyRadar({ ticker, onTicker }: { ticker: string | null; onTi
       {company.error && <Problem title={`Could not load ${ticker}`} detail={company.error} />}
       {model?.unsupported && <Problem title={model.name} detail={model.unsupported} />}
       {usable && (
-        <CompanyBody model={model} prices={prices} dgs10={dgs10} credit={credit} form4={form4} filing={filing} onTicker={onTicker} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
+        <CompanyBody model={model} prices={prices} dgs10={dgs10} credit={credit} form4={form4} filing={filing} peers={peers} onTicker={onTicker} mode={mode === "quarterly" && !model.quarters.length ? "annual" : mode} onMode={setMode} market={market}
           idx={idx ?? (mode === "quarterly" && model.quarters.length ? model.quarters.length : model.years.length) - 1} onIdx={setIdx} />
       )}
     </div>
@@ -221,13 +223,13 @@ function SearchBar({ ticker, onTicker }: { ticker: string | null; onTicker: (t: 
 }
 
 // ---------------------------------------------------------------------------------------------------
-function CompanyBody({ model, prices, dgs10, credit, form4, filing, onTicker, mode, onMode, idx, onIdx, market }: {
+function CompanyBody({ model, prices, dgs10, credit, form4, filing, peers, onTicker, mode, onMode, idx, onIdx, market }: {
   model: CompanyModel;
   prices: { data: { closes: [string, number][] } | null; error: string | null };
   dgs10: { value: number | null; date: string | null };
   credit: CreditContext;
   form4: Form4Result | null;
-  filing: FilingState | null;
+  filing: FilingState | null; peers: PeersState;
   onTicker: (t: string | null) => void;
   mode: Mode;
   onMode: (m: Mode) => void;
@@ -326,7 +328,7 @@ function CompanyBody({ model, prices, dgs10, credit, form4, filing, onTicker, mo
       <ValuationStrip report={vreport} marketOn={!!quote} dgs10={dgs10}
         insider={<InsiderCard form4={form4} sbcDrag={vreport.current?.sbcDrag ?? null} form={model.reporting?.form} />} />
 
-      <FilingXRay ticker={model.ticker} state={filing} onTicker={onTicker} />
+      <FilingXRay ticker={model.ticker} state={filing} peers={peers} onTicker={onTicker} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <Checks checks={checks} fy={year.label} extra={vreport.checks} />
