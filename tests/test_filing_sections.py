@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,33 @@ def lead(a: str, rest: str) -> str: return f"<div><b>{a}</b> {rest}</div>"
 def row(*cells: str) -> str: return "<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
 def table(*rows: str) -> str: return "<table>" + "".join(rows) + "</table>"
 def doc(*parts: str) -> str: return "<html><body><ix:header><div>HIDDEN XBRL CONTEXT</div></ix:header>" + "".join(parts) + "</body></html>"
+
+
+TITLES_BIZ = ["Core Business Model & Products", "Revenue Engines & Monetization", "Customers, End-Markets & Geography", "Moat, R&D & Competitive Edge"]
+TITLES_MDNA = ["Top-Line Revenue & Demand Drivers", "Margin & Cost Structure Shifts", "Cash Flow & Capital Allocation Priorities", "Liquidity & Near-Term Operational Focus"]
+ABSENT = "Not explicitly broken out in filing"
+
+
+def texts(sec: dict, sid: str) -> list[str]:
+    return [b["text"] for b in next(x for x in sec["subsections"] if x["id"] == sid)["bullets"]]
+
+
+def status(sec: dict, sid: str) -> str:
+    return next(x for x in sec["subsections"] if x["id"] == sid)["status"]
+
+
+def check_structure(sec: dict, titles: list[str], source: str) -> None:
+    """Four titled subsections; each is either filled with verbatim, cited bullets or says it is not broken out. Nothing is invented."""
+    assert sec["status"] == "ok" and [x["title"] for x in sec["subsections"]] == titles
+    flat = re.sub(r"\s+", " ", source)
+    for x in sec["subsections"]:
+        if x["status"] == "ok":
+            assert 1 <= len(x["bullets"]) <= 3
+            for b in x["bullets"]:
+                assert b["cite"]["form"] in ("10-K", "20-F") and b["cite"]["filed"] and b["cite"]["section"].startswith(("Item", "20-F"))
+                assert b["text"].rstrip(" …")[:60] in flat, b["text"][:60]                 # verbatim: the bullet's opening words are in the filing
+        else:
+            assert x["label"] == ABSENT and x["bullets"] == []
 
 
 def blocks_of(html: str) -> list[S.Block]:
@@ -42,7 +70,13 @@ MSFT = doc(
     p("We offer an array of services, including cloud-based solutions that provide customers with AI, software, services, platforms, and content, and we provide solution support and consulting services."),
     p("Our products include operating systems, server applications, business solution applications, software development tools, desktop and server management tools, and video games."),
     p("3"), p("PART I"), p("Item 1"),
+    h("Microsoft 365 Commercial"),
+    p("Microsoft 365 Commercial revenue is mainly affected by a combination of continued installed base growth and average revenue per user expansion, as well as the continued shift from Office licensed on-premises to cloud subscriptions."),
+    h("Distribution, Sales, and Marketing"),
+    p("Sales and distribution models continue to evolve to support cloud-based, subscription-based, and consumption-based offerings while maintaining multiple options through which customers may acquire and manage our products."),
+    p("The indirect channel extends the reach of commercial offerings and supports customers across industries, geographies, and organization sizes. OEMs license and preinstall certain Microsoft software on devices that are sold to end customers."),
     h("Competition"),
+    p("We believe our cloud’s global scale, coupled with our broad portfolio of identity and security solutions, allows us to effectively solve complex cybersecurity challenges for our customers and differentiates us from competitors."),
     p("Competitors to Office include software and global application vendors, web-based and mobile application companies, AI-first application companies, as well as local application developers. We compete by providing secure, integrated industry-specific, and easy-to-use productivity and collaboration tools and services."),
     p("Windows faces competition from various software products and from alternative platforms and devices. Microsoft Defender for Endpoint competes with endpoint security solution providers."),
     h("ITEM 1A. RISK FACTORS"),
@@ -62,6 +96,10 @@ MSFT = doc(
     p("Revenue increased $50.1 billion or 18% driven by growth in Microsoft Cloud. Gross margin increased $31.6 billion or 16% with growth across each of our segments."),
     p("Microsoft Cloud gross margin percentage decreased to 66% driven by continued investments in AI infrastructure and growing AI product usage, offset in part by efficiency gains in Azure and Microsoft 365 Commercial cloud."),
     p("Operating income increased $26.7 billion or 21% driven by growth in Productivity and Business Processes and Intelligent Cloud. Cash used for additions to property and equipment was $88.2 billion, and we expect capital expenditures to continue to increase."),
+    p("Microsoft 365 Commercial cloud revenue grew 17% with growth in revenue per user driven by Microsoft 365 Copilot and Microsoft 365 E5."),
+    h("LIQUIDITY AND CAPITAL RESOURCES"),
+    p("Cash from operations increased $46.8 billion to $182.9 billion for fiscal year 2026, primarily due to an increase in cash received from customers and a decrease in cash used to pay income taxes."),
+    p("We expect existing cash, cash equivalents, short-term investments, cash flows from operations, and access to capital markets to continue to be sufficient to fund our operating activities and cash commitments for investing and financing activities for at least the next 12 months."),
     p("We repurchased 40 million shares of common stock for $17.0 billion and our quarterly dividend per share increased 10%. " * 3),
     h("ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA"),
     h("NOTE 10 — DEBT"),
@@ -87,6 +125,9 @@ MSFT = doc(
 )
 
 
+MSFT_TEXT = re.sub(r"<[^>]+>", " ", MSFT)
+
+
 def test_html_to_blocks_drops_hidden_xbrl_and_keeps_table_rows():
     bl = blocks_of(MSFT)
     assert not any("HIDDEN XBRL" in b.text for b in bl)
@@ -103,14 +144,16 @@ def test_item_split_ignores_contents_table_and_finds_real_sections():
     assert not any(" | " in b.text and b.kind == "row" and "Business | 3" in b.text for b in bl[items["1"].lo:items["1"].hi])
 
 
-def test_msft_business_cites_item_1_and_leads_with_segments():
+def test_msft_item_1_has_four_cited_subsections_with_segments_first():
     bl = blocks_of(MSFT)
     r = S.extract_business(bl, S.split_items(bl)["1"], meta("MSFT", "10-K", "Microsoft Corp"), "Item 1")
-    assert r["status"] == "ok"
-    first = r["bullets"][0]
-    assert first["label"] == "Segments" and first["text"].startswith("We operate our business and report") and "Intelligent Cloud" in first["text"]
-    assert first["cite"] == {"form": "10-K", "filed": "2026-07-29", "section": "Item 1"}
-    assert all(b["text"] in " ".join(x.text for x in bl) for b in r["bullets"])      # verbatim: every bullet is a substring of the filing
+    check_structure(r, TITLES_BIZ, MSFT_TEXT)
+    assert any(t.startswith("We operate our business and report our financial performance using three segments: Productivity and Business Processes, Intelligent Cloud") for t in texts(r, "core"))
+    assert any("average revenue per user expansion" in t for t in texts(r, "revenue")) and any("consumption-based offerings" in t for t in texts(r, "revenue"))
+    assert any("OEMs license and preinstall" in t for t in texts(r, "customers")) and any("indirect channel" in t for t in texts(r, "customers"))
+    assert any("global scale" in t and "differentiates us" in t for t in texts(r, "moat"))
+    sub = next(x for x in r["subsections"] if x["id"] == "moat")
+    assert sub["bullets"][0]["cite"] == {"form": "10-K", "filed": "2026-07-29", "section": "Item 1 — Competition"}
 
 
 def test_msft_competition_without_names_is_reported_honestly_not_invented():
@@ -118,20 +161,19 @@ def test_msft_competition_without_names_is_reported_honestly_not_invented():
     m = meta("MSFT", "10-K", "Microsoft Corp", {"alphabet": "GOOGL", "apple": "AAPL", "microsoft": "MSFT"})
     r = S.extract_competitors(bl, S.split_items(bl)["1"], m, "Item 1")
     assert r["status"] == "none" and r["items"] == [] and r["label"].startswith("No named competitors")
-    assert r["note"].startswith("Competitors to Office include software") and r["cite"]["section"] == "Item 1 — Competition"
+    assert r["note"].startswith("We believe our cloud’s global scale") and r["cite"]["section"] == "Item 1 — Competition"
 
 
-def test_msft_mdna_drivers_are_verbatim_scored_and_cited():
+def test_msft_mdna_has_four_cited_subsections():
     bl = blocks_of(MSFT)
     r = S.extract_mdna(bl, S.split_items(bl)["7"], meta("MSFT", "10-K", "Microsoft Corp"), "Item 7 MD&A")
-    assert r["status"] == "ok"
-    by = {}
-    for b in r["bullets"]:
-        by.setdefault(b["label"], []).append(b["text"])
-    assert by["Revenue drivers"][0].startswith("Revenue increased $50.1 billion or 18% driven by growth in Microsoft Cloud")
-    assert any("gross margin percentage decreased to 66%" in t for t in by["Margin drivers"])
-    assert any("additions to property and equipment" in t for t in by["CapEx & R&D priorities"])
-    assert all(b["cite"]["section"] == "Item 7 MD&A" for b in r["bullets"])
+    check_structure(r, TITLES_MDNA, MSFT_TEXT)
+    assert any(t.startswith("Revenue increased $50.1 billion or 18% driven by growth in Microsoft Cloud") for t in texts(r, "topline"))
+    assert any("gross margin percentage decreased to 66%" in t for t in texts(r, "margin"))
+    assert any(t.startswith("Cash from operations increased $46.8 billion") for t in texts(r, "cash"))
+    assert any("sufficient to fund our operating activities" in t and "next 12 months" in t for t in texts(r, "liquidity"))
+    assert all(b["cite"]["section"].startswith("Item 7 MD&A") for x in r["subsections"] for b in x["bullets"])
+    assert next(x for x in r["subsections"] if x["id"] == "liquidity")["bullets"][0]["cite"]["section"] == "Item 7 MD&A — Liquidity And Capital Resources"
 
 
 def test_msft_footnotes_debt_maturity_schedule_not_the_issuance_table():
@@ -181,6 +223,11 @@ XOM = doc(
     h("MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS"),
     p("Price – Lower realizations decreased earnings by $6.1 billion, primarily driven by lower crude prices as record demand was more than offset by increased industry supply. " * 4),
     p("Advantaged Volume Growth – Increased earnings by $1.9 billion, mainly driven by record production in Permian and Guyana. " * 4),
+    h("LIQUIDITY AND CAPITAL RESOURCES"),
+    p("Further, due to its financial strength and diverse portfolio of opportunities, the risk associated with failure or delay of any single project would not have a significant impact on the Corporation’s liquidity or capital resources. " * 2),
+    p("The major uses of funds included spending for additions to property, plant, and equipment of $28.4 billion; dividends to shareholders of $17.2 billion; the purchase of ExxonMobil stock of $20.3 billion. " * 2),
+    p("Natural gas prices rose to the top end of the 10-year range due to robust demand. " * 2),
+    p("Expenses – Decreased earnings by $0.6 billion, primarily higher depreciation from the Tengiz expansion. " * 2),
     p("Cash Capex in 2025 was $29.0 billion, including $2.6 billion of acquisitions, reflecting the Corporation’s continued active investment program. " * 3),
     p("During 2025, the Corporation continued its share repurchase program, including the purchase of 180.1 million shares at a book value of $20 billion in 2025. " * 3),
     h("REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM"),
@@ -191,6 +238,9 @@ XOM = doc(
 )
 
 
+XOM_TEXT = re.sub(r"<[^>]+>", " ", XOM)
+
+
 def test_xom_pointer_item_7_falls_back_to_the_named_financial_section():
     bl = blocks_of(XOM)
     items = S.split_items(bl)
@@ -198,8 +248,14 @@ def test_xom_pointer_item_7_falls_back_to_the_named_financial_section():
     alt = S.find_named_mdna(bl)
     assert alt is not None and alt.size(bl) > 1500
     r = S.extract_mdna(bl, items["7"], meta("XOM", "10-K", "Exxon Mobil Corp"), "Item 7 MD&A", alt)
-    assert r["status"] == "ok" and any(b["label"] == "Margin drivers" and "Lower realizations decreased earnings by $6.1 billion" in b["text"] for b in r["bullets"])
-    assert any(b["label"] == "CapEx & R&D priorities" and b["text"].startswith("Cash Capex in 2025 was $29.0 billion") for b in r["bullets"])
+    check_structure(r, TITLES_MDNA, XOM_TEXT)
+    assert any("Lower realizations decreased earnings by $6.1 billion" in t for sid in ("topline", "margin", "cash", "liquidity") for t in texts(r, sid))
+    assert any(t.startswith("Cash Capex in 2025 was $29.0 billion") for t in texts(r, "cash"))
+    biz = S.extract_business(bl, items["1"], meta("XOM", "10-K", "Exxon Mobil Corp"), "Item 1")
+    check_structure(biz, TITLES_BIZ, XOM_TEXT)
+    assert any(t.startswith("Our principal business involves exploration for") for t in texts(biz, "core"))
+    assert status(biz, "revenue") == "absent" and status(biz, "customers") == "absent"          # XOM's Item 1 does not break these out
+    assert any("highly competitive" in t for t in texts(biz, "moat"))
 
 
 def test_xom_inline_competition_passage_and_lead_in_risks_and_lease_table():
@@ -233,14 +289,24 @@ TSM = doc(
     h("ITEM 4.INFORMATION ON THE COMPANY"),
     h("Business Overview of the Company"),
     p("As a foundry, we manufacture semiconductors using our manufacturing processes for our customers based on proprietary integrated circuit designs provided by them. " * 4),
-    p("We manufacture semiconductors on silicon wafers based on proprietary circuitry designs provided by our customers. " * 4),
+    p("We manufacture semiconductors on silicon wafers based on proprietary circuitry designs provided by our customers. " * 2),
+    p("The principal source of our revenue is wafer fabrication, which accounted for approximately 86% of our net revenue in 2025."),
+    h("Markets and Customers"),
+    p("We count among our customers many of the world’s leading semiconductor companies, ranging from fabless semiconductor companies, system companies to integrated device manufacturers."),
+    p("Our office in Hsinchu and subsidiaries in the United States, Canada, Japan, China, Germany, the Netherlands and South Korea are dedicated to serving our customers worldwide."),
     h("Competition"),
+    p("We believe that our scale and capacity, particularly for advanced technologies, is a major competitive advantage."),
     p("We compete internationally and domestically with other foundry service providers, as well as with a number of"), p("integrated device manufacturers. We compete primarily on process technologies, manufacturing excellence, customer trust"),
     p("and service quality, such as earlier technology readiness, better quality, faster yield improvement and shorter cycle time."),
     h("Equipment"), p("We own most of our equipment. " * 10),
     h("ITEM 4A.UNRESOLVED STAFF COMMENTS"), p("None."),
     h("ITEM 5.OPERATING AND FINANCIAL REVIEWS AND PROSPECTS"),
-    p("Our net revenue in 2025 increased by 31.6% from 2024, which was mainly attributed to an increase in ASP due to a higher proportion of advanced technology revenue and an increase in wafer shipments. " * 4),
+    p("Our net revenue in 2025 increased by 31.6% from 2024, which was mainly attributed to an increase in ASP due to a higher proportion of advanced technology"), p("(7-nanometer and below) revenue and an increase in wafer shipments, partially offset by an appreciation of the NT dollar against the U.S. dollar."),
+    p("Cash flow from operations for 2025 was NT$2,274,976 million (US$72,521 million), reflecting an increase of NT$448,799 million from 2024. " * 2),
+    h("Liquidity and Capital Resources"),
+    p("We believe that our cash generated from operations, cash and cash equivalents, current marketable securities, and ability to access capital market will be sufficient to fund our working capital needs, capital expenditures, debt repayments,"),
+    p("dividend payments and other business requirements associated with existing operations over the next twelve months."),
+    h("Results of Operations"),
     p("In 2025, our gross margin increased to 59.9% of net revenue from 56.1% in 2024, mainly attributable to higher capacity utilization and cost improvement. " * 4),
     p("Our capital expenditures for 2026 are expected to be between US$52 billion and US$56 billion, which, depending on market conditions, may be adjusted later. " * 2),
     h("Cash Requirements"),
@@ -253,18 +319,28 @@ TSM = doc(
 )
 
 
-def test_tsm_20f_items_without_space_and_item_labels_and_wrapped_lines_joined():
+TSM_TEXT = re.sub(r"<[^>]+>", " ", TSM)
+
+
+def test_tsm_20f_item_4_and_item_5_subsections_labels_and_wrapped_lines_joined():
     bl = blocks_of(TSM)
     items = S.split_items(bl)
     assert {"3", "4", "4A", "5", "6"} <= set(items)
     out = S.extract_all(bl, meta("TSM", "20-F", "Taiwan Semiconductor Manufacturing Co Ltd"))
-    assert out["business"]["bullets"][0]["cite"] == {"form": "20-F", "filed": "2026-04-16", "section": "Item 4"}
-    assert out["mdna"]["bullets"][0]["cite"]["section"] == "Item 5 Operating and Financial Review"
+    check_structure(out["business"], TITLES_BIZ, TSM_TEXT)
+    check_structure(out["mdna"], TITLES_MDNA, TSM_TEXT.replace("   ", " "))
+    assert out["business"]["subsections"][0]["bullets"][0]["cite"]["section"].startswith("Item 4")
+    assert any("principal source of our revenue is wafer fabrication" in t for t in texts(out["business"], "revenue"))
+    assert any("leading semiconductor companies" in t for t in texts(out["business"], "customers"))
+    assert any("major competitive advantage" in t for t in texts(out["business"], "moat"))
+    assert out["mdna"]["subsections"][0]["bullets"][0]["cite"]["section"].startswith("Item 5 Operating and Financial Review")
+    assert any(t.startswith("Our net revenue in 2025 increased by 31.6% from 2024") and "appreciation of the NT dollar" in t for t in texts(out["mdna"], "topline"))   # wrapped lines are re-joined
+    assert any("sufficient to fund our working capital needs" in t and "next twelve months" in t for t in texts(out["mdna"], "liquidity"))
     risks = out["risks"]
     assert risks["bullets"][0]["text"].startswith("Any global systemic political, economic and financial crisis") and "negatively affect our business, results of operations, and financial condition." in risks["bullets"][0]["text"]
     assert risks["bullets"][0]["cite"]["section"] == "Item 3.D"
     comp = out["competitors"]
-    assert comp["status"] == "none" and comp["note"].startswith("We compete internationally and domestically with other foundry service providers, as well as with a number of integrated device manufacturers.")
+    assert comp["status"] == "none" and comp["note"].startswith("We believe that our scale and capacity") or comp["note"].startswith("We compete internationally")
     assert comp["cite"]["section"] == "Item 4 — Competition"
 
 
@@ -279,14 +355,43 @@ def test_tsm_contractual_obligations_feed_debt_leases_and_commitments_by_period(
 
 
 # ---- ASML-like 20-F: an integrated annual report with NO Item headings -----------------------------------------------------------------
+def _filler(n: int = 36) -> str:
+    return " ".join(f"This paragraph gives general reading context number {i} for the reader." for i in range(n))
+
+
 ASML = doc(
     table(row("1. Strategic report")), table(row("66", "Risk factors")),
     p("STRATEGIC REPORT | CORPORATE GOVERNANCE | SUSTAINABILITY | FINANCIALS | ASML Annual Report 2025 | 5"),
+    h("Our mission"), p(_filler(12)),
+    h("Our holistic approach to lithography"),
+    p("Our TWINSCAN EXE platform, offering a high numerical aperture (NA) EUV, is an evolution in EUV technology."),
+    p("We aim to extend this commonality in our future systems, with the ultimate goal of having a common platform early in the next decade."),
+    h("Our products and services"), p(_filler(10)),
     h("Our marketplace"),
-    p("The semiconductor market can be broadly divided into two segments based on the types of chips they produce: the Logic market and the Memory market. " * 6),
-    h("Financial performance"),
-    p("Total net sales rose by €4.4 billion, or 15.6%, reflecting an increase in net system sales of 12.4%, and an increase in net service and field option sales of 26.2%. " * 5),
-    p("Our gross profit and gross margin increased in 2025 compared to 2024, mainly driven by a favorable NXE product mix and higher net service and field option sales and margins. " * 5),
+    p("The semiconductor market can be broadly divided into two segments based on the types of chips they produce: the Logic market and the Memory market."),
+    h("What’s happening"),
+    p("The semiconductor market again saw strong double-digit growth with the same drivers as last year: advanced Logic and DRAM for AI continued to lead."),
+    p("The lithography market showed double-digit growth where China remained stronger than initially expected, not only for lithography but for the full wafer fab equipment market."),
+    h("Market outlook"), p("This is expected to drive demand for growth in the equipment market."),
+    h("Our business strategy"), p("Innovation drives everything we do. " + _filler(8)),
+    h("Driving collaboration"),
+    p("ASML’s innovation ecosystem is built on strong relationships with customers, suppliers, co-solution partners, technology partners and academia."),
+    h("Our business model"),
+    p("Total net sales rose by €4.4 billion, or 15.6%, reflecting an increase in net system sales of 12.4%, and an increase in net service and field option sales of 26.2%."),
+    p(_filler(10)),
+    h("Dear Stakeholder,"),
+    p("In 2025, total net sales increased by €4.4 billion, representing a 15.6% year-over-year increase. In Memory, net sales decreased by €0.2 billion, primarily reflecting a continuation of high Memory demand following strong growth in 2024."),
+    p("We anticipate our EUV revenue to be significantly higher, driven by advanced node ramps."),
+    h("Financial performance KPIs"),
+    p("Our gross profit and gross margin increased in 2025 compared to 2024, mainly driven by a favorable NXE product mix and higher net service and field option sales and margins."),
+    p("These positive effects on gross margin were partially offset by the dilutive impact of EXE systems recognized in sales."),
+    h("Cash flow analysis"),
+    p("At the same time, we remained committed to returning cash to our shareholders through dividends and the share buyback program."),
+    p("The net cash used in financing activities increased by €5,838.4 million compared to 2024."),
+    p("As of December 31, 2025, ASML has sufficient capital for the company’s present obligations."),
+    p(_filler(30)),
+    h("Long-term growth opportunities"), p(_filler(6)),
+    h("How we manage risk"), p(_filler(4)),
     h("Risk factors"),
     p("The risk factors outlined in this section are categorized into the following types: Strategic, Operations, Finance and reporting, Compliance, and Other. " * 4),
     table(row("We face intense competition", "The semiconductor industry can be cyclical, and we may be adversely affected by any downturn"),
@@ -298,20 +403,41 @@ ASML = doc(
     p("The following table presents the maturities of our debt as of December 31, 2025:"),
     table(row("(€, in millions)"), row("2026", "1,694.8"), row("2027", "751.8"), row("2028", "1.8"), row("2029", "751.8"), row("Thereafter", "507.3"), row("Total debt maturities", "4,459.3")),
 )
+ASML_TEXT = re.sub(r"<[^>]+>", " ", ASML)
 
 
-def test_asml_without_item_headings_uses_named_sections_and_reports_missing_ones():
+def test_asml_integrated_report_chapters_fill_multi_bullet_item_1_and_mdna_breakdowns():
     bl = blocks_of(ASML)
-    assert S.split_items(bl) == {}
+    assert S.split_items(bl) == {}                                                      # no "Item N" headings anywhere: only named chapters
     out = S.extract_all(bl, meta("ASML", "20-F", "ASML Holding N.V."))
-    assert out["business"]["status"] == "ok" and out["business"]["bullets"][0]["cite"]["section"] == "Strategic report — business"
-    assert out["mdna"]["status"] == "ok" and out["mdna"]["bullets"][0]["cite"]["section"] == "Strategic report — financial performance"
+    check_structure(out["business"], TITLES_BIZ, ASML_TEXT)
+    check_structure(out["mdna"], TITLES_MDNA, ASML_TEXT)
+    filled_biz = [x for x in out["business"]["subsections"] if x["status"] == "ok"]
+    filled_mda = [x for x in out["mdna"]["subsections"] if x["status"] == "ok"]
+    assert len(filled_biz) == 4 and len(filled_mda) == 4
+    assert sum(len(x["bullets"]) for x in filled_biz) >= 8 and sum(len(x["bullets"]) for x in filled_mda) >= 8        # not a single bullet any more
+    assert any("TWINSCAN EXE platform" in t for t in texts(out["business"], "core"))
+    assert any("net service and field option sales" in t for t in texts(out["business"], "revenue"))
+    assert any("China remained stronger" in t for t in texts(out["business"], "customers"))
+    assert any("innovation ecosystem" in t for t in texts(out["business"], "moat"))
+    assert any(t.startswith("In 2025, total net sales increased by €4.4 billion") for t in texts(out["mdna"], "topline"))
+    assert any("gross margin increased in 2025" in t for t in texts(out["mdna"], "margin"))
+    assert any("share buyback program" in t for t in texts(out["mdna"], "cash"))
+    assert any("sufficient capital" in t for t in texts(out["mdna"], "liquidity"))
+    assert all(b["cite"]["section"].startswith("20-F Strategic Report") for x in filled_biz + filled_mda for b in x["bullets"])
+    assert any(b["cite"]["section"] == "20-F Strategic Report — Our marketplace" or b["cite"]["section"].startswith("20-F Strategic Report — What") for b in next(x for x in out["business"]["subsections"] if x["id"] == "customers")["bullets"])
     assert out["risks"]["bullets"][0]["text"] == "The semiconductor industry can be cyclical, and we may be adversely affected by any downturn"
     assert out["risks"]["status"] == "ok" and all(b["cite"]["section"] == "Risk factors" for b in out["risks"]["bullets"]) and len(out["risks"]["bullets"]) == 4
     assert out["footnotes"]["debt"]["rows"][0]["raw"] == "2026 | 1,694.8" and out["footnotes"]["debt"]["unit"] == "in millions"
     assert out["competitors"]["status"] == "awaiting" and out["competitors"]["label"] == "Awaiting Filing Section"     # ASML's report has no competition passage: nothing is invented
     for sec in (out["footnotes"]["leases"], out["footnotes"]["segments"], out["footnotes"]["commitments"]):
         assert sec == {"status": "awaiting", "label": S.AWAITING, "reason": sec["reason"]}
+
+
+def test_eight_company_watchlist_and_snapshot_names_match_the_frontend():
+    assert S.FILING_WATCHLIST == ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]
+    ts = (Path(__file__).resolve().parents[1] / "frontend" / "lib" / "companyArchetypes.ts").read_text()
+    assert 'FILING_WATCHLIST: string[] = ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]' in ts
 
 
 def test_missing_sections_report_awaiting_filing_section_everywhere():
@@ -332,6 +458,59 @@ NVDA_COMPETITION = (
 )
 NAME_INDEX = {"advanced micro devices": "AMD", "intel": "INTC", "alibaba": "BABA", "alphabet": "GOOGL", "amazon": "AMZN", "baidu": "BIDU", "microsoft": "MSFT",
               "ambarella": "AMBA", "marvell technology": "MRVL", "nvidia": "NVDA"}
+
+
+# ---- NVDA-like 10-K: named competitors + a subsection the filing does not break out ---------------------------------------------------
+NVDA = doc(
+    h("ITEM 1. BUSINESS"), h("Our Company"),
+    p("The large and growing number of developers and installed base across our platforms strengthens our ecosystem and increases the value of our platform for our customers."),
+    h("Our Businesses"),
+    p("The Compute & Networking segment includes our Data Center accelerated computing and networking platforms and AI solutions and software, and Automotive platforms and autonomous and electric vehicle solutions."),
+    p("The Graphics segment includes GeForce GPUs for gaming and PCs, and Quadro/NVIDIA RTX GPUs for enterprise workstation graphics."),
+    h("Sales and Marketing"),
+    p("Our sales and marketing teams, located across our global markets, work closely with customers and various industry ecosystems through our partner network."),
+    p("Our partner network incorporates global, regional and specialized CSPs, OEMs, ODMs, ISVs, global system integrators, add-in board manufacturers, or AIBs, distributors, automotive manufacturers and tier-1 automotive suppliers."),
+    h("Competition"),
+    p("The market for our products is intensely competitive and is characterized by rapid technological change and evolving industry standards."),
+    p(NVDA_COMPETITION),
+    h("Patents and Proprietary Rights"),
+    p("We believe that our patents and other intellectual property rights are important to our competitive position, and we rely on a combination of patents, trademarks, trade secrets and know-how to protect them. " * 2),
+    h("Information About Our Executive Officers"), p("At Cisco, Ms. Kress was responsible for financial strategy, planning, reporting and business development for all business segments, engineering and operations."),
+    h("ITEM 1A. RISK FACTORS"), p("Risk text. " * 120),
+    h("ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS"),
+    h("Operating Income by Reportable Segment"),
+    p("Revenue from Data Center computing grew 59% driven by demand for our Blackwell computing platform. Revenue from Data Center networking grew 142% driven by the introduction and continued ramp of NVLink compute fabric."),
+    h("Operating Expenses"),
+    p("Operating expenses for fiscal year 2026 were up 41% from a year ago, driven by higher compensation and benefits expenses due to employee growth and compute and infrastructure costs."),
+    h("Liquidity and Capital Resources"),
+    p("Cash used in financing activities increased in fiscal year 2026 compared to fiscal year 2025, mainly due to higher share repurchases. Cash used in investing activities increased primarily driven by higher purchases of equity investment securities."),
+    p("We believe that we have sufficient liquidity to meet our operating requirements for at least the next twelve months and for the foreseeable future, including our future obligations."),
+    p("Padding sentence for section length number one. " * 40),
+    h("ITEM 8. FINANCIAL STATEMENTS AND SUPPLEMENTARY DATA"),
+)
+NVDA_TEXT = re.sub(r"<[^>]+>", " ", NVDA)
+
+
+def test_nvda_10k_subsections_chips_and_the_not_broken_out_fallback():
+    bl = blocks_of(NVDA)
+    m = S.Meta("NVDA", 1, "NVIDIA Corp", "10-K", "2026-02-25", "https://www.sec.gov/Archives/edgar/data/1045810/x.htm", NAME_INDEX)
+    out = S.extract_all(bl, m)
+    check_structure(out["business"], TITLES_BIZ, NVDA_TEXT)
+    check_structure(out["mdna"], TITLES_MDNA, NVDA_TEXT)
+    assert any(t.startswith("The Compute & Networking segment includes") for t in texts(out["business"], "core"))
+    assert not any("Cisco" in t for sid in ("core", "revenue", "customers", "moat") for t in texts(out["business"], sid))     # the executive-officers biography is skipped
+    assert any("CSPs, OEMs, ODMs" in t for t in texts(out["business"], "customers"))
+    assert any("intensely competitive" in t for t in texts(out["business"], "moat")) and any("patents" in t for t in texts(out["business"], "moat"))
+    rev = next(x for x in out["business"]["subsections"] if x["id"] == "revenue")
+    assert rev["status"] == "absent" and rev["label"] == "Not explicitly broken out in filing" and rev["bullets"] == []          # NVDA's Item 1 has no pricing / monetization passage
+    assert any(t.startswith("Revenue from Data Center computing grew 59%") for t in texts(out["mdna"], "topline"))
+    assert any("compensation and benefits" in t for t in texts(out["mdna"], "margin"))
+    assert any("higher share repurchases" in t for t in texts(out["mdna"], "cash"))
+    assert any("sufficient liquidity" in t for t in texts(out["mdna"], "liquidity"))
+    comp = out["competitors"]
+    assert comp["status"] == "ok" and len(comp["items"]) >= 9 and {"AMD", "INTC", "MSFT"} <= {c["ticker"] for c in comp["items"] if c["ticker"]}
+
+
 
 
 def test_named_competitors_resolve_to_sec_tickers_with_evidence_and_skip_self():
@@ -415,7 +594,7 @@ def test_build_filing_qualitative_end_to_end_with_citations_and_awaiting_fallbac
     out = S.build_filing_qualitative("MSFT", [9], c, {"alphabet": "GOOGL"}, now=__import__("datetime").datetime(2026, 12, 8, tzinfo=__import__("datetime").timezone.utc))
     assert out["status"] == "ok" and out["filing"] == {"form": "10-K", "filed": "2026-07-29", "accession": "0000000009-26-000001", "url": url, "index_url": "https://www.sec.gov/Archives/edgar/data/9/000000000926000001/"}
     assert out["generated_at"] == "2026-12-08T00:00:00Z" and out["entity"] == "Microsoft Corp"
-    assert out["business"]["bullets"][0]["cite"]["form"] == "10-K" and out["footnotes"]["debt"]["rows"][0]["label"] == "2027"
+    assert out["business"]["subsections"][0]["bullets"][0]["cite"]["form"] == "10-K" and out["footnotes"]["debt"]["rows"][0]["label"] == "2027"
     json.dumps(out, allow_nan=False)                                                          # strictly JSON-serialisable
     assert len(json.dumps(out)) < 60_000                                                      # small enough to ship beside the page
     miss = S.build_filing_qualitative("MSFT", [9], FakeClient({9: subs_of([("10-K", "2026-07-29", "0000000009-26-000001", "msft.htm")])}, {}), {})

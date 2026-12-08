@@ -70,10 +70,10 @@ probing common names (`grok_digests`, `x_intel`, ...). The `anon` role needs **b
 
 The Company Micro-Radar shows a "10-K / 20-F Filing X-Ray" under the valuation cards: Item 1 business and named competitors, MD&A drivers, footnote schedules
 (debt maturities, leases, CapEx commitments, tax rate, contingencies, segments) and the first-listed risk factors, every line copied from the latest official
-filing with its form, filing date and section. The build parses the MSFT, XOM, ASML and TSM filings with `us_macro_monitor/ingestion/sec_filing_sections.py`
+filing with its form, filing date and section. The build parses the MSFT, XOM, ASML, TSM, NVDA, AMD, META and AVGO filings (`FILING_WATCHLIST`) with `us_macro_monitor/ingestion/sec_filing_sections.py`
 (needs `lxml`, already in `requirements.txt`) and ships only the small JSON (`data/filing_qualitative_<TICKER>.json`); the raw 5-25 MB HTML never reaches the
 browser. The local app parses any other ticker on demand through `GET /api/v1/company/filing/<TICKER>` (6-hour cache). The public static site shows
-"Awaiting Filing Section" plus an EDGAR link for tickers outside those four. Set `SEC_USER_AGENT` to declare your contact to SEC.
+"Awaiting Filing Section" plus an EDGAR link for tickers outside those eight. Item 1 and MD&A are each split into four cited subsections (a subsection the filing does not break out reads "Not explicitly broken out in filing"); integrated annual reports without Item headings (ASML) are read from their named chapters. Set `SEC_USER_AGENT` to declare your contact to SEC.
 
 ## Optional: keep it private
 

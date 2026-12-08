@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { buildCompany, cik10, type CompanyFactsPayload, type CompanyModel, detectReporting, mergeFacts, parseTickers, type TickerEntry } from "./company";
-import { archetypeTickers, PREDECESSORS, precachedFactsUrl, precachedFilingUrl, precachedForm4Url } from "./companyArchetypes";
+import { archetypeTickers, FILING_WATCHLIST, PREDECESSORS, precachedFactsUrl, precachedFilingUrl, precachedForm4Url } from "./companyArchetypes";
 import { type CreditContext, creditFrom } from "./credit";
 import { type FilingQualitative, type FilingState } from "./filing";
 import { exemptResult, fetchForm4, type Form4Result } from "./form4";
@@ -225,7 +225,7 @@ export function useFiling(entry: TickerEntry | null): FilingState | null {
   useEffect(() => {
     setState(null);
     if (!entry) return;
-    if (SNAPSHOT && !archetypeTickers.includes(entry.ticker)) {
+    if (SNAPSHOT && !FILING_WATCHLIST.includes(entry.ticker)) {
       setState({ status: "snapshot-only", ticker: entry.ticker, cik: entry.cik });
       return;
     }

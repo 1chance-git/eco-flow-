@@ -1,1 +1,612 @@
-{"schema":1,"ticker":"MSFT","cik":789019,"source":"SEC EDGAR (official filing, parsed by CompanyMicroRadar)","generated_at":"2026-12-08T20:12:15Z","filing":{"form":"10-K","filed":"2026-07-29","accession":"0001193125-26-323660","url":"https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm","index_url":"https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/"},"entity":"MICROSOFT CORP","status":"ok","business":{"status":"ok","bullets":[{"label":"Segments","text":"We operate our business and report our financial performance using three segments: Productivity and Business Processes, Intelligent Cloud, and More Personal Computing.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1"}},{"label":"Segments","text":"Our segments provide management with a comprehensive financial view of our key businesses.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1"}},{"label":"Revenue engine","text":"We develop and support a broad portfolio of technology solutions for individuals and businesses, focusing on secure, trusted, and innovative platforms and applications that meet evolving customer needs across AI, cloud computing, productivity and collaboration, and personal computing.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1"}},{"label":"Revenue engine","text":"Founded in 1975, we develop and support software, services, devices, and solutions that deliver new value for customers and help people and businesses realize their full potential.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1"}},{"label":"Revenue engine","text":"We offer an array of services, including cloud-based solutions that provide customers with AI, software, services, platforms, and content, and we provide solution support and consulting services.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1"}}]},"competitors":{"status":"none","label":"No named competitors in this filing's competition text","note":"Competitors to Office include software and global application vendors, web-based and mobile application companies, AI-first application companies, as well as local application developers.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1 — Competition"},"items":[]},"mdna":{"status":"ok","bullets":[{"label":"Revenue drivers","text":"Revenue increased $50.1 billion or 18% driven by growth in Microsoft Cloud.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}},{"label":"Revenue drivers","text":"Productivity and Business Processes revenue increased driven by Microsoft 365 Commercial cloud.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}},{"label":"Margin drivers","text":"Microsoft Cloud gross margin percentage decreased to 66% driven by continued investments in AI infrastructure and growing AI product usage, offset in part by efficiency gains in Azure and Microsoft 365 Commercial cloud.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}},{"label":"Margin drivers","text":"Operating income increased $26.7 billion or 21% driven by growth in Productivity and Business Processes and Intelligent Cloud.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}},{"label":"CapEx & R&D priorities","text":"Operating expenses increased $4.9 billion or 7% driven by continued investments in research and development compute capacity, AI talent, and data to support product development that benefits the entire portfolio, impairment and other related expenses in our XBOX business, investments in commercial sales, and higher Copilot advertising expenses.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}},{"label":"CapEx & R&D priorities","text":"Operating expenses increased $2.5 billion or 9% driven by continued investments in research and development compute capacity, AI talent, and data to support product development that benefits the entire portfolio, as well as investments in commercial sales and higher Copilot advertising expenses.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}},{"label":"Capital allocation","text":"Cash used in financing increased $847 million to $52.5 billion for fiscal year 2026, primarily due to a $6.0 billion decrease in cash used for repayments of debt, offset in part by a $3.9 billion increase in common stock repurchases and a $2.4 billion increase in dividends paid.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}},{"label":"Capital allocation","text":"We expect existing cash, cash equivalents, short-term investments, cash flows from operations, and access to capital markets to continue to be sufficient to fund our operating activities and cash commitments for investing and financing activities, such as dividends, share repurchases, debt maturities, and material capital expenditures, for at least the next 12 months and …","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 7 MD&A"}}]},"footnotes":{"debt":{"status":"ok","unit":"in millions","rows":[{"label":"2027","values":["9,250"],"raw":"2027 | 9,250"},{"label":"2028","values":["0"],"raw":"2028 | 0"},{"label":"2029","values":["2,001"],"raw":"2029 | 2,001"},{"label":"2030","values":["0"],"raw":"2030 | 0"},{"label":"2031","values":["500"],"raw":"2031 | 500"},{"label":"Thereafter","values":["34,385"],"raw":"Thereafter | 34,385"},{"label":"Total","values":["46,136"],"raw":"Total | 46,136"}],"columns":null,"cite":{"form":"10-K","filed":"2026-07-29","section":"Note 10 — Debt"}},"leases":{"status":"ok","unit":"in millions","rows":[{"label":"2027","values":["6,082","7,121"],"raw":"2027 | 6,082 | 7,121"},{"label":"2028","values":["4,334","7,294"],"raw":"2028 | 4,334 | 7,294"},{"label":"2029","values":["3,146","6,668"],"raw":"2029 | 3,146 | 6,668"},{"label":"2030","values":["2,612","6,570"],"raw":"2030 | 2,612 | 6,570"},{"label":"2031","values":["2,316","6,543"],"raw":"2031 | 2,316 | 6,543"},{"label":"Thereafter","values":["6,216","55,490"],"raw":"Thereafter | 6,216 | 55,490"},{"label":"Total lease payments","values":["24,706","89,686"],"raw":"Total lease payments | 24,706 | 89,686"}],"columns":["Year Ending June 30,","Operating Leases","Finance Leases"],"cite":{"form":"10-K","filed":"2026-07-29","section":"Note 13 — Leases"}},"commitments":{"status":"awaiting","label":"Awaiting Filing Section","reason":"no contractual-obligations table found"},"tax":{"status":"ok","bullets":[{"label":"Tax-rate drivers","text":"Our effective tax rate for fiscal years 2026 and 2025 was 19% and 18%, respectively.","cite":{"form":"10-K","filed":"2026-07-29","section":"Income taxes (notes / MD&A)"}}]},"contingencies":{"status":"ok","bullets":[{"label":"Legal proceedings","text":"Refer to Note 14 – Contingencies of the Notes to Financial Statements (Part II, Item 8 of this Form 10-K) for information regarding legal proceedings in which we are involved.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 3"}}]},"segments":{"status":"ok","unit":"in millions","columns":["Year Ended June 30,","2026","2025","2024"],"rows":[{"label":"Productivity and Business Processes — Revenue","values":["139,996","120,810","106,820"],"raw":"Revenue | 139,996 | 120,810 | 106,820"},{"label":"Productivity and Business Processes — Operating income","values":["83,879","69,773","59,661"],"raw":"Operating income | 83,879 | 69,773 | 59,661"},{"label":"Intelligent Cloud — Revenue","values":["137,791","106,265","87,464"],"raw":"Revenue | 137,791 | 106,265 | 87,464"},{"label":"Intelligent Cloud — Operating income","values":["56,972","44,589","37,813"],"raw":"Operating income | 56,972 | 44,589 | 37,813"},{"label":"More Personal Computing — Revenue","values":["54,052","54,649","50,838"],"raw":"Revenue | 54,052 | 54,649 | 50,838"},{"label":"More Personal Computing — Operating income","values":["14,386","14,166","11,959"],"raw":"Operating income | 14,386 | 14,166 | 11,959"},{"label":"Total — Revenue","values":["331,839","281,724","245,122"],"raw":"Revenue | 331,839 | 281,724 | 245,122"},{"label":"Total — Operating income","values":["155,237","128,528","109,433"],"raw":"Operating income | 155,237 | 128,528 | 109,433"}],"cite":{"form":"10-K","filed":"2026-07-29","section":"Note 18 — Segment Information And Geographic Data"}},"status":"ok"},"risks":{"status":"ok","bullets":[{"label":"Strategic And Competitive Risks","text":"We face intense competition across all markets for our products and services, which could adversely affect our results of operations.","support":"Our competitors range in size from diversified global companies with significant research and development resources to small, specialized firms who may be more effective in deploying technical, marketing, and financial resources.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1A"}},{"label":"Risks Relating To The Evolution Of Our Business","text":"We make significant investments in products and services that may not achieve expected returns.","support":"We will continue to make significant investments in research, development, and marketing for existing products, services, and technologies, including AI-based products and services.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1A"}},{"label":"Risks Relating To The Evolution Of Our Business","text":"Acquisitions, joint ventures, and strategic alliances could have an adverse effect on our business.","support":"We expect to continue making acquisitions and entering into joint ventures and strategic alliances as part of our long-term business strategy.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1A"}},{"label":"Cybersecurity, Data Privacy, And Platform Abuse Risks","text":"Cyberattacks and security vulnerabilities could lead to reduced revenue, increased costs, liability claims, or harm to our reputation or competitive position.","support":"Threats to security can take a variety of forms.","cite":{"form":"10-K","filed":"2026-07-29","section":"Item 1A"}}]}}
+{
+ "schema": 1,
+ "ticker": "MSFT",
+ "cik": 789019,
+ "source": "SEC EDGAR (official filing, parsed by CompanyMicroRadar)",
+ "generated_at": "2026-12-08T20:44:51Z",
+ "filing": {
+  "form": "10-K",
+  "filed": "2026-07-29",
+  "accession": "0001193125-26-323660",
+  "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+  "index_url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/"
+ },
+ "entity": "MICROSOFT CORP",
+ "status": "ok",
+ "business": {
+  "status": "ok",
+  "subsections": [
+   {
+    "id": "core",
+    "title": "Core Business Model & Products",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "General",
+      "text": "We develop and support a broad portfolio of technology solutions for individuals and businesses, focusing on secure, trusted, and innovative platforms and applications that meet evolving customer needs across AI, cloud computing, productivity and collaboration, and personal computing.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — General"
+      }
+     },
+     {
+      "label": "Operating Segments",
+      "text": "We operate our business and report our financial performance using three segments: Productivity and Business Processes, Intelligent Cloud, and More Personal Computing.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Operating Segments"
+      }
+     },
+     {
+      "label": "Operating Segments",
+      "text": "Our segments provide management with a comprehensive financial view of our key businesses.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Operating Segments"
+      }
+     }
+    ]
+   },
+   {
+    "id": "revenue",
+    "title": "Revenue Engines & Monetization",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "Microsoft 365 Commercial Products and Cloud Serv",
+      "text": "Microsoft 365 Commercial revenue is mainly affected by a combination of continued installed base growth and average revenue per user expansion, as well as the continued shift from Office licensed on-premises to Microsoft 365.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Microsoft 365 Commercial Products and Cloud Services"
+      }
+     },
+     {
+      "label": "Xbox",
+      "text": "XBOX revenue is mainly affected by subscriptions and sales of first- and third-party content, as well as advertising.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Xbox"
+      }
+     },
+     {
+      "label": "Distribution, Sales, And Marketing",
+      "text": "Sales and distribution models continue to evolve to support cloud-based, subscription-based, and consumption-based offerings while maintaining multiple options through which customers may acquire and manage our products and services.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Distribution, Sales, And Marketing"
+      }
+     }
+    ]
+   },
+   {
+    "id": "customers",
+    "title": "Customers, End-Markets & Geography",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "Operations",
+      "text": "We have a global operations service center covering the Americas, Asia Pacific, Europe, and the Middle East that supports our business operations, including customer contract and order processing, billing, credit and collections, customer lifecycle AI and cloud operations, and vendor management and logistics.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Operations"
+      }
+     },
+     {
+      "label": "Distribution, Sales, And Marketing",
+      "text": "The indirect channel extends the reach of commercial offerings and supports customers across industries, geographies, and organization sizes.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Distribution, Sales, And Marketing"
+      }
+     },
+     {
+      "label": "Distribution, Sales, And Marketing",
+      "text": "OEMs license and preinstall certain Microsoft software on devices that are sold to end customers.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Distribution, Sales, And Marketing"
+      }
+     }
+    ]
+   },
+   {
+    "id": "moat",
+    "title": "Moat, R&D & Competitive Edge",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "Competition",
+      "text": "Our Enterprise Mobility + Security offerings compete with products from a range of competitors including identity vendors, security solution vendors, and numerous other security point solution vendors.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Competition"
+      }
+     },
+     {
+      "label": "Competition",
+      "text": "Azure’s competitive advantage includes enabling a hybrid cloud, allowing deployment of existing datacenters with our public cloud into a single, cohesive infrastructure, and the ability to run at a scale that meets the needs of businesses of all sizes and complexities.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Competition"
+      }
+     },
+     {
+      "label": "Competition",
+      "text": "We believe our cloud’s global scale, coupled with our broad portfolio of identity and security solutions, allows us to effectively solve complex cybersecurity challenges for our customers and differentiates us from the competition.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 1 — Competition"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "competitors": {
+  "status": "none",
+  "label": "No named competitors in this filing's competition text",
+  "note": "Competitors to Office include software and global application vendors, web-based and mobile application companies, AI-first application companies, as well as local application developers.",
+  "cite": {
+   "form": "10-K",
+   "filed": "2026-07-29",
+   "section": "Item 1 — Competition"
+  },
+  "items": []
+ },
+ "mdna": {
+  "status": "ok",
+  "subsections": [
+   {
+    "id": "topline",
+    "title": "Top-Line Revenue & Demand Drivers",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "Reportable Segments",
+      "text": "Microsoft 365 Commercial cloud revenue grew 17% with growth in revenue per user driven by Microsoft 365 Copilot and Microsoft 365 E5.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Reportable Segments"
+      }
+     },
+     {
+      "label": "Reportable Segments",
+      "text": "Microsoft 365 Commercial products revenue grew 13% driven by growth in the Windows Commercial on-premises components of Microsoft 365 suite sales, as well as an increase in Office 2024 transactional purchasing.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Reportable Segments"
+      }
+     },
+     {
+      "label": "Reportable Segments",
+      "text": "Microsoft 365 Consumer cloud revenue grew 28% driven by growth in revenue per user and Microsoft 365 Consumer subscriber growth of 7%.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Reportable Segments"
+      }
+     }
+    ]
+   },
+   {
+    "id": "margin",
+    "title": "Margin & Cost Structure Shifts",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "Fiscal Year 2026 Compared with Fiscal Year 2025",
+      "text": "Microsoft Cloud gross margin percentage decreased to 66% driven by continued investments in AI infrastructure and growing AI product usage, offset in part by efficiency gains in Azure and Microsoft 365 Commercial cloud.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Fiscal Year 2026 Compared with Fiscal Year 2025"
+      }
+     },
+     {
+      "label": "Fiscal Year 2026 Compared with Fiscal Year 2025",
+      "text": "Operating expenses increased $4.9 billion or 7% driven by continued investments in research and development compute capacity, AI talent, and data to support product development that benefits the entire portfolio, impairment and other related expenses in our XBOX business, investments in commercial sales, and higher Copilot advertising expenses.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Fiscal Year 2026 Compared with Fiscal Year 2025"
+      }
+     },
+     {
+      "label": "Reportable Segments",
+      "text": "Cost of revenue increased $2.6 billion or 12% driven by investments in AI infrastructure to support Microsoft 365 Copilot seat and usage growth.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Reportable Segments"
+      }
+     }
+    ]
+   },
+   {
+    "id": "cash",
+    "title": "Cash Flow & Capital Allocation Priorities",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "Cash Flows",
+      "text": "Cash from operations increased $46.8 billion to $182.9 billion for fiscal year 2026, primarily due to an increase in cash received from customers and a decrease in cash used to pay income taxes, offset in part by an increase in cash paid to suppliers.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Cash Flows"
+      }
+     },
+     {
+      "label": "Cash Flows",
+      "text": "Cash used in financing increased $847 million to $52.5 billion for fiscal year 2026, primarily due to a $6.0 billion decrease in cash used for repayments of debt, offset in part by a $3.9 billion increase in common stock repurchases and a $2.4 billion increase in dividends paid.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Cash Flows"
+      }
+     },
+     {
+      "label": "Dividends",
+      "text": "During fiscal years 2026 and 2025, our Board of Directors declared dividends totaling $27.0 billion and $24.7 billion, respectively.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Dividends"
+      }
+     }
+    ]
+   },
+   {
+    "id": "liquidity",
+    "title": "Liquidity & Near-Term Operational Focus",
+    "status": "ok",
+    "bullets": [
+     {
+      "label": "Liquidity And Capital Resources",
+      "text": "We expect existing cash, cash equivalents, short-term investments, cash flows from operations, and access to capital markets to continue to be sufficient to fund our operating activities and cash commitments for investing and financing activities, such as dividends, share repurchases, debt maturities, and material capital expenditures, for at least the next 12 months and …",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Liquidity And Capital Resources"
+      }
+     },
+     {
+      "label": "Other Planned Uses of Capital",
+      "text": "We have not engaged in any related party transactions or arrangements with unconsolidated entities or other persons that are reasonably likely to materially affect liquidity or the availability of capital resources.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Other Planned Uses of Capital"
+      }
+     },
+     {
+      "label": "Revenue Recognition",
+      "text": "Remaining performance obligations represent the revenue we expect to recognize for our products and services for which control has not yet been transferred to customers.",
+      "cite": {
+       "form": "10-K",
+       "filed": "2026-07-29",
+       "section": "Item 7 MD&A — Revenue Recognition"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "footnotes": {
+  "debt": {
+   "status": "ok",
+   "unit": "in millions",
+   "rows": [
+    {
+     "label": "2027",
+     "values": [
+      "9,250"
+     ],
+     "raw": "2027 | 9,250"
+    },
+    {
+     "label": "2028",
+     "values": [
+      "0"
+     ],
+     "raw": "2028 | 0"
+    },
+    {
+     "label": "2029",
+     "values": [
+      "2,001"
+     ],
+     "raw": "2029 | 2,001"
+    },
+    {
+     "label": "2030",
+     "values": [
+      "0"
+     ],
+     "raw": "2030 | 0"
+    },
+    {
+     "label": "2031",
+     "values": [
+      "500"
+     ],
+     "raw": "2031 | 500"
+    },
+    {
+     "label": "Thereafter",
+     "values": [
+      "34,385"
+     ],
+     "raw": "Thereafter | 34,385"
+    },
+    {
+     "label": "Total",
+     "values": [
+      "46,136"
+     ],
+     "raw": "Total | 46,136"
+    }
+   ],
+   "columns": null,
+   "cite": {
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "section": "Note 10 — Debt"
+   }
+  },
+  "leases": {
+   "status": "ok",
+   "unit": "in millions",
+   "rows": [
+    {
+     "label": "2027",
+     "values": [
+      "6,082",
+      "7,121"
+     ],
+     "raw": "2027 | 6,082 | 7,121"
+    },
+    {
+     "label": "2028",
+     "values": [
+      "4,334",
+      "7,294"
+     ],
+     "raw": "2028 | 4,334 | 7,294"
+    },
+    {
+     "label": "2029",
+     "values": [
+      "3,146",
+      "6,668"
+     ],
+     "raw": "2029 | 3,146 | 6,668"
+    },
+    {
+     "label": "2030",
+     "values": [
+      "2,612",
+      "6,570"
+     ],
+     "raw": "2030 | 2,612 | 6,570"
+    },
+    {
+     "label": "2031",
+     "values": [
+      "2,316",
+      "6,543"
+     ],
+     "raw": "2031 | 2,316 | 6,543"
+    },
+    {
+     "label": "Thereafter",
+     "values": [
+      "6,216",
+      "55,490"
+     ],
+     "raw": "Thereafter | 6,216 | 55,490"
+    },
+    {
+     "label": "Total lease payments",
+     "values": [
+      "24,706",
+      "89,686"
+     ],
+     "raw": "Total lease payments | 24,706 | 89,686"
+    }
+   ],
+   "columns": [
+    "Year Ending June 30,",
+    "Operating Leases",
+    "Finance Leases"
+   ],
+   "cite": {
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "section": "Note 13 — Leases"
+   }
+  },
+  "commitments": {
+   "status": "awaiting",
+   "label": "Awaiting Filing Section",
+   "reason": "no contractual-obligations table found"
+  },
+  "tax": {
+   "status": "ok",
+   "bullets": [
+    {
+     "label": "Tax-rate drivers",
+     "text": "Our effective tax rate for fiscal years 2026 and 2025 was 19% and 18%, respectively.",
+     "cite": {
+      "form": "10-K",
+      "filed": "2026-07-29",
+      "section": "Income taxes (notes / MD&A)"
+     }
+    }
+   ]
+  },
+  "contingencies": {
+   "status": "ok",
+   "bullets": [
+    {
+     "label": "Legal proceedings",
+     "text": "Refer to Note 14 – Contingencies of the Notes to Financial Statements (Part II, Item 8 of this Form 10-K) for information regarding legal proceedings in which we are involved.",
+     "cite": {
+      "form": "10-K",
+      "filed": "2026-07-29",
+      "section": "Item 3"
+     }
+    }
+   ]
+  },
+  "segments": {
+   "status": "ok",
+   "unit": "in millions",
+   "columns": [
+    "Year Ended June 30,",
+    "2026",
+    "2025",
+    "2024"
+   ],
+   "rows": [
+    {
+     "label": "Productivity and Business Processes — Revenue",
+     "values": [
+      "139,996",
+      "120,810",
+      "106,820"
+     ],
+     "raw": "Revenue | 139,996 | 120,810 | 106,820"
+    },
+    {
+     "label": "Productivity and Business Processes — Operating income",
+     "values": [
+      "83,879",
+      "69,773",
+      "59,661"
+     ],
+     "raw": "Operating income | 83,879 | 69,773 | 59,661"
+    },
+    {
+     "label": "Intelligent Cloud — Revenue",
+     "values": [
+      "137,791",
+      "106,265",
+      "87,464"
+     ],
+     "raw": "Revenue | 137,791 | 106,265 | 87,464"
+    },
+    {
+     "label": "Intelligent Cloud — Operating income",
+     "values": [
+      "56,972",
+      "44,589",
+      "37,813"
+     ],
+     "raw": "Operating income | 56,972 | 44,589 | 37,813"
+    },
+    {
+     "label": "More Personal Computing — Revenue",
+     "values": [
+      "54,052",
+      "54,649",
+      "50,838"
+     ],
+     "raw": "Revenue | 54,052 | 54,649 | 50,838"
+    },
+    {
+     "label": "More Personal Computing — Operating income",
+     "values": [
+      "14,386",
+      "14,166",
+      "11,959"
+     ],
+     "raw": "Operating income | 14,386 | 14,166 | 11,959"
+    },
+    {
+     "label": "Total — Revenue",
+     "values": [
+      "331,839",
+      "281,724",
+      "245,122"
+     ],
+     "raw": "Revenue | 331,839 | 281,724 | 245,122"
+    },
+    {
+     "label": "Total — Operating income",
+     "values": [
+      "155,237",
+      "128,528",
+      "109,433"
+     ],
+     "raw": "Operating income | 155,237 | 128,528 | 109,433"
+    }
+   ],
+   "cite": {
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "section": "Note 18 — Segment Information And Geographic Data"
+   }
+  },
+  "status": "ok"
+ },
+ "risks": {
+  "status": "ok",
+  "bullets": [
+   {
+    "label": "Strategic And Competitive Risks",
+    "text": "We face intense competition across all markets for our products and services, which could adversely affect our results of operations.",
+    "support": "Our competitors range in size from diversified global companies with significant research and development resources to small, specialized firms who may be more effective in deploying technical, marketing, and financial resources.",
+    "cite": {
+     "form": "10-K",
+     "filed": "2026-07-29",
+     "section": "Item 1A"
+    }
+   },
+   {
+    "label": "Risks Relating To The Evolution Of Our Business",
+    "text": "We make significant investments in products and services that may not achieve expected returns.",
+    "support": "We will continue to make significant investments in research, development, and marketing for existing products, services, and technologies, including AI-based products and services.",
+    "cite": {
+     "form": "10-K",
+     "filed": "2026-07-29",
+     "section": "Item 1A"
+    }
+   },
+   {
+    "label": "Risks Relating To The Evolution Of Our Business",
+    "text": "Acquisitions, joint ventures, and strategic alliances could have an adverse effect on our business.",
+    "support": "We expect to continue making acquisitions and entering into joint ventures and strategic alliances as part of our long-term business strategy.",
+    "cite": {
+     "form": "10-K",
+     "filed": "2026-07-29",
+     "section": "Item 1A"
+    }
+   },
+   {
+    "label": "Cybersecurity, Data Privacy, And Platform Abuse Risks",
+    "text": "Cyberattacks and security vulnerabilities could lead to reduced revenue, increased costs, liability claims, or harm to our reputation or competitive position.",
+    "support": "Threats to security can take a variety of forms.",
+    "cite": {
+     "form": "10-K",
+     "filed": "2026-07-29",
+     "section": "Item 1A"
+    }
+   }
+  ]
+ }
+}

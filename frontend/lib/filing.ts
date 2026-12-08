@@ -7,6 +7,10 @@ export interface FBullet { label: string; text: string; support?: string | null;
 export interface TableRow { label: string; values: string[]; raw: string }
 export interface Awaiting { status: "awaiting"; label?: string; reason?: string }
 export interface BulletSection { status: "ok" | "awaiting"; bullets?: FBullet[]; label?: string; reason?: string }
+/** Item 1 and MD&A are each split into four cited subsections; one the filing does not break out says so instead of being invented. */
+export interface Subsection { id: string; title: string; status: "ok" | "absent"; label?: string; bullets: FBullet[] }
+export interface StructuredSection { status: "ok" | "awaiting"; subsections?: Subsection[]; label?: string; reason?: string }
+export const NOT_BROKEN_OUT = "Not explicitly broken out in filing";
 export interface TableSection {
   status: "ok" | "awaiting";
   unit?: string | null;
@@ -30,9 +34,9 @@ export interface FilingQualitative {
   reason?: string;
   generated_at?: string;
   filing?: FilingMeta;
-  business?: BulletSection;
+  business?: StructuredSection;
   competitors?: CompetitorSection;
-  mdna?: BulletSection;
+  mdna?: StructuredSection;
   footnotes?: {
     status: "ok" | "awaiting";
     debt?: TableSection;
@@ -83,4 +87,9 @@ export const isAwaiting = (s: { status: string } | undefined): boolean => !s || 
 export function sectionsFound(d: FilingQualitative): number {
   const fn = d.footnotes;
   return [d.business?.status === "ok", d.mdna?.status === "ok", fn?.status === "ok", d.risks?.status === "ok"].filter(Boolean).length;
+}
+
+/** How many of the eight Item 1 / MD&A subsections carry text (header summary). */
+export function subsectionsFilled(d: FilingQualitative): number {
+  return [...(d.business?.subsections ?? []), ...(d.mdna?.subsections ?? [])].filter((x) => x.status === "ok" && x.bullets.length > 0).length;
 }

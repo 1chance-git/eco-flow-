@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { AWAITING_LABEL, competitorTarget, edgarFilingsUrl, type FilingQualitative, filingBadge, isAwaiting, safeSecUrl, sectionsFound, tabTitles } from "../lib/filing";
-import { precachedFilingUrl } from "../lib/companyArchetypes";
+import { AWAITING_LABEL, competitorTarget, edgarFilingsUrl, type FilingQualitative, filingBadge, isAwaiting, NOT_BROKEN_OUT, safeSecUrl, sectionsFound, subsectionsFilled, tabTitles } from "../lib/filing";
+import { FILING_WATCHLIST, precachedFilingUrl } from "../lib/companyArchetypes";
 
 test("badge, tab titles and awaiting label follow the filing form", () => {
   assert.equal(filingBadge({ form: "10-K", filed: "2026-07-29" }), "FORM 10-K · Filed 2026-07-29");
@@ -31,10 +31,15 @@ test("only https sec.gov links are rendered as filing links; EDGAR fallback link
   assert.equal(precachedFilingUrl("msft"), "data/filing_qualitative_MSFT.json");
 });
 
+test("the static build ships the eight watchlist filings, in the same order as the Python pre-cache", () => {
+  assert.deepEqual(FILING_WATCHLIST, ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]);
+  assert.equal(NOT_BROKEN_OUT, "Not explicitly broken out in filing");
+});
+
 test("sectionsFound counts the four sections; footnotes count when any schedule is found", () => {
   const base = { schema: 1, ticker: "T", cik: 1, status: "ok" } as FilingQualitative;
   assert.equal(sectionsFound(base), 0);
-  assert.equal(sectionsFound({ ...base, business: { status: "ok" }, mdna: { status: "awaiting" }, footnotes: { status: "ok" }, risks: { status: "ok" } }), 3);
+  assert.equal(sectionsFound({ ...base, business: { status: "ok", subsections: [{ id: "core", title: "x", status: "ok", bullets: [{ label: "", text: "t", cite: { form: "10-K", filed: "2026-01-01", section: "Item 1" } }] }] }, mdna: { status: "awaiting" }, footnotes: { status: "ok" }, risks: { status: "ok" } }), 3);
 });
 
 test("the JSON the Python extractor writes has the shape the panel reads (when a generated sample is present)", () => {
@@ -43,9 +48,15 @@ test("the JSON the Python extractor writes has the shape the panel reads (when a
   assert.equal(sample.status, "ok");
   assert.match(filingBadge(sample.filing!), /^FORM (10-K|20-F) · Filed \d{4}-\d{2}-\d{2}$/);
   assert.equal(sectionsFound(sample), 4);
-  for (const b of [...(sample.business?.bullets ?? []), ...(sample.mdna?.bullets ?? []), ...(sample.risks?.bullets ?? [])]) {
-    assert.ok(b.text.length > 20 && b.cite.form === sample.filing!.form && b.cite.filed === sample.filing!.filed && b.cite.section.length > 3, JSON.stringify(b).slice(0, 80));
+  const subs = [...(sample.business?.subsections ?? []), ...(sample.mdna?.subsections ?? [])];
+  assert.deepEqual(sample.business?.subsections?.map((x) => x.title), ["Core Business Model & Products", "Revenue Engines & Monetization", "Customers, End-Markets & Geography", "Moat, R&D & Competitive Edge"]);
+  assert.deepEqual(sample.mdna?.subsections?.map((x) => x.title), ["Top-Line Revenue & Demand Drivers", "Margin & Cost Structure Shifts", "Cash Flow & Capital Allocation Priorities", "Liquidity & Near-Term Operational Focus"]);
+  assert.equal(subsectionsFilled(sample), 8);
+  for (const sub of subs) {
+    assert.ok(sub.status === "ok" ? sub.bullets.length > 0 : sub.label === NOT_BROKEN_OUT);
+    for (const b of sub.bullets) assert.ok(b.text.length > 20 && b.cite.form === sample.filing!.form && b.cite.filed === sample.filing!.filed && /^Item (1|7)/.test(b.cite.section), JSON.stringify(b).slice(0, 80));
   }
+  for (const b of sample.risks?.bullets ?? []) assert.ok(b.text.length > 20 && b.cite.form === sample.filing!.form && b.cite.section.length > 3);
   assert.ok(sample.footnotes?.debt?.rows?.length && sample.footnotes.debt.cite);
   assert.ok(safeSecUrl(sample.filing!.url) && safeSecUrl(sample.filing!.index_url));
   assert.doesNotMatch(JSON.stringify(sample), /\b(buy rating|sell rating|price target|outperform|undervalued|overvalued)\b/i);

@@ -164,7 +164,7 @@ def clean_blocks(blocks: Iterable[Block]) -> list[Block]:
         if _HEADER_JUNK.match(b.text):
             continue
         prev = out[-1] if out else None
-        if (prev and b.kind == "p" and prev.kind == "p" and not _END.search(prev.text) and len(prev.text) < (260 if prev.emph >= 0.9 else 140) and not prev.text.isupper()
+        if (prev and b.kind == "p" and prev.kind == "p" and not _END.search(prev.text) and len(prev.text) < (260 if prev.emph >= 0.9 else 2500) and len(b.text) < 220 and not prev.text.isupper()
                 and ((prev.emph >= 0.9) == (b.emph >= 0.9)) and not (prev.emph >= 0.9 and len(prev.text) < 40) and not re.match(r"^(item\s+\d|note\s+\d)", b.text, re.I)):
             out[-1] = Block(prev.text + " " + b.text, "p", (prev.emph * len(prev.text) + b.emph * len(b.text)) / (len(prev.text) + len(b.text)), prev.lead)
             continue
@@ -197,6 +197,7 @@ def clip(s: str, n: int = MAX_BULLET) -> str:
 
 
 # ---- Item sections ------------------------------------------------------------------------------------------------------------------
+_LONG_ITEM = re.compile(r"^item\s+\d{1,2}[A-D]?\s*[.:\-–—]?\s*(business|risk factors|management.s discussion and analysis|legal proceedings|information on the company|operating and financial review)", re.I)
 _ITEM = re.compile(r"^item\s+(\d{1,2}[A-D]?)\s*[.:\-–—]?\s*([A-Za-z\[].*)$", re.I)
 
 
@@ -217,7 +218,7 @@ def split_items(blocks: list[Block]) -> dict[str, Span]:
     cands: list[tuple[int, str, str]] = []
     for i, b in enumerate(blocks):
         txt = b.text
-        if len(txt) > 160:
+        if len(txt) > 160 and not (b.kind == "p" and _LONG_ITEM.match(txt)):
             continue
         if " | " in txt and re.search(r"\|\s*\d{1,3}$", txt):          # a contents-table row ends in a page number
             continue
@@ -282,41 +283,7 @@ def _bullet(label: str, text: str, cite: dict) -> dict:
 
 
 # ---- A. Business + competitors ------------------------------------------------------------------------------------------------------
-_ENGINE = re.compile(r"\b(segments?|we generate revenue|we derive|revenue (?:is|are) (?:generated|derived)|principal business|our products include|we offer|we operate (?:in|through)|"
-                     r"business comprises|our (?:core )?(?:business|products|services) (?:include|consist|comprise)|foundry|we (?:design|develop|manufacture|provide|sell))\b", re.I)
 _NOT_ENGINE = re.compile(r"\b(incorporated|employees?|headcount|diversity|human capital|trademark|available (?:free|on our)|website|forward-looking)\b", re.I)
-
-
-_SEGMENT_SENT = re.compile(r"\b(?:(?:two|three|four|five|six|seven|our|its|reportable|operating|business|principal)\s+(?:reportable\s+|operating\s+|business\s+)?segments?|segments? (?:are|include|consist|comprise)|organized into)\b", re.I)
-
-
-def extract_business(blocks: list[Block], span: Optional[Span], meta: Meta, label: str) -> dict:
-    if not span or span.size(blocks) < 400:
-        return _awaiting("Item 1 / Item 4 business section not found in this filing")
-    paras = paragraphs(blocks, span.lo, min(span.hi, span.lo + 260))
-    out: list[dict] = []
-    seen: set[str] = set()
-
-    def take(kind: str, s: str) -> None:
-        if s not in seen and len(out) < 5:
-            seen.add(s)
-            out.append(_bullet(kind, s, meta.cite(label)))
-
-    for p in paras:                                          # segments first: they name the revenue engines
-        for s in sentences(p):
-            if 50 <= len(s) <= 700 and complete(s) and _SEGMENT_SENT.search(s) and not _NOT_ENGINE.search(s) and sum(1 for x in out if x["label"] == "Segments") < 2:
-                take("Segments", s)
-    for p in paras[:30]:
-        for s in sentences(p):
-            if 50 <= len(s) <= 700 and complete(s) and _ENGINE.search(s) and not _NOT_ENGINE.search(s) and not re.search(r"prioritize|committed to", s, re.I):
-                take("Revenue engine", s)
-                if len(out) >= 5:
-                    break
-        if len(out) >= 5:
-            break
-    if not out and paras:
-        out = [_bullet("Overview", sentences(p)[0], meta.cite(label)) for p in paras[:3] if sentences(p)]
-    return {"status": "ok", "bullets": out} if out else _awaiting("no descriptive paragraphs found in the business section")
 
 
 # competitor name resolution ---------------------------------------------------------------------------------------------------------
@@ -411,40 +378,194 @@ def extract_competitors(blocks: list[Block], span: Optional[Span], meta: Meta, l
 
 
 # ---- B. MD&A ------------------------------------------------------------------------------------------------------------------------
-_MDNA_RULES = [
-    ("Revenue drivers", re.compile(r"\b(revenue|net sales|sales)\b.{0,160}\b(increase[sd]?|decrease[sd]?|grew|growth|declin\w+|higher|lower|due to|driven|primarily|resulted)\b|"
-                                   r"\b(increase[sd]?|decrease[sd]?|driven|due to|primarily)\b.{0,120}\b(revenue|net sales)\b", re.I)),
-    ("Margin drivers", re.compile(r"\b(gross margin|gross profit|operating margin|operating income|operating profit|net margin|earnings)\b.{0,200}\b(increase[sd]?|decrease[sd]?|higher|lower|due to|driven|primarily|impact|favorabl\w+|unfavorabl\w+)\b", re.I)),
-    ("CapEx & R&D priorities", re.compile(r"\b(capital expenditures?|capex|capital investments?|additions to property|purchases? of property|research and development|R&D)\b.{0,220}\b(expect|plan|priorit|increase|decrease|invest|focus|continue|will|approximately|totaled|reflect)\w*", re.I)),
-    ("Capital allocation", re.compile(r"\b(dividends? (?:paid|declared|increase|per share)|share repurchases?|repurchases? of (?:common|shares)|common stock repurchases?|buybacks?|returned to shareholders)\b", re.I)),
-]
 _BOILER = re.compile(r"(forward-looking|this (?:report|annual report) (?:contains|includes)|should be read in conjunction|refer to note|see note|critical accounting|not be indicative|non-gaap measure|dividends? received)", re.I)
 _DRIVER_WORDS = re.compile(r"\b(driven by|due to|primarily|mainly|resulted from|reflecting|reflects|attributable|offset)\b", re.I)
-_TOTAL_WORDS = re.compile(r"\b(total|consolidated|overall|net sales|revenue (?:increased|decreased|grew)|gross margin|operating income|capital expenditures)\b", re.I)
+
+
+# ---- structured breakdown of Item 1 and MD&A (BLOCK MICRO-07) -----------------------------------------------------------------------
+NOT_BROKEN_OUT = "Not explicitly broken out in filing"
+_NOISE = re.compile(r"(forward-looking|table of contents|see item \d|refer to (?:note|item|part)|incorporated by reference|www\.|\.com\b|@|exhibit \d|non-gaap|should be read in conjunction|"
+                    r"this (?:annual )?report (?:contains|includes)|human capital|employees? (?:as of|were)|headcount|\bI (?:believe|am|have|think|am proud)\b|\bmy (?:colleagues|team)\b|local communities|significant judgment|workplace programs|talent management|compensation, benefits|additional information|(?:is|are) (?:contained|included|set forth|described|discussed) in|part ii, item)", re.I)
+_SKIP_BUSINESS_HEADS = re.compile(r"executive officers|in their world|government regulations?|available information|human capital|employees|sustainability|properties|legal proceedings|information about our|corporate information|seasonality", re.I)
+_SKIP_HEADS = re.compile(r"critical accounting|recent accounting|new accounting|accounting pronouncements|accounting policies|quantitative and qualitative|forward-looking|non-gaap", re.I)
+
+
+@dataclass
+class Sent:
+    text: str
+    heading: str       # nearest heading above the sentence, used for the citation and as a relevance hint
+    order: int
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    title: str
+    kw: re.Pattern            # words that make a sentence relevant to this subsection
+    heads: re.Pattern         # headings that make a sentence more likely to belong to it
+    need: Optional[re.Pattern] = None   # at least one of these must be present
+    avoid: Optional[re.Pattern] = None  # belongs elsewhere (scored down)
+    avoid_w: int = 2
+    boost: tuple = ()                    # extra (pattern, weight) pairs
+
+
+def harvest(blocks: list[Block], lo: int, hi: int, max_blocks: int = 1500, skip_heads: Optional[re.Pattern] = None) -> list[Sent]:
+    """Every complete body sentence in blocks[lo:hi], copied unchanged, each tagged with the heading it sits under."""
+    out: list[Sent] = []
+    heading = ""
+    for i in range(lo, min(hi, len(blocks), lo + max_blocks)):
+        b = blocks[i]
+        if b.kind != "p":
+            continue
+        if _is_heading(b, 80):
+            t = b.text.title() if b.text.isupper() else b.text
+            if not re.match(r"^(management.s discussion and analysis.*|item \d.*|part [iv]+|general|overview)$", t, re.I) or t.lower() in ("overview", "general"):
+                heading = t
+            continue
+        if b.emph >= 0.9 or len(b.text) < 45 or (skip_heads and skip_heads.search(heading)):
+            continue
+        for sent in sentences(b.text):
+            if 55 <= len(sent) <= 900 and complete(sent) and re.match(r"[A-Z0-9“\"(]", sent) and not _NOISE.search(sent):
+                out.append(Sent(sent, heading, len(out)))
+    return out
+
+
+def _score(s: Sent, r: Rule) -> int:
+    if r.need and not r.need.search(s.text):
+        return 0
+    hits = {m.group(0).lower() for m in r.kw.finditer(s.text)}
+    if not hits:
+        return 0
+    sc = min(len(hits), 3) + (2 if r.heads.search(s.heading) else 0)
+    sc += sum(w for rx, w in r.boost if rx.search(s.text))
+    if r.avoid and r.avoid.search(s.text):
+        sc -= r.avoid_w
+    return sc
+
+
+def classify(sents: list[Sent], rules: list[Rule], per: int = 3, floor: int = 2) -> dict[str, list[tuple[int, Sent]]]:
+    """Give each sentence to the one subsection it fits best (first rule wins ties), then keep the `per` strongest per subsection in document order."""
+    buckets: dict[str, list[tuple[int, Sent]]] = {r.id: [] for r in rules}
+    for s in sents:
+        scored = [(_score(s, r), -k, r.id) for k, r in enumerate(rules)]
+        best = max(scored)
+        if best[0] >= floor:
+            buckets[best[2]].append((best[0], s))
+    used = {id(s) for items in buckets.values() for _, s in sorted(items, key=lambda t: (-t[0], t[1].order))[:per]}
+    for r in rules:                                             # an under-filled subsection takes the best sentence nobody else kept
+        if len(buckets[r.id]) < per:
+            spare = sorted(((_score(s, r), s) for s in sents if id(s) not in used and all(id(s) != id(x) for _, x in buckets[r.id])), key=lambda t: (-t[0], t[1].order))
+            for sc, s in spare:
+                if sc >= (1 if not buckets[r.id] else floor + 1) and len(buckets[r.id]) < per:
+                    buckets[r.id].append((sc, s))
+                    used.add(id(s))
+    out: dict[str, list[tuple[int, Sent]]] = {}
+    for rid, items in buckets.items():
+        seen: set[str] = set()
+        picked: list[tuple[int, Sent]] = []
+        for sc, s in sorted(items, key=lambda t: (-t[0], t[1].order)):
+            key = re.sub(r"\W+", "", s.text.lower())[:90]
+            if key in seen:
+                continue
+            seen.add(key)
+            picked.append((sc, s))
+            if len(picked) >= per:
+                break
+        out[rid] = sorted(picked, key=lambda t: t[1].order)
+    return out
+
+
+def structured(sents: list[Sent], rules: list[Rule], meta: Meta, label: str, per: int = 3) -> dict:
+    picked = classify(sents, rules, per)
+    subs = []
+    for r in rules:
+        bullets = [{"label": s.heading[:48], "text": clip(s.text), "cite": meta.cite(f"{label} — {s.heading}" if s.heading and len(s.heading) < 70 else label)} for _, s in picked[r.id]]
+        subs.append({"id": r.id, "title": r.title, "status": "ok", "bullets": bullets} if bullets else {"id": r.id, "title": r.title, "status": "absent", "label": NOT_BROKEN_OUT, "bullets": []})
+    ok = [x for x in subs if x["status"] == "ok"]
+    return {"status": "ok", "subsections": subs} if ok else _awaiting("no descriptive passages found in this section")
+
+
+def _rx(p: str) -> re.Pattern:
+    return re.compile(p, re.I)
+
+
+_SEG = _rx(r"\b(?:(?:two|three|four|five|six|seven|our|its|reportable|operating|business|principal)\s+(?:reportable\s+|operating\s+|business\s+)?segments?|segments? (?:are|include|consist|comprise)|organized into)\b")
+BUSINESS_RULES = [
+    Rule("core", "Core Business Model & Products",
+         _rx(r"\b(we (?:develop|design|offer|provide|manufacture|build|operate|create|deliver|make|are a)|our (?:products?|platforms?|portfolio|solutions?|mission|business|services?|technology) (?:include|consist|comprise|span|enable|are|is)|is a (?:leading|global)|product (?:lines?|offerings?)|platforms?|portfolio|segments?|foundry|semiconductors?|business model|principal business|business (?:involves|consists|comprises|activities)|engaged in|primarily (?:engaged|operate[sd]?))\b"),
+         _rx(r"overview|general|what we offer|our business|business model|products|platform|solutions|who we are|mission|holistic|segment|how we|about"),
+         boost=((_SEG, 3),)),
+    Rule("revenue", "Revenue Engines & Monetization",
+         _rx(r"\b(we (?:generate|derive|earn|recognize|monetize|sell|charge|price)|revenues? (?:is|are|was|were|comes?|from|generated|derived|primarily|consist)|subscriptions?|licens(?:e|ing) (?:fees?|revenues?|agreements?)|royalt\w+|advertis\w+|pricing|prices?|recurring|consumption|usage|transactional|sales? of|distribut\w+|volume|capacity|installed base|maintenance|service contracts?|per[- ](?:unit|seat|user)|upgrades?|ASP|wafer shipments?)\b"),
+         _rx(r"revenue|monetiz|pricing|licens|how we (?:make|generate)|sales|business model|distribution|channels|foundry services|business overview"),
+         boost=((_rx(r"\b(?:net )?revenues?\b.{0,80}\d+(?:\.\d+)?%|\d+(?:\.\d+)?%.{0,80}\b(?:net )?revenues?\b|principal source of (?:our )?revenue"), 1),),
+         need=_rx(r"\b(revenues?|sales|sell\w*|sold|pricing|prices?|subscriptions?|licens\w+|royalt\w+|advertis\w+|fees?|monetiz\w+|ASP|shipments?|resellers?)\b")),
+    Rule("customers", "Customers, End-Markets & Geography",
+         _rx(r"\b(customers?|clients?|end[- ]markets?|10%|ten percent|more than 10|concentration|geograph\w+|regions?|international|outside (?:of )?the (?:u\.s\.|united states)|enterprise|consumers?|OEMs?|distributors?|channel partners?|hyperscalers?|governments?|industries|markets?|Asia|Europe|China|Taiwan|Korea|Japan|Americas)\b"),
+         _rx(r"customers?|markets?|geograph|sales and distribution|marketplace|segments?|international|what.s happening|outlook"),
+         need=_rx(r"\b(customers?|clients?|end[- ]markets?|10%|ten percent|geograph\w+|regions?|international|outside (?:of )?the (?:u\.s\.|united states)|enterprise|consumers?|OEMs?|distributors?|hyperscalers?|market)\b"),
+         avoid=_rx(r"\b(compet\w+|patents?|intellectual property)\b")),
+    Rule("moat", "Moat, R&D & Competitive Edge",
+         _rx(r"\b(patents?|intellectual property|proprietary|trade secrets?|research and development|R&D|compet\w+|differentiat\w+|switching|ecosystem|scale|network effects?|barriers?|know-how|leadership|advantage|brand|moat)\b"),
+         _rx(r"competit|intellectual property|research|technolog|innovation|patents?|edge|advantage"),
+         need=_rx(r"\b(patents?|intellectual property|proprietary|trade secrets?|research and development|R&D|compet\w+|differentiat\w+|switching|ecosystem|know-how|leadership|advantage|moat|barriers?|scale)\b"),
+         boost=((_rx(r"\bwe (?:compete|believe our)\b|\bour competitors?\b|\bcompet\w+"), 1),)),
+]
+MDNA_RULES = [
+    Rule("topline", "Top-Line Revenue & Demand Drivers",
+         _rx(r"\b(increase[sd]?|decrease[sd]?|grew|growth|declin\w+|higher|lower|due to|driven|primarily|mainly|resulted|reflecting|attributable|demand|volumes?|pricing|prices?|realizations?|mix|AI|cloud|nodes?|shipments?|bookings)\b"),
+         _rx(r"revenue|net sales|results of operations|business results|segment|financial performance|market|demand|overview|highlights|business environment"),
+         need=_rx(r"\b(revenues?|net sales|sales|demand|bookings|orders|shipments)\b"),
+         avoid=_rx(r"\b(gross (?:margin|profit)|operating (?:margin|income)|cost of (?:revenue|sales)|operating expenses|cash flows?|dividends?|repurchase)\b"), avoid_w=5,
+         boost=((_DRIVER_WORDS, 2), (_rx(r"\d"), 1), (_rx(r"\b(?:total|overall|consolidated) (?:net sales|revenues?)\b|\b(?:net sales|revenues?) (?:increased|decreased|grew|rose|declined)\b"), 2))),
+    Rule("margin", "Margin & Cost Structure Shifts",
+         _rx(r"\b(increase[sd]?|decrease[sd]?|higher|lower|driven|due to|primarily|mainly|impact\w*|reflect\w*|favorabl\w+|unfavorabl\w+|offset|investments?|improv\w+|compress\w+|expan\w+)\b"),
+         _rx(r"margin|costs?|expenses|operating|gross|profit|research and development|earnings"),
+         need=_rx(r"\b(gross (?:margin|profit)|operating (?:margin|income|profit)|cost of (?:revenue|sales)|operating expenses|research and development|R&D|energy costs?|input costs?|manufacturing costs?|yields?|depreciation|margins?|fab|wafer costs?)\b"),
+         boost=((_DRIVER_WORDS, 2), (_rx(r"\d"), 1))),
+    Rule("cash", "Cash Flow & Capital Allocation Priorities",
+         _rx(r"\b(increase[sd]?|decrease[sd]?|expect\w*|plans?|priorit\w+|returned|paid|repurchased?|authoriz\w+|invest\w+|reduc\w+|totaled|used|generated|provided|dividends?|repay\w*|repurchases?|buybacks?|capital allocation)\b"),
+         _rx(r"cash flow|liquidity|capital|resources|dividend|shareholder|financing|investing|capex"),
+         need=_rx(r"\b(operating cash|cash (?:provided|generated|used|flows?)|free cash flow|capital expenditures?|capex|capital investments?|dividends?|repurchases?|buybacks?|repay\w*|debt (?:reduction|repayment)|returned to (?:shareholders|stockholders)|capital allocation|additions to property)\b"),
+         avoid=_rx(r"\b(?:(?:revenue|net sales) (?:increased|decreased|grew)|sufficient|next (?:12|twelve) months|backlog|working capital|credit (?:facility|agreement)|commercial paper)\b"), avoid_w=3,
+         boost=((_rx(r"\d"), 1),)),
+    Rule("liquidity", "Liquidity & Near-Term Operational Focus",
+         _rx(r"\b(sufficient|believe|expect\w*|backlog|commitments?|inventor\w+|credit (?:facility|agreement)|commercial paper|working capital|priorit\w+|focus\w*|outlook|next (?:12|twelve) months|fund|remaining performance obligations?|order book|liquidity|capital resources|financial strength|cash needs)\b"),
+         _rx(r"liquidity|capital resources|outlook|backlog|operational|priorities|focus|trend|financing|resources"),
+         need=_rx(r"\b(liquidity|cash and cash equivalents|working capital|backlog|remaining performance|order book|bookings|purchase commitments|credit facilit\w+|commercial paper|inventor\w+|sufficient|next (?:12|twelve) months|outlook|priorit\w+)\b")),
+]
+
+
+def find_chapter(blocks: list[Block], starts: str, ends: str, min_size: int = 3000, max_blocks: int = 1500) -> Optional[Span]:
+    """Integrated annual reports (ASML) have named chapters instead of Items: from the first heading matching `starts` to the first later heading matching `ends`."""
+    s_rx, e_rx = re.compile(starts, re.I), re.compile(ends, re.I)
+    start = next((i for i, b in enumerate(blocks) if _is_heading(b, 80) and s_rx.search(b.text)), None)
+    if start is None:
+        return None
+    end = next((j for j in range(start + 1, min(len(blocks), start + max_blocks)) if _is_heading(blocks[j], 80) and e_rx.search(blocks[j].text)), min(len(blocks), start + max_blocks))
+    sp = Span("named", start + 1, end, blocks[start].text)
+    return sp if sp.size(blocks) >= min_size else None
+
+
+CH_BUSINESS = (r"^(our mission|who we are|business overview|our holistic approach to lithography|our products and services|our marketplace|our business model|about us|company overview)$",
+               r"^(dear stakeholder.*|message from our cfo|cfo (?:message|review)|financial performance( kpis| review)?|operating and financial review.*)$")
+CH_MDNA = (r"^(dear stakeholder.*|message from our cfo|cfo (?:message|review)|financial performance( kpis| review)?|operating and financial review.*|management.s discussion.*)$",
+           r"^(how we manage risk|understanding .* risk management.*|risk factors|corporate governance|risk and security|2\. corporate governance)$")
+
+
+def extract_business(blocks: list[Block], span: Optional[Span], meta: Meta, label: str) -> dict:
+    """Item 1 (20-F: Item 4, or the business chapters of an integrated report) split into four cited subsections."""
+    if not span or span.size(blocks) < 400:
+        return _awaiting("Item 1 / Item 4 business section not found in this filing")
+    return structured(harvest(blocks, span.lo, span.hi, skip_heads=_SKIP_BUSINESS_HEADS), BUSINESS_RULES, meta, label)
 
 
 def extract_mdna(blocks: list[Block], span: Optional[Span], meta: Meta, label: str, alt: Optional[Span] = None) -> dict:
+    """Item 7 / Item 5 split into four cited subsections: demand drivers, margin and cost shifts, cash-flow priorities, liquidity and near-term focus."""
     sp = span if span and span.size(blocks) >= 1500 else alt          # 10-K Items that only point to a "Financial Section" use the section named in the pointer
     if not sp or sp.size(blocks) < 1500:
         return _awaiting("MD&A section not found in this filing")
-    hi = min(sp.hi, sp.lo + 700)
-    out: list[dict] = []
-    for name, rx in _MDNA_RULES:
-        cands: list[tuple[int, int, str]] = []
-        order = 0
-        for p in paragraphs(blocks, sp.lo, hi):
-            for s in sentences(p):
-                if 70 <= len(s) <= 520 and complete(s) and rx.search(s) and not _BOILER.search(s) and re.search(r"\d", s):
-                    bonus = 2 * bool(_DRIVER_WORDS.search(s)) + bool(_TOTAL_WORDS.search(s))
-                    if name == "CapEx & R&D priorities" and re.search(r"capital expenditures?|capex|additions to property|capital investments?", s, re.I):
-                        bonus += 3
-                    if name == "Revenue drivers" and re.match(r"^.{0,60}\b(net revenue|revenue|net sales|sales)\b", s, re.I):
-                        bonus += 2
-                    cands.append((-bonus, order, s))
-                    order += 1
-        for _, _, s in sorted(cands)[:2]:
-            out.append(_bullet(name, s, meta.cite(label)))
-    return {"status": "ok", "bullets": out} if out else _awaiting("no driver commentary found in the MD&A section")
+    return structured(harvest(blocks, sp.lo, sp.hi, skip_heads=_SKIP_HEADS), MDNA_RULES, meta, label)
 
 
 def find_named_mdna(blocks: list[Block], start: int = 0) -> Optional[Span]:
@@ -731,12 +852,12 @@ def extract_all(blocks: list[Block], meta: Meta) -> dict:
             rh = find_headings(blocks, items["3"].lo, items["3"].hi, r"^risk factors$")
             risk_span = Span("3D", rh[0] + 1, items["3"].hi, "Risk Factors") if rh else items["3"]
         alt_mda = None
-        if not (biz_span and biz_span.size(blocks) > 400):           # annual-report layout with no Item headings (ASML)
-            biz_span = find_named_section(blocks, r"^(our marketplace|our business|business overview)$", r"^(our business strategy|financial performance|risk and security|our business model)$", 800, 300) or biz_span
-            biz_label = "Strategic report — business"
+        if not (biz_span and biz_span.size(blocks) > 400):           # annual-report layout with no Item headings (ASML): use its named chapters
+            biz_span = find_chapter(blocks, *CH_BUSINESS) or biz_span
+            biz_label = "20-F Strategic Report"
         if not (mda_span and mda_span.size(blocks) > 1500):
-            mda_span = find_named_section(blocks, r"^(financial performance|message from our cfo|operating and financial review.*)$", r"^(risk and security|corporate governance|2\. corporate governance)$", 1500, 500) or mda_span
-            mda_label = "Strategic report — financial performance"
+            mda_span = find_chapter(blocks, *CH_MDNA, min_size=2500) or mda_span
+            mda_label = "20-F Strategic Report — CFO review"
         if not (risk_span and risk_span.size(blocks) > 800):
             risk_span = find_named_section(blocks, r"^risk factors$", r"^(information security|corporate governance|2\. corporate governance)$", 800, 400) or risk_span
             risk_label = "Risk factors"
@@ -804,18 +925,27 @@ def build_filing_qualitative(ticker: str, ciks: list[int], client: Optional[SecC
     return {**base, "status": "ok" if ok else "awaiting", **({} if ok else {"label": AWAITING}), **sections}
 
 
-def write_filing_snapshots(out: Path, ciks: dict[str, list[int]], client: Optional[SecClient] = None, tickers: Optional[list[str]] = None) -> dict:
-    """Build-time pre-cache: data/filing_qualitative_<TICKER>.json for the archetype tickers. Fail-soft per ticker."""
+# the eight companies whose parsed filings ship with the static build (instant on Cloudflare Pages / mobile); any other ticker needs the local API.
+# Mirrored by frontend/lib/companyArchetypes.ts FILING_WATCHLIST.
+FILING_WATCHLIST = ["MSFT", "XOM", "ASML", "TSM", "NVDA", "AMD", "META", "AVGO"]
+
+
+def write_filing_snapshots(out: Path, ciks: Optional[dict[str, list[int]]] = None, client: Optional[SecClient] = None, tickers: Optional[list[str]] = None) -> dict:
+    """Build-time pre-cache: data/filing_qualitative_<TICKER>.json for the watchlist. CIKs not passed in are resolved from SEC's ticker list. Fail-soft per ticker."""
     client = client or SecClient()
     written: list[str] = []
     errors: list[dict] = []
+    ciks = ciks or {}
+    cik_by: dict[str, int] = {}
     try:
-        idx = build_name_index(client.get_json(TICKERS_URL))
-    except SecError as e:
+        table = client.get_json(TICKERS_URL)
+        idx = build_name_index(table)
+        cik_by = {str(r["ticker"]).upper(): int(r["cik_str"]) for r in table.values() if isinstance(r, dict) and "ticker" in r and "cik_str" in r}
+    except (SecError, KeyError, ValueError, AttributeError) as e:
         idx = {}
         errors.append({"step": "tickers", "error": str(e)[:200]})
-    for t in tickers or list(ARCHETYPES):
-        cks = ciks.get(t.upper())
+    for t in tickers or FILING_WATCHLIST:
+        cks = ciks.get(t.upper()) or ([cik_by[t.upper()], *PREDECESSORS.get(t.upper(), [])] if t.upper() in cik_by else None)
         if not cks:
             errors.append({"step": f"filing:{t}", "error": "no CIK for ticker"})
             continue

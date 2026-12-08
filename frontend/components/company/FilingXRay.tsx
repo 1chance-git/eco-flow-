@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import {
   AWAITING_LABEL, type BulletSection, type Cite, competitorTarget, edgarFilingsUrl, type FBullet, type FilingQualitative, filingBadge, type FilingState, isAwaiting,
-  safeSecUrl, sectionsFound, type TableSection, tabTitles,
+  NOT_BROKEN_OUT, safeSecUrl, sectionsFound, type StructuredSection, subsectionsFilled, type TableSection, tabTitles,
 } from "@/lib/filing";
 
 // Everything on this panel is copied from the company's own SEC annual report (10-K, or 20-F for foreign filers). It states what the filing
@@ -39,6 +39,32 @@ function Bullets({ items }: { items: FBullet[] }) {
 function BulletBlock({ sec }: { sec: BulletSection | undefined }) {
   if (isAwaiting(sec) || !sec?.bullets?.length) return <AwaitingPill reason={sec?.reason} />;
   return <Bullets items={sec.bullets} />;
+}
+
+/** Item 1 / MD&A as four inset sub-cards: a crisp category header and a few verbatim, cited bullets each (2 columns on desktop, 1 on phones). */
+function SubCards({ sec, group }: { sec: StructuredSection | undefined; group: string }) {
+  if (isAwaiting(sec) || !sec?.subsections?.length) return <AwaitingPill reason={sec?.reason} />;
+  return (
+    <div className="grid gap-3 md:grid-cols-2" data-filing-subgrid={group}>
+      {sec.subsections.map((sub) => (
+        <article key={sub.id} data-filing-sub={sub.id} data-filing-sub-status={sub.status} className="min-w-0 rounded-xl border border-line p-3" style={{ background: "#090E1A" }}>
+          <h5 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-cyan-300">{sub.title}</h5>
+          {sub.bullets.length === 0 ? (
+            <p data-filing-notbroken="" className="mt-2 rounded-lg border border-dashed border-slate-700 px-2.5 py-2 font-mono text-[10.5px] text-slate-500">{sub.label ?? NOT_BROKEN_OUT}</p>
+          ) : (
+            <ul className="mt-2 space-y-2.5">
+              {sub.bullets.map((b, i) => (
+                <li key={i} data-filing-bullet="" className="min-w-0 border-l-2 border-slate-700 pl-2.5">
+                  <p className="text-[12px] leading-snug text-slate-200 [overflow-wrap:anywhere]">{b.text}</p>
+                  <p className="mt-1 font-mono text-[9px] text-slate-500 [overflow-wrap:anywhere]" data-filing-cite="">{citeText(b.cite)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
+      ))}
+    </div>
+  );
 }
 
 function Schedule({ title, sec }: { title: string; sec: TableSection | undefined }) {
@@ -177,13 +203,13 @@ export function FilingXRay({ ticker, state, onTicker }: { ticker: string; state:
 
       {d && d.status === "ok" && (
         <div className="mt-3 space-y-3">
-          <p className="font-mono text-[10px] text-slate-500">{sectionsFound(d)} of 4 sections found · {d.entity ?? ticker} · extracted {d.generated_at?.slice(0, 10) ?? ""}</p>
+          <p className="font-mono text-[10px] text-slate-500">{sectionsFound(d)} of 4 sections found · {subsectionsFilled(d)} of 8 Item 1 / MD&A subsections filled · {d.entity ?? ticker} · extracted {d.generated_at?.slice(0, 10) ?? ""}</p>
           <Competitors d={d} ticker={ticker} onTicker={onTicker} />
           <Accordion id="business" title={t.business} open={!!open.business} onToggle={() => toggle("business")} status={isAwaiting(d.business) ? "awaiting" : "ok"}>
-            <BulletBlock sec={d.business} />
+            <SubCards sec={d.business} group="business" />
           </Accordion>
           <Accordion id="mdna" title={t.mdna} open={!!open.mdna} onToggle={() => toggle("mdna")} status={isAwaiting(d.mdna) ? "awaiting" : "ok"}>
-            <BulletBlock sec={d.mdna} />
+            <SubCards sec={d.mdna} group="mdna" />
           </Accordion>
           <Accordion id="footnotes" title={t.footnotes} open={!!open.footnotes} onToggle={() => toggle("footnotes")} status={isAwaiting(fn) ? "awaiting" : "ok"}>
             <div className="grid gap-3 md:grid-cols-2">
