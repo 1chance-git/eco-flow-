@@ -1,0 +1,23 @@
+The Fox · Global Strategist Scan
+Native X posts only | Past 24 hours | Zero news articles
+
+---
+
+**[Fox · Enterprise AI / Credit] Credit Markets Repricing AI Financing Risk (via @Moelis_Capital)**
+- **The Raw X Data / Observation:** Thread post (5/6): GS Data-Center CDS Basket back above 500 bps (exactly 503.4 bps). SoftBank 5Y CDS surged to ~585 bps — highest level since August 2009.
+- **First-Order Mechanism:** Immediate widening of the cost of capital for data-center buildouts and AI hyperscaler financing.
+- **Second-Order Ripple Effect:** Over 30–90 days this spills into power utility offtake agreements, memory/storage supply chains, and potentially private credit funds.
+- **What Would Confirm or Invalidate:** Next new issuance spreads on hyperscaler or data-center bonds, or SoftBank 5Y CDS sustaining above 500 bps vs. mean-reversion below 400.
+
+**[Fox · Labor / Real-Economy Telemetry] November NFP Massive Miss: –6k Jobs vs +90k Expected (via @al_aminb, @ChiomaChukwura2 and multiple primary posts)**
+- **The Raw X Data / Observation:** Multiple operators citing the official November nonfarm payrolls: US economy lost 6,000 jobs against analyst projections of ~90,000 additions.
+- **First-Order Mechanism:** Labor market cooling accelerates, reducing near-term wage-price pressure and lowering the bar for further Fed tightening.
+- **Second-Order Ripple Effect:** 30–90 day spillover into housing, consumer discretionary and retail real-economy telemetry, plus risk assets (crypto and high-beta equities).
+- **What Would Confirm or Invalidate:** Next weekly initial claims trend, December NFP preview/ADP, or significant upward revisions to the –6k print.
+
+---
+
+End of briefing. All sourced exclusively from native X operator and researcher posts in the past 24 hours. No media articles, no recommendations, pure leading-signal extraction.
+
+The Fox
+8 December 2026

@@ -1,7 +1,7 @@
 // Plain-English copy for the "How to read this radar" drawer and the ⓘ tooltips.
 // Describes what each element measures and how to read its baseline. Never a recommendation,
 // forecast or price target. Wording mirrors what the cards actually compute.
-export type GuideView = "macro" | "company" | "crypto" | "compounding";
+export type GuideView = "macro" | "company" | "crypto" | "compounding" | "intel";
 export type Block = { p: string } | { ul: [term: string, text: string][] };
 export interface GuideSection {
   id: string;
@@ -250,10 +250,59 @@ const COMPOUNDING: GuideSection[] = [
   },
 ];
 
+const INTEL: GuideSection[] = [
+  {
+    id: "big-picture",
+    title: "1 · The big picture",
+    blocks: [
+      { p: "Every night around 9 PM two scheduled Grok automations scan native X posts only (no news articles) and email a briefing. Each briefing is saved to your own Supabase table, and this tab reads it back, read-only." },
+      { p: "The Fox is the regime scout: early cross-system signals. The Hedgehog is the plumbing forensic accountant: balance-sheet and liquidity mechanics. Everything here is unofficial social-media summarisation and is context only. " + NO_ADVICE },
+    ],
+  },
+  {
+    id: "pipes",
+    title: "2 · Reading a card",
+    blocks: [
+      {
+        ul: [
+          ["Raw X Data / Hard Metric", "What the X post actually said or showed, before any interpretation."],
+          ["First-Order Mechanism / Balance-Sheet Impact", "The immediate effect, or the double-entry change on the balance sheets involved."],
+          ["Second-Order Ripple / Structural Threshold", "Where the effect could spread over the next 30 to 90 days, or the threshold that marks stress."],
+          ["Confirm or Invalidate / Leading Horizon", "The later data that would support the read or contradict it, and how soon it should show up."],
+          ["@handle pills", "The X accounts the item cites. Each opens that profile in a new tab."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "gauges",
+    title: "3 · Filters and status",
+    blocks: [
+      {
+        ul: [
+          ["Signal type", "All, The Fox, or The Hedgehog. The row's automation_type column decides which one a digest belongs to."],
+          ["Domain pills", "Macro & Fed, Credit & Liquidity, Supply Chain & AI, Crypto & On-Chain, Equities. A signal can sit under more than one."],
+          ["SUPABASE LIVE / STALE", "LIVE means the newest digest is under 36 hours old. STALE means tonight's has not arrived, so the last one is shown."],
+          ["Awaiting 9 PM Supabase Digest", "No readable rows: the table is empty, access is blocked or the build has no Supabase settings."],
+        ],
+      },
+    ],
+  },
+  {
+    id: "checks",
+    title: "4 · Limits and isolation",
+    blocks: [
+      { p: "These summaries are never used in any gauge score, balance sheet, valuation or chart on the other tabs. Posts can be wrong, selective or out of date, and a headline here is a lead to check against the official data, not a measurement." },
+      { p: "The page uses only the public read-only anon key with GET requests, and refreshes on demand with the Refresh button." },
+    ],
+  },
+];
+
 export const GUIDE: Record<GuideView, { title: string; subtitle: string; sections: GuideSection[] }> = {
   macro: { title: "How to read the Macro Weather Radar", subtitle: "US sector money flows, gauges and integrity checks", sections: MACRO },
   compounding: { title: "How to read the $10K Arena", subtitle: "Trailing 5- or 10-year total return vs inflation and M2, stocks and crypto (history only)", sections: COMPOUNDING },
   crypto: { title: "How to read the Crypto Liquidity view", subtitle: "Stablecoins, on-chain fees and sentiment (unofficial data)", sections: CRYPTO },
+  intel: { title: "How to read X Intel", subtitle: "The Fox and The Hedgehog: nightly X-only digests (unofficial)", sections: INTEL },
   company: { title: "How to read the Company Micro-Radar", subtitle: "SEC filings: cash flows, engine gauges and valuation", sections: COMPANY },
 };
 

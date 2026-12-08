@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import {
-  allSignals, buildDigest, CACHE_MS, type Deps, discoverFromOpenApi, extractHandles, filterSignals, type HttpResponse, keyIsUnsafe, loadDigest, objectToSignal,
-  parseRow, PROBE_TABLES, ROW_LIMIT, splitHeadline, STALE_HOURS, tagCounts, tagsOf, VIEW_TAGS,
+  allSignals, buildDigest, CACHE_MS, type Deps, discoverFromOpenApi, DOMAIN_FILTERS, extractHandles, filterByDomain, filterSignals, freshCount, type HttpResponse, keyIsUnsafe,
+  kindOfAutomation, loadDigest, objectToSignal, parseRow, PROBE_TABLES, ROW_LIMIT, splitHeadline, STALE_HOURS, tagCounts, tagsOf,
 } from "../lib/supabaseGrok";
+import { parseHash, viewHash } from "../lib/viewRoute";
 
 const FOX = [
   "**The Fox — 9 PM X Intelligence**",
@@ -64,6 +65,7 @@ test("@handle extraction and 'via' citations", () => {
   assert.deepEqual(extractHandles("thanks @a_b and (via @C1, @d) email x@y.com"), ["@a_b", "@C1", "@d"]);
   assert.deepEqual(splitHeadline("Fed pivot chatter (via @LizAnnSonders)"), { headline: "Fed pivot chatter", handles: ["@LizAnnSonders"] });
   assert.deepEqual(splitHeadline("**Two sources (via @a, @b)**"), { headline: "Two sources", handles: ["@a", "@b"] });
+  assert.deepEqual(splitHeadline("**NFP miss (via @al_aminb, @ChiomaChukwura2 and multiple primary posts)**"), { headline: "NFP miss", handles: ["@al_aminb", "@ChiomaChukwura2"] });
   assert.deepEqual(splitHeadline("No citation here"), { headline: "No citation here", handles: [] });
 });
 test("The Fox: 4 layers, domain, headline, handles and tags per signal", () => {
@@ -199,14 +201,68 @@ test("2-minute sessionStorage cache; Refresh (force) bypasses it; a cached diges
 });
 
 // ---- filters + isolation ----------------------------------------------------------------------------------------------------------
-test("kind filter, per-view tag presets and tag counts", () => {
+test("real email format: 'The Raw X Data' / 'What Would Confirm' labels fill all four layers, and the sign-off stays out of the last card", () => {
+  const fx = readFileSync(join(process.cwd(), "tests", "fixtures", "grok_fox_sample.txt"), "utf8");
+  const hh = readFileSync(join(process.cwd(), "tests", "fixtures", "grok_hedgehog_sample.txt"), "utf8");
+  const f = parseRow({ text: fx, title: "The Fox Briefing", receivedAt: "2026-12-08T05:22:31Z", id: "1", automationType: "fox" }).signals;
+  assert.equal(f.length, 2); assert.ok(f.every((s) => s.kind === "fox" && s.freeform === null && s.layers.l1 && s.layers.l2 && s.layers.l3 && s.layers.l4));
+  assert.deepEqual(f[0].handles, ["@Moelis_Capital"]); assert.deepEqual(f[1].handles, ["@al_aminb", "@ChiomaChukwura2"]);
+  assert.match(f[0].layers.l1!, /^Thread post/); assert.match(f[0].layers.l4!, /^Next new issuance/);
+  assert.ok(!/End of briefing|The Fox\b\s*$/.test(f[1].layers.l4!), "closing sign-off must not attach to the last card");
+  const h = parseRow({ text: hh, title: "The Hedgehog · Plumbing Signals", receivedAt: "2026-12-08T05:10:19Z", id: "2", automationType: "hedgehog" }).signals;
+  assert.equal(h.length, 2); assert.ok(h.every((s) => s.kind === "hedgehog" && s.freeform === null && s.layers.l1 && s.layers.l2 && s.layers.l3 && s.layers.l4));
+  assert.deepEqual(h[0].handles, ["@zerohedge"]); assert.match(h[1].layers.l4!, /^Days to weeks/); assert.ok(!/End of scan|The Hedgehog$/.test(h[1].layers.l4!));
+  assert.ok(h[1].tags.includes("STABLECOINS") && filterByDomain(h, "crypto").length === 1 && filterByDomain(h, "credit").length === 2);
+});
+test("kind filter, domain pills and tag counts", () => {
   const d = buildDigest([row("2026-12-07T02:00:00Z", FOX), row("2026-12-06T02:00:00Z", HEDGE, "Hedgehog")], SCHEMA, Date.parse("2026-12-07T12:00:00Z"));
   const all = allSignals(d);
-  assert.equal(filterSignals(all, "fox", []).length, 2); assert.equal(filterSignals(all, "hedgehog", []).length, 2); assert.equal(filterSignals(all, "all", VIEW_TAGS.macro).length, 4);
-  const crypto = filterSignals(all, "all", VIEW_TAGS.crypto); assert.deepEqual(crypto.map((s) => s.domain), ["Crypto"]);
-  assert.equal(filterSignals(all, "hedgehog", VIEW_TAGS.crypto).length, 0);
+  assert.equal(filterSignals(all, "fox", []).length, 2); assert.equal(filterSignals(all, "hedgehog", []).length, 2); assert.equal(filterByDomain(all, "all").length, 4);
+  assert.deepEqual(filterByDomain(all, "crypto").map((s) => s.domain), ["Crypto"]);
+  assert.ok(filterByDomain(all, "credit").some((s) => s.domain === "Credit"));                                   // tag CREDIT
+  assert.ok(filterByDomain(all, "credit").some((s) => s.domain === "Plumbing"));                                 // the Hedgehog's "Plumbing" matches by wording (TGA / reserves)
+  assert.equal(filterByDomain(filterSignals(all, "hedgehog", []), "crypto").length, 0);
   assert.ok(tagCounts(all).some(([t, n]) => t === "CREDIT" && n >= 1) && tagCounts(all).every(([, n]) => n > 0));
-  assert.deepEqual(VIEW_TAGS.crypto, ["CRYPTO", "STABLECOINS", "BTC", "ETH", "SOL", "XRP"]);
+  assert.deepEqual(DOMAIN_FILTERS.map((f) => f.label), ["All", "Macro & Fed", "Credit & Liquidity", "Supply Chain & AI", "Crypto & On-Chain", "Equities"]);
+});
+test("automation_type is the primary classifier: it beats the title and the headline brackets", () => {
+  assert.equal(kindOfAutomation("fox"), "fox"); assert.equal(kindOfAutomation("Hedgehog"), "hedgehog"); assert.equal(kindOfAutomation("The Fox Briefing"), "fox");
+  assert.equal(kindOfAutomation("other"), null); assert.equal(kindOfAutomation(null), null);
+  // free-form bullets under a misleading title
+  const bullets = "- Reserves slide as TGA rebuilds (via @a)\n- ON RRP is empty (via @b)";
+  const byType = parseRow({ text: bullets, title: "The Fox Briefing", receivedAt: "2026-12-07T02:00:00Z", id: "x", automationType: "hedgehog" });
+  assert.deepEqual(byType.signals.map((s) => s.kind), ["hedgehog", "hedgehog"]);
+  const byTitle = parseRow({ text: bullets, title: "The Fox Briefing", receivedAt: "2026-12-07T02:00:00Z", id: "x" });   // no automation_type: title fallback still works
+  assert.deepEqual(byTitle.signals.map((s) => s.kind), ["fox", "fox"]);
+  // a Hedgehog row keeps its kind even when its headlines say [Fox ...]
+  const forced = parseRow({ text: FOX, title: null, receivedAt: null, id: "y", automationType: "hedgehog" });
+  assert.ok(forced.signals.length === 2 && forced.signals.every((s) => s.kind === "hedgehog"));
+  // end to end: buildDigest reads the automation_type column
+  const d = buildDigest([{ id: 1, title: "no kind in title", body: bullets, automation_type: "hedgehog", created_at: "2026-12-07T02:00:00Z" }], { ...SCHEMA, titleCol: "title" }, Date.parse("2026-12-07T12:00:00Z"));
+  assert.equal(d.hedgehog_signals.length, 2); assert.equal(d.fox_signals.length, 0);
+  // structured jsonb items obey it too
+  const j = buildDigest([{ id: 2, title: "x", body: [{ headline: "Item" }], automation_type: "hedgehog", created_at: "2026-12-07T02:00:00Z" }], { ...SCHEMA, titleCol: "title" }, Date.parse("2026-12-07T12:00:00Z"));
+  assert.equal(j.hedgehog_signals.length, 1);
+});
+test("live count: only signals from the last 24 h", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  const d = buildDigest([row("2026-12-07T02:00:00Z", FOX), row("2026-12-05T02:00:00Z", HEDGE, "Hedgehog")], SCHEMA, now);
+  assert.equal(freshCount(d, now), 2); assert.equal(freshCount(d, now, 72), 4);
+});
+test("routing: #/intel is the 5th mode and round-trips; the other four are unchanged", () => {
+  assert.deepEqual(parseHash("#/intel"), { kind: "intel" }); assert.deepEqual(parseHash("#intel"), { kind: "intel" });
+  assert.equal(viewHash({ kind: "intel" }), "#/intel");
+  assert.deepEqual(parseHash("#/"), { kind: "macro" }); assert.deepEqual(parseHash("#/crypto/SOL"), { kind: "crypto", asset: "SOL" });
+  assert.deepEqual(parseHash("#/company/msft"), { kind: "company", ticker: "MSFT" }); assert.equal(parseHash("#/compounding/AAPL/5Y").kind, "compounding");
+});
+test("X Intel lives on its own tab: no other view embeds the panel, and the nav lists it fifth", () => {
+  const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), "utf8");
+  for (const f of [["app", "page.tsx"], ["components", "crypto", "CryptoRadar.tsx"], ["components", "compounding", "CompoundingView.tsx"]]) {
+    const src = read(...f); assert.ok(!/FoxHedgehogIntelPanel/.test(src), f.join("/")); if (f[0] !== "app") assert.ok(!/IntelBriefingRoom/.test(src), f.join("/"));
+  }
+  assert.ok(/IntelBriefingRoom/.test(read("app", "page.tsx")));
+  const nav = read("components", "ViewNav.tsx");
+  assert.deepEqual([...nav.matchAll(/\["(macro|crypto|company|compounding|intel)", "([^"]+)"\]/g)].map((m) => m[2]), ["Macro", "Crypto", "Company", "$10K Arena", "X Intel"]);
 });
 test("isolation: the Grok module imports nothing from the accounting side, and uses only GET", () => {
   const src = readFileSync(join(process.cwd(), "lib", "supabaseGrok.ts"), "utf8");

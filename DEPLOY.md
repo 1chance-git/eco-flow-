@@ -59,11 +59,11 @@ calls, export `SEC_USER_AGENT` in your shell before `./start.sh`.
 
 ## Fox & Hedgehog X-intelligence (Supabase, read-only)
 
-The Macro, Crypto and $10K Arena views show a "Fox & Hedgehog" panel from your nightly 9 PM digests. The deploy workflow compiles in only the
+The fifth top-level tab, **X Intel** (`#/intel`), shows "The Fox" and "The Hedgehog" from your nightly 9 PM digests (the Macro, Crypto, Company and $10K Arena views stay strictly data-only). A row's `automation_type` (`fox` / `hedgehog`) classifies it first; the title and headline brackets are only a fallback. The deploy workflow compiles in only the
 public project URL and the **publishable anon key** (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` secrets); the browser then
 does read-only `GET` requests to `/rest/v1/`. A service-role / `sb_secret_` key is refused at build time (never embedded or printed). Set the
 optional repository variable `NEXT_PUBLIC_GROK_DIGEST_TABLE` to name the table; otherwise it is found from the PostgREST OpenAPI document, or by
-probing common names (`grok_digests`, `x_intel`, ...). Add a `select` RLS policy for the `anon` role on that table or the panel shows
+probing common names (`grok_digests`, `x_intel`, ...). The `anon` role needs **both** a `select` RLS policy **and** `grant select on public.<table> to anon;` (a policy alone gives "permission denied"), or the tab shows
 "Awaiting 9 PM Supabase Digest". The summaries never feed any gauge, balance sheet or valuation.
 
 ## Optional: keep it private

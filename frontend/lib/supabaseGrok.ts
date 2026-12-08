@@ -107,9 +107,9 @@ export function tagsOf(...texts: string[]): string[] {
 
 // ---- parsing ----------------------------------------------------------------------------------------------------------------
 const HEAD = /^\s*(?:[-*•>]+\s*|#{1,6}\s*|\d+[.)]\s*)?(?:\*\*|__)?\[\s*(Fox|Hedgehog)\s*[·•|:–—-]\s*([^\]]+?)\s*\](?:\*\*|__)?\s*(.*)$/i;
-const LABEL_RE = /^(raw x data|observation|hard metric|chart on x|first[- ]order|double[- ]entry|balance[- ]sheet impact|second[- ]order|ripple|structural stress|threshold|confirm|invalidate|leading indicator|leading horizon|horizon)\b[^:：\n]{0,60}?\s*[:：]\s*(.*)$/i;
+const LABEL_RE = /^(?:the |what would )?(raw x data|observation|hard metric|chart on x|first[- ]order|double[- ]entry|balance[- ]sheet impact|second[- ]order|ripple|structural stress|threshold|confirm|invalidate|leading indicator|leading horizon|horizon)\b[^:：\n]{0,60}?\s*[:：]\s*(.*)$/i;
 const layerOf = (label: string): keyof Layers => {
-  const l = label.toLowerCase();
+  const l = label.toLowerCase().replace(/^(the|what would) /, "");
   if (/^(raw x data|observation|hard metric|chart on x)/.test(l)) return "l1";
   if (/^(first[- ]order|double[- ]entry|balance[- ]sheet)/.test(l)) return "l2";
   if (/^(second[- ]order|ripple|structural stress|threshold)/.test(l)) return "l3";
@@ -126,9 +126,18 @@ export function extractHandles(text: string): string[] {
 /** "Headline text (via @a, @b)" -> headline without the citation, plus the handles it cites. */
 export function splitHeadline(raw: string): { headline: string; handles: string[] } {
   const text = plain(raw).replace(/^[\s:—–-]+/, "").trim();
+  const paren = /\(\s*via\s+([^)]*@\w[^)]*)\)\s*[.:]?\s*$/i.exec(text);   // "(via @a, @b and multiple primary posts)": drop the whole citation
+  if (paren) return { headline: text.slice(0, paren.index).replace(/[\s(–—-]+$/, "").trim(), handles: extractHandles(paren[1]) };
   const via = /\(?\s*\bvia\s+((?:@\w+(?:\s*(?:,|&|\/|and)\s*)?)+)\)?\s*[.:]?\s*$/i.exec(text);
   if (via) return { headline: text.slice(0, via.index).replace(/[\s(–—-]+$/, "").trim(), handles: extractHandles(via[1]) };
   return { headline: text, handles: extractHandles(text) };
+}
+
+/** The row's own classifier column wins over any title / headline / tag guess. */
+export function kindOfAutomation(v: unknown): Kind | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim().toLowerCase();
+  return t === "hedgehog" || /^the hedgehog\b/.test(t) ? "hedgehog" : t === "fox" || /^the fox\b/.test(t) ? "fox" : null;
 }
 
 interface Block { kind: Kind; domain: string; rest: string; lines: string[] }
@@ -138,6 +147,7 @@ export function splitBlocks(text: string): Block[] {
   const blocks: Block[] = [];
   let cur: Block | null = null;
   for (const line of text.replace(/\r/g, "").split("\n")) {
+    if (/^\s*(?:-{3,}|={3,}|_{3,})\s*$/.test(line)) { cur = null; continue; }   // "---" / "====" rules end a block, so the closing sign-off never lands in the last card
     const m = HEAD.exec(line);
     if (m) {
       cur = { kind: m[1].toLowerCase() as Kind, domain: m[2].trim(), rest: m[3] ?? "", lines: [] };
@@ -176,13 +186,14 @@ export function parseBlock(b: Block, meta: { receivedAt: string | null; automati
     tags: tagsOf(b.domain, headline, content), receivedAt: meta.receivedAt, automation: meta.automation };
 }
 
-export interface RowText { text: string; title: string | null; receivedAt: string | null; id: string; items?: unknown[] }
+export interface RowText { text: string; title: string | null; receivedAt: string | null; id: string; items?: unknown[]; automationType?: string | null }
 
 export function parseRow(row: RowText): { signals: Signal[]; legacy: LegacyItem | null } {
+  const forced = kindOfAutomation(row.automationType);   // automation_type first, then the headline brackets, then the title
   const blocks = splitBlocks(row.text);
-  if (blocks.length) return { signals: blocks.map((b, i) => parseBlock(b, { receivedAt: row.receivedAt, automation: row.title, idPrefix: row.id, index: i })), legacy: null };
+  if (blocks.length) return { signals: blocks.map((b, i) => parseBlock(forced ? { ...b, kind: forced } : b, { receivedAt: row.receivedAt, automation: row.title, idPrefix: row.id, index: i })), legacy: null };
   // no bracketed headlines: a Fox / Hedgehog automation with free-form bullets, or a legacy digest
-  const kind: Kind | null = /hedgehog/i.test(row.title ?? "") ? "hedgehog" : /\bfox\b/i.test(row.title ?? "") ? "fox" : null;
+  const kind: Kind | null = forced ?? (/hedgehog/i.test(row.title ?? "") ? "hedgehog" : /\bfox\b/i.test(row.title ?? "") ? "fox" : null);
   const text = row.text.trim();
   if (!text) return { signals: [], legacy: null };
   if (kind) {
@@ -212,13 +223,13 @@ const pick = (o: Record<string, unknown>, keys: string[]): string | null => {
   return null;
 };
 /** One jsonb item -> a Signal, or null when it is not an object we recognise. */
-export function objectToSignal(o: unknown, meta: { receivedAt: string | null; automation: string | null; idPrefix: string; index: number }): Signal | null {
+export function objectToSignal(o: unknown, meta: { receivedAt: string | null; automation: string | null; idPrefix: string; index: number; kindHint?: Kind | null }): Signal | null {
   if (!o || typeof o !== "object") return null;
   const r = o as Record<string, unknown>;
   const headline = pick(r, ["headline", "title", "signal", "name"]);
   if (!headline) return null;
   const kindRaw = (pick(r, ["kind", "type", "agent", "persona"]) ?? meta.automation ?? "").toLowerCase();
-  const kind: Kind = kindRaw.includes("hedgehog") ? "hedgehog" : "fox";
+  const kind: Kind = meta.kindHint ?? (kindRaw.includes("hedgehog") ? "hedgehog" : "fox");
   const layers: Layers = {
     l1: pick(r, ["raw_x_data", "raw", "observation", "hard_metric", "metric", "chart"]),
     l2: pick(r, ["first_order", "first_order_mechanism", "mechanism", "double_entry", "balance_sheet_impact", "entry"]),
@@ -352,15 +363,16 @@ export function buildDigest(rows: Record<string, unknown>[], schema: Schema, now
     if (receivedAt && (!newest || receivedAt > newest)) newest = receivedAt;
     const title = schema.titleCol && typeof r[schema.titleCol] === "string" ? (r[schema.titleCol] as string) : null;
     const id = String(r["id"] ?? receivedAt ?? i);
+    const automationType = typeof r["automation_type"] === "string" ? (r["automation_type"] as string) : null;
     const { text, items } = textOf(r[schema.bodyCol]);
     if (items) {
       items.forEach((it, j) => {
-        const s = objectToSignal(it, { receivedAt, automation: title, idPrefix: id, index: j });
+        const s = objectToSignal(it, { receivedAt, automation: title, idPrefix: id, index: j, kindHint: kindOfAutomation(automationType) });
         if (s) (s.kind === "fox" ? fox : hedge).push(s);
       });
       return;
     }
-    const p = parseRow({ text, title, receivedAt, id });
+    const p = parseRow({ text, title, receivedAt, id, automationType });
     for (const s of p.signals) (s.kind === "fox" ? fox : hedge).push(s);
     if (p.legacy) legacy.push(p.legacy);
   });
@@ -371,7 +383,7 @@ export function buildDigest(rows: Record<string, unknown>[], schema: Schema, now
   return { status, reason, table, fetchedAt: now, receivedAt: newest, ageHours: age, rows: rows.length, fox_signals: fox, hedgehog_signals: hedge, legacy };
 }
 
-const cacheKey = (e: Env) => "grokdigest:v1:" + e.url + ":" + e.table;
+const cacheKey = (e: Env) => "grokdigest:v2:" + e.url + ":" + e.table;
 /** Latest 12 rows, cached in sessionStorage for 2 minutes (`force` bypasses it for the Refresh button). Never throws. */
 export async function loadDigest(d: Deps = browserDeps(), force = false): Promise<Digest> {
   const { url, key } = d.env;
@@ -410,12 +422,26 @@ function buildCached(v: Digest, now: number): Digest {
 
 // ---- filtering ----------------------------------------------------------------------------------------------------------------
 export type KindFilter = "all" | Kind;
-export const VIEW_TAGS = {
-  macro: [] as string[], // everything: macro, plumbing, credit, supply chain, global regime
-  crypto: ["CRYPTO", "STABLECOINS", "BTC", "ETH", "SOL", "XRP"],
-  compounding: ["EQUITY", "AI/CAPEX", "ENERGY", "MACRO", "MSFT", "XOM", "ASML", "TSM"],
-} as const;
-export type ViewId = keyof typeof VIEW_TAGS;
+/** Domain pills on #/intel. A signal matches by tag or by its own domain / headline wording (the Hedgehog files everything under "Plumbing"). */
+export const DOMAIN_FILTERS = [
+  { id: "all", label: "All", tags: [] as string[], re: null as RegExp | null },
+  { id: "macro", label: "Macro & Fed", tags: ["FED", "TREASURY", "MACRO", "GEOPOLITICS", "ENERGY"], re: /\b(macro|fed|nfp|payrolls?|labor|inflation|cpi|pce|treasury|yields?)\b/i },
+  { id: "credit", label: "Credit & Liquidity", tags: ["CREDIT", "TREASURY"], re: /\b(credit|liquidity|plumbing|repo|rrp|sofr|reserves?|tga|funding|cds)\b/i },
+  { id: "supply", label: "Supply Chain & AI", tags: ["SUPPLY CHAIN", "AI/CAPEX"], re: /\b(supply|freight|maritime|ai|compute|data[- ]?center|storage|semis?|memory|hdd)\b/i },
+  { id: "crypto", label: "Crypto & On-Chain", tags: ["CRYPTO", "STABLECOINS", "BTC", "ETH", "SOL", "XRP"], re: /\b(crypto|on-?chain|stablecoins?|defi|btc|eth)\b/i },
+  { id: "equities", label: "Equities", tags: ["EQUITY", "MSFT", "XOM", "ASML", "TSM"], re: /\b(equit(?:y|ies)|stocks?|earnings|s&p)\b/i },
+] as const;
+export type DomainId = (typeof DOMAIN_FILTERS)[number]["id"];
+export function filterByDomain(signals: Signal[], id: DomainId): Signal[] {
+  const f = DOMAIN_FILTERS.find((x) => x.id === id);
+  if (!f || f.id === "all") return signals;
+  const tags: readonly string[] = f.tags;
+  return signals.filter((s) => s.tags.some((t) => tags.includes(t)) || (f.re !== null && f.re.test(s.domain + " " + s.headline)));
+}
+/** Signals from digests received in the last 24 h: the live count on the X Intel tab. */
+export function freshCount(d: Digest, now: number, hours = 24): number {
+  return allSignals(d).filter((s) => s.receivedAt !== null && now - Date.parse(s.receivedAt) < hours * 3_600_000).length;
+}
 export function filterSignals(signals: Signal[], kind: KindFilter, tags: readonly string[]): Signal[] {
   return signals.filter((s) => (kind === "all" || s.kind === kind) && (!tags.length || s.tags.some((t) => tags.includes(t))));
 }

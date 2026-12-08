@@ -13,9 +13,9 @@ import { TelemetryHeader } from "@/components/TelemetryHeader";
 import { TimeSeriesExplorer } from "@/components/TimeSeriesExplorer";
 import { CryptoRadar } from "@/components/crypto/CryptoRadar";
 import { CompanyRadar } from "@/components/company/CompanyRadar";
-import { CompanyHeader, CompoundingHeader, CryptoHeader, useView, ViewNav } from "@/components/ViewNav";
+import { CompanyHeader, CompoundingHeader, CryptoHeader, IntelHeader, useView, ViewNav } from "@/components/ViewNav";
 import { CompoundingView } from "@/components/compounding/CompoundingView";
-import { FoxHedgehogIntelPanel } from "@/components/intel/FoxHedgehogIntelPanel";
+import { IntelBriefingRoom } from "@/components/intel/IntelBriefingRoom";
 import { useApi } from "@/lib/api";
 import { TABLE_PATH, valueAtQuarterEnd } from "@/lib/macroTable";
 import type { BalanceSheets, Flows, Gauges, Overview, Reconciliation, SnapshotKey, Timeseries } from "@/lib/types";
@@ -30,6 +30,16 @@ const TABS: { id: Tab; label: string }[] = [
 export default function RadarPage() {
   const [view, setView] = useView();
   const nav = <ViewNav view={view} onView={setView} />;
+  if (view.kind === "intel") {
+    return (
+      <>
+        <IntelHeader nav={nav} />
+        <main className="mx-auto max-w-[1480px] space-y-5 pb-10 pt-4 pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))]">
+          <IntelBriefingRoom />
+        </main>
+      </>
+    );
+  }
   if (view.kind === "compounding") {
     return (
       <>
@@ -88,7 +98,6 @@ function MacroPage({ nav }: { nav: React.ReactNode }) {
         <PulseStrip data={overview.data} error={overview.error} />
         <StockFlowRadar flows={flows.data} flowsError={flows.error} sheets={sheets.data} sheetsError={sheets.error} overview={overview.data} gauges={gauges.data} aligned={aligned} />
         <StormGauges data={gauges.data} error={gauges.error} />
-        <FoxHedgehogIntelPanel view="macro" />
         <MacroAudit flows={flows.data} recon={recon.data} sheets={sheets.data} table={table.data} tableError={table.error} />
 
         <section aria-label="Detail views" className="space-y-3">
