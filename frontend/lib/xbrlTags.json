@@ -146,6 +146,7 @@
   ],
   "ifrs-full": [
    "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+   "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets",
    "AdditionsOtherThanThroughBusinessCombinationsPropertyPlantAndEquipment"
   ],
   "ifrs-sum": []

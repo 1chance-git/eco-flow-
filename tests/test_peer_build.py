@@ -55,6 +55,15 @@ def test_facts_are_fetched_once_and_refetched_only_when_a_new_report_is_filed(tm
     assert r3["fetched"] == ["AAA"]                                                                  # a new filing: refetched
 
 
+def test_a_changed_xbrl_tag_list_refetches_cached_facts_even_without_a_new_filing(tmp_path: Path, monkeypatch):
+    c = client()
+    pf.refresh_peer_facts(tmp_path, ["AAA"], c, now=NOW)
+    monkeypatch.setattr(pf, "tags_version", lambda: "newlist")
+    r = pf.refresh_peer_facts(tmp_path, ["AAA"], c, now=NOW)
+    assert r["fetched"] == ["AAA"] and c.fact_calls == 2
+    assert json.loads((tmp_path / "AAA.json").read_text())["_peer"]["tags"] == "newlist"
+
+
 def test_facts_failures_budget_and_unknown_tickers(tmp_path: Path):
     c = client()
     r = pf.refresh_peer_facts(tmp_path, ["ZZZ", "CCC", "AAA"], c, now=NOW)

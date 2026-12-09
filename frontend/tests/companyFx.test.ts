@@ -165,3 +165,13 @@ test("CNY and RMB convert to USD by DIVIDING by DEXCHUS (yuan per USD) at the pe
   assert.equal(rateOn(table, fxPair("CNY")!, "2025-02-01"), null);                                          // stale beyond a week: no guess
   assert.equal(rateOn(null, fxPair("RMB")!, "2024-12-31"), null);
 });
+
+test("a filer that switched from US GAAP to IFRS reads the framework with the NEWEST annual period, not the longer stale history (Sony-style)", () => {
+  const rows = (years: number[], form = "20-F") => years.map((y) => ({ start: `${y}-04-01`, end: `${y + 1}-03-31`, val: 100 + y, accn: `a-${y}`, form, filed: `${y + 1}-06-20` }));
+  const us = { units: { JPY: rows([2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020]) } };
+  const ifrs = { units: { JPY: rows([2021, 2022, 2023, 2024]) } };
+  const p = { cik: 1, entityName: "SWITCHER", facts: { "us-gaap": { Revenues: us, NetIncomeLoss: us, NetCashProvidedByUsedInOperatingActivities: us, Assets: us }, "ifrs-full": { Revenue: ifrs, ProfitLoss: ifrs, CashFlowsFromUsedInOperatingActivities: ifrs, Assets: ifrs } } } as unknown as CompanyFactsPayload;
+  assert.deepEqual(detectReporting(p), { taxonomy: "ifrs-full", currency: "JPY", form: "20-F" });
+  const old = { ...p, facts: { "us-gaap": p.facts["us-gaap"], "ifrs-full": { Revenue: { units: { JPY: rows([2019]) } } } } } as unknown as CompanyFactsPayload;
+  assert.equal(detectReporting(old)!.taxonomy, "us-gaap");                                                  // within a year of each other: the longer history still wins
+});

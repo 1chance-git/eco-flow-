@@ -157,29 +157,33 @@ export interface Reporting {
 const isCurrency = (u: string) => /^[A-Z]{3}$/.test(u);
 /** Pick the taxonomy and unit with the most annual facts for the key statement lines (revenue, net income, operating cash flow, assets).
  *  A filer can tag one statement in several currencies (TSMC adds a USD convenience translation to its TWD figures): the one
- *  with the longest history wins, ties go to us-gaap then USD. */
+ *  with the longest history wins (unless it stopped more than a year before another's newest period), ties go to us-gaap then USD. */
 export function detectReporting(p: CompanyFactsPayload): Reporting | null {
-  const best: { r: Reporting; n: number; forms: Map<AnnualFormType, number> }[] = [];
+  const best: { r: Reporting; n: number; last: string; forms: Map<AnnualFormType, number> }[] = [];
   for (const taxonomy of ["us-gaap", "ifrs-full"] as Taxonomy[]) {
     const facts = p.facts[taxonomy];
     if (!facts) continue;
-    const tally = new Map<string, { n: number; forms: Map<AnnualFormType, number> }>();
+    const tally = new Map<string, { n: number; last: string; forms: Map<AnnualFormType, number> }>();
     for (const id of ["revenue", "netIncome", "cfo", "assets"] as const) {
       const tags = taxonomy === "us-gaap" ? T[id]["us-gaap"] : T[id]["ifrs-full"];
       for (const tag of tags) for (const [unit, rows] of Object.entries(facts[tag]?.units ?? {})) {
         if (!isCurrency(unit)) continue;
-        const e = tally.get(unit) ?? { n: 0, forms: new Map() };
-        for (const f of rows) if (isAnnualForm(f.form) && Number.isFinite(f.val)) { e.n++; e.forms.set(formType(f.form), (e.forms.get(formType(f.form)) ?? 0) + 1); }
+        const e = tally.get(unit) ?? { n: 0, last: "", forms: new Map() };
+        for (const f of rows) if (isAnnualForm(f.form) && Number.isFinite(f.val)) { e.n++; if (f.end > e.last) e.last = f.end; e.forms.set(formType(f.form), (e.forms.get(formType(f.form)) ?? 0) + 1); }
         tally.set(unit, e);
       }
     }
     for (const [currency, e] of tally) {
       if (e.n === 0) continue;
       const form = [...e.forms.entries()].sort((a, b) => b[1] - a[1])[0][0];
-      best.push({ r: { taxonomy, currency, form }, n: e.n, forms: e.forms });
+      best.push({ r: { taxonomy, currency, form }, n: e.n, last: e.last, forms: e.forms });
     }
   }
-  best.sort((a, b) => b.n - a.n || (a.r.taxonomy === "us-gaap" ? -1 : 1) - (b.r.taxonomy === "us-gaap" ? -1 : 1) || (a.r.currency === "USD" ? -1 : 1) - (b.r.currency === "USD" ? -1 : 1));
+  // a filer that SWITCHED framework (Sony: US GAAP until FY2020, IFRS since) keeps a long stale history in the old one: a candidate whose newest annual period is
+  // more than a year older than another's loses, so the radar never reads a years-old statement as the current one.
+  const newest = best.reduce((m, x) => (x.last > m ? x.last : m), "");
+  const stale = (x: { last: string }) => (Date.parse(newest) - Date.parse(x.last)) / 86_400_000 > 400;
+  best.sort((a, b) => Number(stale(a)) - Number(stale(b)) || b.n - a.n || (a.r.taxonomy === "us-gaap" ? -1 : 1) - (b.r.taxonomy === "us-gaap" ? -1 : 1) || (a.r.currency === "USD" ? -1 : 1) - (b.r.currency === "USD" ? -1 : 1));
   return best[0]?.r ?? null;
 }
 

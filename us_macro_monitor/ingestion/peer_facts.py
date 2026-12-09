@@ -6,17 +6,27 @@ Company page uses (frontend/lib/peerMetrics.ts), so this module only has to fetc
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from .company_precache import FACTS_URL, PREDECESSORS, TICKERS_URL, merge_company_facts, trim_company_facts
+from .company_precache import FACTS_URL, TAGS_JSON, PREDECESSORS, TICKERS_URL, merge_company_facts, trim_company_facts
 from .sec_client import SecClient, SecError
 from .sec_filing_sections import SUBMISSIONS_URL
 
 REPORT_FORMS = ("10-K", "10-K/A", "10-KT", "10-Q", "10-Q/A", "20-F", "20-F/A", "40-F", "40-F/A")
+
+
+
+def tags_version() -> str:
+    """Fingerprint of the XBRL tag list the trim keeps: a cached file trimmed with an older list is re-fetched even if no new filing appeared."""
+    try:
+        return hashlib.sha1(TAGS_JSON.read_bytes()).hexdigest()[:10]
+    except OSError:
+        return "unknown"
 
 
 def facts_path(facts_dir: Path, ticker: str) -> Path:
@@ -74,12 +84,12 @@ def refresh_peer_facts(facts_dir: Path, tickers: list[str], client: Optional[Any
                 old = json.loads(facts_path(facts_dir, t).read_text())
             except (OSError, ValueError):
                 old = None
-            if latest and old and (old.get("_peer") or {}).get("accession") == latest["accession"]:
+            if latest and old and (old.get("_peer") or {}).get("accession") == latest["accession"] and (old.get("_peer") or {}).get("tags") == tags_version():
                 out["unchanged"].append(t)
                 continue
             payloads = [client.get_json(FACTS_URL.format(cik=c)) for c in ciks]
             body = trim_company_facts(merge_company_facts(*payloads) if len(payloads) > 1 else payloads[0])
-            body["_peer"] = {"accession": (latest or {}).get("accession"), "form": (latest or {}).get("form"), "filed": (latest or {}).get("filed"), "retrieved_at": stamp}
+            body["_peer"] = {"accession": (latest or {}).get("accession"), "form": (latest or {}).get("form"), "filed": (latest or {}).get("filed"), "tags": tags_version(), "retrieved_at": stamp}
             facts_path(facts_dir, t).write_text(json.dumps(body, separators=(",", ":"), allow_nan=False))
             out["fetched"].append(t)
         except SecError as e:
