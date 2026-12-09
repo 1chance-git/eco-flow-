@@ -85,18 +85,6 @@ from us_macro_monitor.ingestion import filing_cache, filing_watchlist
 _cache_dir = Path(os.environ.get("FILING_CACHE_DIR") or Path(__file__).resolve().parents[2] / "filing_cache")
 _fc = filing_cache.refresh_filing_cache(_cache_dir, filing_watchlist.BROAD, _sec, budget_seconds=float(os.environ.get("FILING_BUDGET_SECONDS", "720")))
 _fi = filing_cache.publish(_cache_dir, out, filing_watchlist.BROAD)
-# Competitive landscape (BLOCK MICRO-10): official SEC SIC codes + each company's TTM revenue / FCF / margins from the SAME XBRL model the Company page uses
-# (run with Node at build time), giving every published company provenance-tagged peers and a public-cohort revenue / FCF share. Fail-soft: any missing input
-# only removes the affected figures ("Awaiting Data").
-from us_macro_monitor.ingestion import peer_build
-
-_fx = next(iter(sorted((out / "data").glob("macro_timeseries_series_DEX*.json"))), None)
-_pd = peer_build.build_peer_data(_cache_dir, out, filing_watchlist.BROAD, list(_fi["tickers"]), _sec, frontend_dir=Path(__file__).resolve().parents[1], fx_json=_fx,
-                                 budget_seconds=float(os.environ.get("PEER_BUDGET_SECONDS", "600")))
-print(f"peer graph: {_pd['graph']} companies, {_pd['modelled']} of {_pd['metrics']} modelled, {_pd['quotes']} quotes, facts fetched {len(_pd['facts']['fetched'])}, "
-      f"unchanged {len(_pd['facts']['unchanged'])}, failed {len(_pd['facts']['failed'])}, deferred {len(_pd['facts']['deferred'])}, node ok={_pd['node']}")
-for _e in _pd["facts"]["errors"][:10]:
-    print(f"WARNING: peer facts {_e['step']}: {_e['error']}", file=sys.stderr)
 for _e in _pc["errors"] + _f4["errors"] + _fc["errors"][:15]:
     print(f"WARNING: company pre-cache {_e['step']}: {_e['error']}", file=sys.stderr)
 print(f"company pre-cache: facts {_pc['written']}, form4 {_f4['written']}")
@@ -134,3 +122,18 @@ for item in spec["csv"]:
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(r.text)
 print(f"exported {len(spec['data'])} JSON + {len(spec['csv'])} CSV files to {out}")
+
+# Competitive landscape (BLOCK MICRO-10): official SEC SIC codes + each company's TTM revenue / FCF / margins from the SAME XBRL model the Company page uses
+# (run with Node at build time), giving every published company provenance-tagged peers and a public-cohort revenue / FCF share. Fail-soft: any missing input
+# only removes the affected figures ("Awaiting Data"). Runs AFTER the data export so the FRED FX series file exists for foreign filers' currency conversion.
+from us_macro_monitor.ingestion import peer_build
+
+_fx = next(iter(sorted((out / "data").glob("macro_timeseries_series_DEX*.json"))), None)
+_pd = peer_build.build_peer_data(_cache_dir, out, filing_watchlist.BROAD, list(_fi["tickers"]), _sec, frontend_dir=Path(__file__).resolve().parents[1], fx_json=_fx,
+                                 budget_seconds=float(os.environ.get("PEER_BUDGET_SECONDS", "600")))
+print(f"peer graph: {_pd['graph']} companies, {_pd['modelled']} of {_pd['metrics']} modelled, {_pd['quotes']} quotes, facts fetched {len(_pd['facts']['fetched'])}, "
+      f"unchanged {len(_pd['facts']['unchanged'])}, failed {len(_pd['facts']['failed'])}, deferred {len(_pd['facts']['deferred'])}, node ok={_pd['node']}")
+for _e in _pd["facts"]["errors"][:10]:
+    print(f"WARNING: peer facts {_e['step']}: {_e['error']}", file=sys.stderr)
+if _fx is None:
+    print("WARNING: no FX series file found: foreign filers' peer metrics stay Awaiting Data", file=sys.stderr)
