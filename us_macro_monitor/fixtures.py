@@ -103,7 +103,7 @@ def synthetic_fred(start: date = date(1995, 1, 1), end: date = date(2026, 11, 30
     put("BAMLH0A0HYM2", b, [max(1.5, 4.0 + 1.5 * math.sin(i / 300) + rng.gauss(0, 0.05)) for i in range(len(b))], "{:.2f}")
     put("DEXUSEU", b, [1.1 + 0.15 * math.sin(i / 700) + rng.gauss(0, 0.003) for i in range(len(b))], "{:.4f}")
     put("DEXUSUK", b, [1.3 + 0.12 * math.sin(i / 650) + rng.gauss(0, 0.003) for i in range(len(b))], "{:.4f}")
-    for sid, base, amp in (("DEXTAUS", 30.0, 2.0), ("DEXJPUS", 120.0, 15.0), ("DEXKOUS", 1200.0, 100.0), ("DEXSZUS", 0.92, 0.06), ("DEXCAUS", 1.3, 0.08)):
+    for sid, base, amp in (("DEXTAUS", 30.0, 2.0), ("DEXJPUS", 120.0, 15.0), ("DEXKOUS", 1200.0, 100.0), ("DEXSZUS", 0.92, 0.06), ("DEXCAUS", 1.3, 0.08), ("DEXCHUS", 6.9, 0.3)):
         put(sid, b, [base + amp * math.sin(i / 800) + rng.gauss(0, amp / 100) for i in range(len(b))], "{:.4f}")
     # FRED-style missing markers on holidays (".")
     for sid in ("DGS10", "DGS2"):

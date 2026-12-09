@@ -1,4 +1,4 @@
-// Foreign-private-issuer support (BLOCK MICRO-04): converts statement amounts reported in EUR, GBP, TWD, JPY, KRW, CHF or CAD
+// Foreign-private-issuer support (BLOCK MICRO-04): converts statement amounts reported in EUR, GBP, TWD, JPY, KRW, CHF, CAD or CNY (RMB)
 // to USD with official FRED daily exchange rates at the PERIOD-END date (the filing's balance-sheet / fiscal-period date).
 // Flows (income, cash flow) are converted at that same period-end spot rate, not an average rate: a stated approximation that
 // is shown on every converted figure. Missing rates give null (never a guess), and ADR bundles are detected, never assumed.
@@ -17,8 +17,10 @@ export const FX_PAIRS: FxPair[] = [
   { currency: "KRW", series: "DEXKOUS", quote: "ccy_per_usd" },
   { currency: "CHF", series: "DEXSZUS", quote: "ccy_per_usd" },
   { currency: "CAD", series: "DEXCAUS", quote: "ccy_per_usd" },
+  { currency: "CNY", series: "DEXCHUS", quote: "ccy_per_usd" }, // yuan per 1 USD, same convention as JPY / KRW / TWD
+  { currency: "RMB", series: "DEXCHUS", quote: "ccy_per_usd" }, // some filers tag renminbi amounts with the unit code RMB: same series
 ];
-export const FX_SERIES = FX_PAIRS.map((p) => p.series);
+export const FX_SERIES = [...new Set(FX_PAIRS.map((p) => p.series))];
 export const fxPair = (currency: string): FxPair | null => FX_PAIRS.find((p) => p.currency === currency) ?? null;
 
 /** FRED series id -> ascending [date, value] observations (missing "." days already dropped). */

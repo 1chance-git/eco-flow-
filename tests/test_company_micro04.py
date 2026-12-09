@@ -326,11 +326,11 @@ def test_precache_writes_trimmed_files_and_is_fail_soft(tmp_path):
 
 # ---- FRED: credit spread and FX series -----------------------------------------------------------------------------------
 def test_fred_catalog_has_hy_spread_and_the_seven_fx_series_as_optional_non_dollar_series():
-    for sid in ("BAMLH0A0HYM2", "DEXUSEU", "DEXTAUS", "DEXJPUS", "DEXUSUK", "DEXKOUS", "DEXSZUS", "DEXCAUS"):
+    for sid in ("BAMLH0A0HYM2", "DEXUSEU", "DEXTAUS", "DEXJPUS", "DEXUSUK", "DEXKOUS", "DEXSZUS", "DEXCAUS", "DEXCHUS"):
         spec = FRED_CATALOG[sid]
         assert spec.required is False and spec.frequency == "daily"
     assert FRED_CATALOG["BAMLH0A0HYM2"].native_unit == "percent"
-    assert {FRED_CATALOG[s].native_unit for s in ("DEXUSEU", "DEXTAUS", "DEXJPUS", "DEXUSUK", "DEXKOUS", "DEXSZUS", "DEXCAUS")} == {"fx_rate"}
+    assert {FRED_CATALOG[s].native_unit for s in ("DEXUSEU", "DEXTAUS", "DEXJPUS", "DEXUSUK", "DEXKOUS", "DEXSZUS", "DEXCAUS", "DEXCHUS")} == {"fx_rate"}
 
 
 @pytest.mark.parametrize("label", ["U.S. Dollars to One Euro", "Taiwan Dollars to One U.S. Dollar", "Japanese Yen to One U.S. Dollar", "U.S. Dollars to One U.K. Pound Sterling"])

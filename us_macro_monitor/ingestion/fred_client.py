@@ -78,7 +78,7 @@ FRED_CATALOG: dict[str, FredSeriesSpec] = {s.series_id: s for s in [
                      note="Daily noon-buying rate in New York; USD per EUR/GBP, or currency units per USD (see FRED units)")
       for sid, desc in (("DEXUSEU", "USD per euro"), ("DEXUSUK", "USD per pound sterling"), ("DEXTAUS", "New Taiwan dollars per USD"),
                         ("DEXJPUS", "Japanese yen per USD"), ("DEXKOUS", "South Korean won per USD"),
-                        ("DEXSZUS", "Swiss francs per USD"), ("DEXCAUS", "Canadian dollars per USD"))],
+                        ("DEXSZUS", "Swiss francs per USD"), ("DEXCAUS", "Canadian dollars per USD"), ("DEXCHUS", "Chinese yuan per USD"))],
 ]}
 
 

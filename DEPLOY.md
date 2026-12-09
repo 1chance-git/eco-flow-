@@ -51,7 +51,7 @@ Without the secret the build-time pre-cache and the proxy fall back to the descr
 `CompanyMicroRadar/1.0 (research@local.app)`; set the secret so SEC can reach a real contact.
 
 **Foreign filers and archetypes.** 20-F filers (ASML, TSMC, ...) are read from IFRS or US-GAAP XBRL and converted
-to USD with FRED exchange rates (`DEXUSEU`, `DEXTAUS`, `DEXJPUS`, `DEXUSUK`, `DEXKOUS`, `DEXSZUS`, `DEXCAUS`), which the
+to USD with FRED exchange rates (`DEXUSEU`, `DEXTAUS`, `DEXJPUS`, `DEXUSUK`, `DEXKOUS`, `DEXSZUS`, `DEXCAUS`, `DEXCHUS`), which the
 pipeline ingests as optional series. At build time the export saves trimmed SEC facts and Form 4 summaries for MSFT, XOM,
 ASML and TSM (`data/company_facts_*.json`, `data/company_form4_*.json`) so they load instantly; any other ticker is read
 live. A failed SEC call only means that file is absent; it never fails the build.

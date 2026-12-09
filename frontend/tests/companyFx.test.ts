@@ -32,8 +32,8 @@ test("US-GAAP USD filers are untouched: no FX, quarters present, XOM energy tags
 
 test("FRED quote conventions: USD-per-currency pairs multiply, currency-per-USD pairs divide", () => {
   assert.equal(fxPair("EUR")!.quote, "usd_per_ccy"); assert.equal(fxPair("GBP")!.quote, "usd_per_ccy");
-  for (const c of ["TWD", "JPY", "KRW", "CHF", "CAD"]) assert.equal(fxPair(c)!.quote, "ccy_per_usd", c);
-  assert.deepEqual(["EUR", "TWD", "JPY", "GBP", "KRW", "CHF", "CAD"].map((c) => fxPair(c)!.series), ["DEXUSEU", "DEXTAUS", "DEXJPUS", "DEXUSUK", "DEXKOUS", "DEXSZUS", "DEXCAUS"]);
+  for (const c of ["TWD", "JPY", "KRW", "CHF", "CAD", "CNY", "RMB"]) assert.equal(fxPair(c)!.quote, "ccy_per_usd", c);
+  assert.deepEqual(["EUR", "TWD", "JPY", "GBP", "KRW", "CHF", "CAD", "CNY", "RMB"].map((c) => fxPair(c)!.series), ["DEXUSEU", "DEXTAUS", "DEXJPUS", "DEXUSUK", "DEXKOUS", "DEXSZUS", "DEXCAUS", "DEXCHUS", "DEXCHUS"]);
   const eur = rateOn(FX, fxPair("EUR")!, "2025-12-31")!, twd = rateOn(FX, fxPair("TWD")!, "2025-12-31")!;
   assert.equal(eur.usdPerUnit, eur.observed); assert.ok(Math.abs(twd.usdPerUnit - 1 / twd.observed) < 1e-15);
   assert.ok(eur.usdPerUnit > 0.9 && eur.usdPerUnit < 1.5 && twd.usdPerUnit > 0.02 && twd.usdPerUnit < 0.045);
@@ -150,4 +150,18 @@ test("successor registrant (XOM): the new CIK has no annual statements; merging 
   assert.equal(m.unsupported, null); assert.ok(m.years.length >= 8); assert.deepEqual(m.combinedCiks, [2115436, 34088]);
   const twice = mergeFacts(XOM, XOM);
   assert.equal(twice.facts["us-gaap"].Revenues.units.USD.length, XOM.facts["us-gaap"].Revenues.units.USD.length);
+});
+
+test("CNY and RMB convert to USD by DIVIDING by DEXCHUS (yuan per USD) at the period-end date, like JPY / KRW / TWD", () => {
+  const table = fxTableFrom({ series: [{ id: "DEXCHUS", points: [{ date: "2024-12-30", value: 7.3 }, { date: "2024-12-31", value: 7.2993 }, { date: "2025-01-02", value: 7.3 }] }] });
+  for (const c of ["CNY", "RMB"]) {
+    const pair = fxPair(c)!;
+    assert.equal(pair.series, "DEXCHUS", c);
+    const r = rateOn(table, pair, "2024-12-31")!;
+    assert.equal(r.observed, 7.2993); assert.equal(r.date, "2024-12-31");
+    assert.ok(Math.abs(730 * r.usdPerUnit - 100.0096) < 1e-3, c);                                         // 730 CNY ÷ 7.2993 ≈ 100.01 USD
+    assert.equal(rateOn(table, pair, "2024-12-31")!.usdPerUnit, 1 / 7.2993);
+  }
+  assert.equal(rateOn(table, fxPair("CNY")!, "2025-02-01"), null);                                          // stale beyond a week: no guess
+  assert.equal(rateOn(null, fxPair("RMB")!, "2024-12-31"), null);
 });

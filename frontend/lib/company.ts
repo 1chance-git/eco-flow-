@@ -288,7 +288,7 @@ export function buildCompany(p: CompanyFactsPayload, ticker: string, maxYears = 
   const { taxonomy, currency } = reporting;
   const pair = currency === "USD" ? null : fxPair(currency);
   if (currency !== "USD" && !pair) {
-    return { ...base, unsupported: `This company reports in ${currency}. The radar converts EUR, GBP, TWD, JPY, KRW, CHF and CAD to USD with FRED exchange rates; no series is configured for ${currency}.` };
+    return { ...base, unsupported: `This company reports in ${currency}. The radar converts EUR, GBP, TWD, JPY, KRW, CHF, CAD and CNY (RMB) to USD with FRED exchange rates; no series is configured for ${currency}.` };
   }
   if (pair && !fx?.[pair.series]?.length) {
     return { ...base, unsupported: `This company reports in ${currency}; its USD conversion needs the FRED series ${pair.series}, which is not loaded.` };
